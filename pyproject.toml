@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "netbench-ci"
+version = "0.1.0"
+description = "Reproducible XDP/eBPF performance regression testing for Linux"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [
+  { name = "Ali Raza Arain" }
+]
+dependencies = [
+  "pydantic>=2.6,<3",
+  "PyYAML>=6.0,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "pytest-cov>=5",
+  "ruff>=0.6",
+  "mypy>=1.10",
+  "types-PyYAML",
+  "build",
+  "twine",
+]
+
+[project.scripts]
+netbench = "netbench_ci.cli:main"
+
+[tool.hatch.build.targets.sdist]
+# Explicit list so local, untracked files (agent config, editor files) never end up in the sdist.
+include = ["/src", "/tests", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# Code standards apply to src/ and tests/. Snippets in docs are illustrative, not formatted code.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "RUF", "PTH", "D", "N", "C4", "T20"]
+ignore = ["D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "D", "T20"]
+"src/netbench_ci/cli.py" = ["T20"]
+"src/netbench_ci/report/**" = ["T20"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not privileged and not lab'"
+markers = [
+  "privileged: needs root/CAP_BPF and bpffs; opt-in via NETBENCH_PRIVILEGED_TESTS=1",
+  "lab: needs root, netns/veth and xdp-tools; opt-in via NETBENCH_LAB_TESTS=1",
+]

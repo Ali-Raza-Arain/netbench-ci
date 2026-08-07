@@ -1,0 +1,59 @@
+# Security Model
+
+Status: Draft v1. NetBench often runs as root and loads code into the kernel. This document
+defines what we protect, from whom, and how.
+
+## 1. Assets
+
+1. **Host integrity:** the kernel, network configuration, sysctls, other BPF programs and namespaces.
+2. **CI runner integrity:** self-hosted runners and their credentials.
+3. **Result integrity:** results and baselines must not be silently wrong.
+4. **Confidentiality:** tokens, environment variables, internal hostnames and IPs must not leak
+   into result files.
+
+## 2. Trust boundaries
+
+```
+[scenario YAML] ──untrusted input──► [netbench (root)] ──► [bpftool/ip/xdp-tools] ──► [kernel]
+[BPF object .o] ──code that runs in the kernel──────────────────────────────────────► [kernel]
+[result/baseline JSON] ──untrusted input──► [compare/report]
+```
+
+- Scenario files and result files are **untrusted data**. They might come from a pull request.
+- A BPF object is **code**. The verifier limits it but does not make it trustworthy.
+  Kernel/verifier bugs exist.
+
+## 3. Threats and controls
+
+| # | Threat | Control | Ref |
+|---|---|---|---|
+| T1 | Command injection through scenario fields (names, paths) into a shell | No shell anywhere. Argument lists only. Strict name regexes. Paths validated | NFR-SEC-005, FR-CFG-004 |
+| T2 | Scenario tricks NetBench into touching host interfaces | Lab topology is created and owned by NetBench. Live interfaces need scenario flag **and** CLI flag | FR-SAFE-002 |
+| T3 | Cleanup deletes resources NetBench did not create | Tracker removes only registered resources. Run-scoped prefix. Stale cleanup needs `--yes` | FR-SAFE-004, NFR-SEC-006 |
+| T4 | Malicious BPF object from a pull request exploits the kernel on a persistent runner | Policy: never benchmark untrusted pull requests on persistent self-hosted runners. Use ephemeral VMs. Documented in CI guide and SECURITY.md | NFR-SEC-003 |
+| T5 | Secrets leak into results (env vars, argv tokens) | Never record env. Redact token-like argv values. Hostname opt-in. Canary test | FR-ENV-003, NFR-SEC-004 |
+| T6 | Malicious YAML (huge file, alias bombs, custom tags) | `yaml.safe_load` only. 1 MiB limit | FR-CFG-008 |
+| T7 | Malicious result JSON crashes or misleads compare | Strict Pydantic validation. Size limit (e.g. 64 MiB). Reject unknown major | FR-RES-003, FR-RES-005 |
+| T8 | Symlink or TOCTOU attacks on temp and output paths when running as root | `tempfile.mkdtemp` (0700). Open output files with `O_NOFOLLOW` where practical. Atomic `os.replace` within the same dir. Refuse a workdir owned by another non-root user | NFR-SEC-007 |
+| T9 | Root-owned files left in the user's tree | `chown` to `SUDO_UID`/`SUDO_GID` | F-32 |
+| T10 | Global sysctl left changed after a crash | Changes are opt-in. Original value recorded. Restored in cleanup. Stale-cleanup lists them | FR-SAFE-003 |
+| T11 | `bpftool` auto-mounting bpffs (host change) | Preflight requires bpffs already mounted at `/sys/fs/bpf`. Pin dir always under it | ADAPTER_SPEC § 3 |
+| T12 | Supply chain: compromised dependency running as root | Minimal deps (pydantic, PyYAML). Pinned dev deps. Dependabot. Trusted publishing | NFR-MNT-004 |
+| T13 | Misleading results (false pass) used to merge a slow change | Noise gating, CI-interval rule, compatibility checks, `inconclusive` exit 5 by default | METHODOLOGY |
+
+## 4. Privilege guidance for users
+
+- Run `doctor`, `validate`, `compare`, `report` and `schema` **without** root.
+- Run only `run` (and later `ab` and `cleanup --stale`) with root. Prefer `sudo` per command over
+  a root shell.
+- Capabilities instead of root (advanced): CAP_BPF + CAP_NET_ADMIN (+ CAP_PERFMON). Document any
+  tested capability-only setup before claiming it.
+
+## 5. Security review checklist (per pull request touching runner, adapters, procs, safety)
+
+- [ ] No new subprocess path outside `procs`. No string commands.
+- [ ] Every new resource is registered right after creation, with an idempotent cleanup and a
+      manual hint.
+- [ ] Any host-changing action appears in `plan()` and is gated by the right opt-in.
+- [ ] New result fields hold no secrets or identifying data by default.
+- [ ] Inputs from files are validated before use.

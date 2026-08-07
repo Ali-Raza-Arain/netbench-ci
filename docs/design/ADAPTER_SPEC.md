@@ -1,0 +1,227 @@
+# Adapter Specification
+
+Status: Draft v1. Code: `netbench_ci/adapters/base.py`, `registry.py`, `bpf_test_run.py`.
+
+An adapter turns a validated scenario into measured values for one backend. It owns everything
+backend-specific: commands, output parsing, resources. It does **not** compute statistics or
+verdicts.
+
+## 1. Contract
+
+```python
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from enum import Enum
+from pathlib import Path
+from typing import ClassVar
+
+
+class Direction(str, Enum):
+    LOWER_IS_BETTER = "lower_is_better"
+    HIGHER_IS_BETTER = "higher_is_better"
+    INFORMATIONAL = "informational"
+
+
+@dataclass(frozen=True)
+class MetricSpec:
+    name: str
+    unit: str
+    direction: Direction
+    derived: bool
+    method: str
+
+
+@dataclass(frozen=True)
+class AdapterInfo:
+    name: str                          # registry key, e.g. "bpf_test_run"
+    adapter_version: str               # bump when parsing/semantics change
+    metrics: tuple[MetricSpec, ...]
+    required_tools: tuple[str, ...]    # e.g. ("bpftool",)
+    required_capabilities: frozenset[str]   # e.g. {"CAP_BPF", "CAP_NET_ADMIN"}
+    min_kernel: str                    # e.g. "5.15"
+
+
+@dataclass(frozen=True)
+class PlannedAction:
+    kind: str          # "create" | "exec" | "sysctl" | "attach" | "cleanup"
+    description: str   # human-readable, shown in the plan
+    argv: tuple[str, ...] | None = None
+    changes_host: bool = False
+    requires_opt_in: str | None = None   # e.g. "--allow-sysctl", "--allow-live-interface"
+
+
+@dataclass(frozen=True)
+class RunPlan:
+    actions: tuple[PlannedAction, ...]
+    required_capabilities: frozenset[str]
+
+
+@dataclass
+class RunContext:
+    run_id: str
+    run_dir: Path                      # .netbench/runs/<run_id>/
+    tracker: "ResourceTracker"
+    procs: "ProcessRunner"
+    fs_root: Path = Path("/")
+    state: dict[str, object] = field(default_factory=dict)  # adapter-private
+
+
+@dataclass(frozen=True)
+class MeasuredValue:
+    metric: str
+    value: float | str | None          # None only with status != "available"
+    status: str                        # available | unsupported | unavailable | invalid | error
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class SampleOutcome:
+    case: str
+    values: tuple[MeasuredValue, ...]
+    stdout_path: Path
+    stderr_path: Path
+    elapsed_s: float
+    ok: bool
+    error: str | None = None
+
+
+class Adapter(ABC):
+    info: ClassVar[AdapterInfo]
+
+    @abstractmethod
+    def probe(self, ctx_root: Path, procs: "ProcessRunner") -> list["CheckResult"]:
+        """Read-only requirement checks (used by doctor --backend and run preflight)."""
+
+    @abstractmethod
+    def tool_versions(self, procs: "ProcessRunner") -> dict[str, str | None]:
+        """Versions of tools this backend uses (recorded in result.backend.tools)."""
+
+    @abstractmethod
+    def plan(self, scenario: "Scenario", run_id: str) -> RunPlan:
+        """Pure: describe every action. No side effects. Used by --dry-run."""
+
+    @abstractmethod
+    def setup(self, scenario: "Scenario", ctx: RunContext) -> None:
+        """Create resources. Register each with ctx.tracker IMMEDIATELY after creation."""
+
+    @abstractmethod
+    def run_sample(self, scenario: "Scenario", ctx: RunContext,
+                   index: int, phase: str, case: str) -> SampleOutcome:
+        """Execute one sample for one case. Must respect run.sample_timeout_s."""
+
+    def teardown(self, ctx: RunContext) -> None:
+        """Optional extra teardown. The tracker's LIFO cleanup always runs afterwards."""
+```
+
+### Rules
+
+1. `plan()` is pure and must list **every** command that `setup`/`run_sample` will run, with
+   placeholders for generated paths.
+2. `setup()` registers each resource with the tracker in the same step it creates it, before
+   doing anything else that could fail.
+3. `run_sample()` returns values. It never raises for an expected backend failure: it returns
+   `ok=False` with `error`. It raises `BackendError` only for unrecoverable conditions.
+4. Parsing lives in **pure functions** (`parse_prog_run_json(text) -> ProgRunOutput`) tested
+   against captured real output.
+5. Adapters never import `stats`, `compare` or `report`.
+6. Adapters use `ctx.procs` for every command. Never `subprocess` directly.
+
+## 2. Registry
+
+```python
+# adapters/registry.py
+_REGISTRY: dict[str, type[Adapter]] = {"bpf_test_run": BpfTestRunAdapter}
+
+def get_adapter(name: str) -> Adapter: ...      # InputError listing known names if missing
+def available() -> list[str]: ...
+```
+No plugin entry points in 0.x. Adapters are in-tree.
+
+## 3. `bpf_test_run` adapter (M2)
+
+### Purpose
+Measure the per-packet execution cost of an XDP program with the kernel's `BPF_PROG_TEST_RUN`,
+without attaching to any interface.
+
+### Info
+- `required_tools`: `bpftool`
+- `required_capabilities`: `CAP_BPF` + `CAP_NET_ADMIN` (root or `CAP_SYS_ADMIN` also satisfy)
+- `min_kernel`: `5.15` (claimed only when tested)
+- metrics: `prog_ns_per_packet`, `prog_mpps_single_core` (derived), `xdp_action`
+
+### Probe (read-only)
+1. `bpftool` on PATH. `bpftool -j version` parses (record `version`, `libbpf_version`).
+2. bpffs mounted at `/sys/fs/bpf`: a line in `/proc/mounts` with fstype `bpf` and that mount
+   point. **Required**, because otherwise `bpftool` may try to mount bpffs itself, which changes
+   the host.
+3. `/proc/sys/net/core/bpf_jit_enable` = 1, else `warn` (results not meaningful).
+4. Capabilities from `/proc/self/status` `CapEff`.
+
+### Plan
+```
+create  dir  .netbench/runs/<run_id>/packets/          (packet files)
+create  dir  /sys/fs/bpf/netbench-<id8>                (mode 0700, on bpffs)
+exec    bpftool prog loadall <object> /sys/fs/bpf/netbench-<id8> type xdp
+exec    bpftool -j prog run pinned /sys/fs/bpf/netbench-<id8>/<prog> data_in <pkt> repeat <N>   × (warmup+samples) × cases
+cleanup unlink pins in /sys/fs/bpf/netbench-<id8>, rmdir it
+```
+
+### Setup
+1. Write each packet's bytes to `run_dir/packets/<case>.bin`.
+2. `os.mkdir("/sys/fs/bpf/netbench-<id8>", 0o700)`, then **immediately** register a resource
+   whose cleanup unlinks every entry inside and removes the dir. The manual hint is
+   `sudo rm -rf /sys/fs/bpf/netbench-<id8>`.
+3. Run `bpftool prog loadall <object> <pin_dir> type xdp` (timeout 60 s). On failure, raise
+   `BackendError` with bpftool's stderr. Verifier logs go to the run dir and the error hint.
+4. List `pin_dir`. Find the program pin by `program.name`. If it is missing, raise `BackendError`
+   listing the pins found. (Pin naming depends on the libbpf version; never hardcode it. Verify
+   in spike T2.2.)
+
+### Run one sample (one case)
+1. Apply CPU affinity if configured (`os.sched_setaffinity(0, {cpu})` once for the sample loop;
+   children inherit it. Restore the original affinity afterwards).
+2. Run `bpftool -j prog run pinned <pin> data_in <pkt.bin> repeat <N>` with timeout
+   `run.sample_timeout_s`.
+3. Save stdout and stderr to `run_dir/samples/<idx:04d>-<phase>-<case>.{stdout,stderr}`.
+4. Parse JSON with `parse_prog_run_json`. The expected shape is `{"retval": int, "duration": int, …}`.
+   **Confirm the exact keys against captured output (T2.2) before relying on them.**
+5. Validate: `duration` is an int > 0, else `invalid`. `retval` is in 0..4 → action name, else
+   `invalid`.
+6. Return values: `prog_ns_per_packet = float(duration)`, `xdp_action = name`. The runner computes
+   the derived `prog_mpps_single_core`.
+
+### Failure mapping
+| Condition | Outcome |
+|---|---|
+| Non-zero exit from `prog run` | sample `ok=False`, metric status `error`, run `failed` (exit 4) |
+| Timeout | process group killed, metric `error`, run `failed` |
+| Unparsable output | metric `invalid` with reason, run `failed` |
+| `retval` ≠ `expect_action` | check `fail`, run `failed` (exit 4), numbers kept but not comparable |
+
+## 4. `lab_veth` adapter (M5, draft)
+
+Outline only; finalize with an ADR after the M5 spike.
+1. Create namespaces `nb<id6>g` and `nb<id6>d`, and a veth pair `nb<id6>a` ↔ `nb<id6>b` (names
+   ≤ 15 characters), each registered immediately.
+2. Bring links up. Assign addresses. Attach the program to the DUT veth in native mode
+   (`ip -n nb<id6>d link set dev nb<id6>b xdpdrv obj … sec …` or `xdp-loader`).
+3. Optional, only with `--allow-sysctl`: enable `kernel.bpf_stats_enabled`, record the old value,
+   register a restore.
+4. Per sample: snapshot counters → run the generator pinned to `generator_cpus` for
+   `duration_s` → snapshot counters → compute deltas.
+5. Cleanup: deleting the namespaces removes the veths and the XDP attachment. Restore sysctls.
+
+## 5. Fake adapter (tests)
+
+`tests/helpers/fake_adapter.py` implements the contract with scripted values and injectable
+failures (`fail_in="setup"|"sample:3"|"teardown"`, `raise_signal_at=...`). It is used for runner
+lifecycle, cleanup and exit-code tests without root.
+
+## 6. Parser versioning
+
+- Capture real output for each supported tool version under
+  `tests/fixtures/tool-output/<tool>/<version>/<command>.<case>.txt`, with a sibling `.meta.json`
+  holding `{tool_version, kernel, distro, captured_at, argv}`.
+- If an output format differs by version, select the parser by detected version and test both.
+- Unknown newer versions: try the latest parser. On failure, give a clear `invalid` status that
+  names the tool version.

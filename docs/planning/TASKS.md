@@ -1,0 +1,352 @@
+# Task Backlog (agent-ready)
+
+Status: Draft v1. Work top to bottom inside a milestone. Respect `Depends`. One task per pull
+request. Every task also has to meet the Definition of Done in the [pull request template](../../.github/pull_request_template.md).
+
+Legend: 🔒 = needs root. An agent must ask the human before running it. 👤 = decision or action
+for the owner.
+
+---
+
+## M0 — Foundation
+
+### [x] T0.1 Restore v0.1.0 source into the repository
+- Done 2026-10-30: `pyproject.toml`, `src/netbench_ci/{__init__,cli}.py` copied byte-for-byte
+  from the published sdist.
+
+### [x] T0.2 Dev tooling
+- Done 2026-10-30: ruff, mypy, pytest config and `[dev]` extras in `pyproject.toml`, `Makefile`,
+  root `tests/conftest.py` that skips `privileged`/`lab` tests unless opted in as root, smoke and
+  marker-gate tests. Markdown is excluded from ruff and the sdist has an explicit include list
+  (CODING_STANDARDS § 2).
+- **Depends:** T0.1 · **Covers:** NFR-MNT-003, NFR-MNT-005
+- **Files:** `pyproject.toml`, `Makefile`, `tests/unit/test_smoke.py`, `tests/conftest.py`
+- **Do:** apply the config in [CODING_STANDARDS § 2](../engineering/CODING_STANDARDS.md#2-tooling-added-in-t02).
+  Add Makefile targets `install fmt lint type test cov build bpf clean`. Fix whatever the linters
+  flag in `cli.py`.
+- **Acceptance:** `make lint type test build` passes on a clean clone. `pytest` collects ≥ 1 test.
+  Privileged and lab markers are registered.
+
+### [ ] T0.3 Version, entry points, CLI skeleton
+- **Depends:** T0.2 · **Covers:** FR-CLI-001, FR-CLI-003, FR-CLI-004
+- **Files:** `__init__.py`, `__main__.py`, `cli.py`, tests
+- **Do:** set `__version__` from `importlib.metadata.version("netbench-ci")` (fallback
+  `"0+unknown"`). Add `main(argv: list[str] | None = None) -> int` and
+  `if __name__ == "__main__": sys.exit(main())`. Use argparse subparsers with `doctor` (the
+  existing behavior for now). Bare `netbench` prints help and returns 2 (add a CHANGELOG note).
+- **Acceptance:** `netbench --version` prints the pyproject version. `python -m netbench_ci --version`
+  matches. Tests call `main([...])` and assert return codes.
+
+### [ ] T0.4 Project CI workflow
+- **Depends:** T0.2 · **Covers:** NFR-MNT-005, NFR-SEC-005
+- **Files:** `.github/workflows/ci.yml`
+- **Do:** follow [CI_INTEGRATION § A.1](../engineering/CI_INTEGRATION.md#a1-ciyml-every-push-and-pull-request-github-hosted-unprivileged).
+- **Acceptance:** workflow green on push. It fails if `shell=True` is introduced (verify once
+  with a throwaway commit).
+
+### [ ] T0.5 Exit codes and error hierarchy
+- **Depends:** T0.3 · **Covers:** FR-CI-001
+- **Files:** `exit_codes.py`, `errors.py`, `cli.py`, tests
+- **Do:** add an `ExitCode` IntEnum per [CLI_SPEC § Exit codes](../design/CLI_SPEC.md#exit-codes)
+  and `NetbenchError(message, hint)` with subclasses and exit codes per
+  [ARCHITECTURE § 8](../architecture/ARCHITECTURE.md#8-error-model). `cli.main` catches
+  `NetbenchError` → prints `error: …` + `hint: …` to stderr → returns its code. An unexpected
+  exception → 70 with the log path. `KeyboardInterrupt` → 130.
+- **Acceptance:** a test per code. A traceback is never printed at default verbosity.
+
+### [ ] T0.6 Safe subprocess layer
+- **Depends:** T0.5 · **Covers:** NFR-SEC-005, NFR-REL-006, NFR-OBS-002
+- **Files:** `procs.py`, `tests/helpers/fake_runner.py`, tests
+- **Do:** `ProcResult`, `ProcessRunner` Protocol, `SubprocessRunner` (list args only, required
+  timeout, `start_new_session=True`, kill the process group on timeout, minimal env with
+  `LC_ALL=C.UTF-8`, debug log of argv, rc and duration). Add a `FakeRunner` that matches argv
+  prefixes to canned results.
+- **Acceptance:** passing a `str` raises `TypeError`. A `sleep 5` with timeout 0.2 s returns
+  `timed_out=True` within 1 s and leaves no child process. The environment is not inherited
+  (canary var absent).
+
+### [ ] T0.7 Logging options
+- **Depends:** T0.3 · **Covers:** FR-CLI-005, NFR-OBS-001, NFR-OBS-003
+- **Do:** add `-v/-vv`, `--log-level`, `--log-file`, `--no-color`/`NO_COLOR`. Logs go to stderr.
+- **Acceptance:** with `--json`, stdout contains only JSON even at `-vv` (tested).
+
+---
+
+## M1 — Diagnostics and models (no root needed)
+
+### [ ] T1.1 Doctor framework
+- **Depends:** T0.5, T0.7 · **Covers:** FR-DIAG-001, FR-DIAG-003, FR-DIAG-004, FR-DIAG-005, FR-CLI-002
+- **Files:** `doctor.py`, `cli.py`, tests
+- **Do:** add a `CheckResult` Pydantic model, a check registry (each check: id, title,
+  `required_for: set[str]`, callable), an aggregator, a text renderer and the `--json` doctor
+  report ([RESULT_SCHEMA § Doctor report](../design/RESULT_SCHEMA.md#doctor-report)). Add
+  `--backend`, `--strict`. Non-Linux → `fail` → exit 3 (fixes the v0.1.0 exit 1).
+- **Acceptance:** fixture-driven tests for exit 0/3. `--json` output validates against
+  `netbench schema doctor` (after T1.7, add the assertion then).
+
+### [ ] T1.2 Filesystem readers and doctor checks
+- **Depends:** T1.1, T0.6 · **Covers:** FR-DIAG-002, FR-DIAG-006
+- **Files:** `fsread.py`, `doctor.py`, `tests/fixtures/fs/*`
+- **Do:** implement every check in [CLI_SPEC § 3.1](../design/CLI_SPEC.md#31-netbench-doctor).
+  Parse capabilities from the `CapEff` hex in `/proc/self/status` (bits: NET_ADMIN 12,
+  SYS_ADMIN 21, PERFMON 38, BPF 39). Get tool versions via `procs` with 5 s timeouts. Each
+  non-ok check gets a remediation (Ubuntu commands; F-38 adds distro detection).
+- **Acceptance:** fake roots `ubuntu2404-root`, `ubuntu2404-nonroot`, `vm-no-cpufreq`, `jit-off`
+  each produce the expected statuses. Unreadable files → `warn` with a reason, never a crash.
+
+### [ ] T1.3 Environment snapshot
+- **Depends:** T1.2 · **Covers:** FR-ENV-001..004, NFR-SEC-004
+- **Files:** `environment.py`, tests
+- **Do:** collect every field in [RESULT_SCHEMA § 2.1](../design/RESULT_SCHEMA.md#21-environment),
+  plus `collection_errors`, plus `snapshot_volatile()` for the end snapshot. Hostname only when asked.
+- **Acceptance:** golden snapshot per fake root. A canary env var never appears in output.
+
+### [ ] T1.4 Adapter contract and registry (info + probe only)
+- **Depends:** T0.6 · **Covers:** FR-EXT-001..003
+- **Files:** `adapters/base.py`, `adapters/registry.py`, `adapters/bpf_test_run.py` (info + probe
+  only), `tests/helpers/fake_adapter.py`
+- **Do:** add the dataclasses and ABC from [ADAPTER_SPEC § 1](../design/ADAPTER_SPEC.md#1-contract).
+  `BpfTestRunAdapter.info` and `probe()` reuse doctor checks. Wire `doctor --backend bpf_test_run`.
+- **Acceptance:** unknown backend → `InputError` listing names. FakeAdapter is usable in tests.
+
+### [ ] T1.5 Scenario model, loader, normalization, hashes
+- **Depends:** T1.4 · **Covers:** FR-CFG-001..005, FR-CFG-007..009
+- **Files:** `scenario.py`, `tests/fixtures/scenarios/{valid,invalid}/`
+- **Do:** implement [SCENARIO_SPEC](../design/SCENARIO_SPEC.md) v1 exactly: `extra="forbid"`,
+  `yaml.safe_load`, 1 MiB limit, path resolution relative to the file, metric names validated
+  against the adapter info, overrides, normalized output, `config_sha256` and
+  `comparability_sha256` ([RESULT_SCHEMA § Hashes](../design/RESULT_SCHEMA.md#hashes)).
+  Packet bytes are needed for the hash, so `packets.py` can come in early here or the hash can
+  call into T2.3. Keep hashing in one function either way.
+- **Acceptance:** every invalid fixture reports all of its expected errors with paths. Hashes are
+  identical across key reordering and comments. They change when packets or `repeat` change. They
+  do **not** change when thresholds or the object path change (comparability hash).
+
+### [ ] T1.6 `netbench validate`
+- **Depends:** T1.5 · **Covers:** FR-CFG-006, FR-CLI-002
+- **Acceptance:** exit 0 or 2. `--json` prints the normalized scenario and hashes. No side effects
+  (a FakeRunner records zero calls).
+
+### [ ] T1.7 Result models, I/O and `netbench schema`
+- **Depends:** T1.3, T1.5 · **Covers:** FR-RES-001..006, NFR-REL-005
+- **Files:** `results/models.py`, `results/io.py`, `tests/fixtures/results/`
+- **Do:** add the models for result, baseline envelope, comparison and doctor report per
+  [RESULT_SCHEMA](../design/RESULT_SCHEMA.md). Atomic save. Load with version policy.
+  `netbench schema <kind>`.
+- **Acceptance:** fixtures round-trip byte-for-byte. Unknown major → exit 2. Newer minor → warning.
+  A non-`available` metric with numbers fails validation.
+
+---
+
+## M2 — First vertical slice: micro benchmark
+
+### [ ] T2.1 Sample XDP programs and build
+- **Depends:** none (ADR-0008 accepted) · **Covers:** F-08
+- **Files:** `bpf/Makefile`, `bpf/*.bpf.c`, `bpf/LICENSE`, `README.md`, `.github/workflows/bpf.yml`
+- **Do:** add `xdp_pass`, `xdp_drop`, `xdp_parse_drop` (Ethernet → IPv4/IPv6 → UDP; drop when
+  dst port = 9, else pass; bounds-checked) and `xdp_parse_drop_slow` (same plus deliberate,
+  bounded extra work, e.g. a 64-iteration header checksum loop). Use `SEC("xdp")`,
+  `SEC("license") = "Dual BSD/GPL"`, SPDX `(GPL-2.0-only OR BSD-2-Clause)` headers (ADR-0008),
+  a `bpf/LICENSE` note plus a README line explaining the license split, and
+  `clang -O2 -g -target bpf -I/usr/include/$(uname -m)-linux-gnu`.
+- **Acceptance:** `make -C bpf` passes locally and in CI. Objects land in `bpf/build/`.
+
+### [ ] T2.2 🔒 Spike: capture real bpftool behavior
+- **Depends:** T2.1
+- **Do (in a VM, with human approval):** follow [LAB_SETUP § 4](../engineering/LAB_SETUP.md#4-manual-micro-benchmark-walkthrough-what-bpf_test_run-automates).
+  Capture: `bpftool -j version`; `prog loadall` into a **pre-created** dir (does it work? what are
+  the pin names?); `-j prog run … repeat N` output for pass and drop; errors for a missing
+  program, a bad object and an unmounted bpffs (document only, do not unmount on a real host).
+- **Output:** fixtures + `.meta.json` under `tests/fixtures/tool-output/bpftool/<ver>/`, plus a
+  "Verified behavior" subsection in ADAPTER_SPEC § 3 that replaces every "confirm/verify" note.
+- **Acceptance:** the adapter parsers in T2.6 are written against these files only.
+
+### [ ] T2.3 Packet templates
+- **Depends:** T1.5 · **Covers:** FR-RUN-012
+- **Files:** `packets.py`, tests
+- **Do:** add pure-Python builders for `ipv4_udp`, `ipv6_udp`, `ipv4_tcp`, `ipv6_tcp` with field
+  overrides, padding to size, and correct IPv4/UDP/TCP checksums (RFC 1071; IPv6 pseudo-header
+  for L4). Support raw `file` input.
+- **Acceptance:** byte-exact tests against known-good hex vectors. Checksums verified by an
+  independent implementation in the test. Size and minimum-length validation.
+
+### [ ] T2.4 Resource tracker and signals
+- **Depends:** T0.5 · **Covers:** FR-SAFE-004..006, NFR-REL-002, NFR-SEC-006
+- **Files:** `resources.py`, tests
+- **Do:** add `Resource`, `ResourceTracker` (LIFO, idempotent, never raises, returns outcomes)
+  and a signal-handler context manager implementing the SIGINT/SIGTERM policy in FR-SAFE-005.
+- **Acceptance:** tests for ordering, double cleanup, a failing cleanup that continues with the
+  others, and a signal during the run, during cleanup, and a third signal → exit 6 with leftovers
+  printed.
+
+### [ ] T2.5 Safety policy and plan rendering
+- **Depends:** T1.2, T1.4 · **Covers:** FR-SAFE-001, FR-SAFE-002, FR-SAFE-003, FR-SAFE-007, FR-CLI-006
+- **Files:** `safety.py`, tests
+- **Do:** check privileges against `RunPlan.required_capabilities` (exit 3 + hint). Make sure
+  every `PlannedAction.requires_opt_in` is satisfied by CLI flags. Render the plan as text and
+  JSON. Never prompt when not a TTY or when `CI` is set.
+- **Acceptance:** a matrix test over (caps × flags × TTY) gives the expected allow or deny and
+  message.
+
+### [ ] T2.6 `bpf_test_run` adapter
+- **Depends:** T2.2, T2.3, T2.4 · **Covers:** FR-EXT-001..004, FR-RUN-005..007, FR-RUN-009
+- **Files:** `adapters/bpf_test_run.py`, tests
+- **Do:** implement [ADAPTER_SPEC § 3](../design/ADAPTER_SPEC.md#3-bpf_test_run-adapter-m2):
+  plan, setup (packets, pin dir, loadall, pin discovery), run_sample, pure parsers and the
+  failure mapping table.
+- **Acceptance:** with a FakeRunner replaying T2.2 fixtures: correct values, every error row of
+  the failure table, and a plan listing every command. No `subprocess` import.
+
+### [ ] T2.7 Statistics summary
+- **Depends:** T0.2 · **Covers:** NFR-REP-006
+- **Files:** `stats.py`, tests
+- **Do:** `summarize(values) -> Summary` per [METHODOLOGY § 4.1](../engineering/BENCHMARK_METHODOLOGY.md#41-per-metric-summary-statssummarize).
+- **Acceptance:** known datasets (n=1, n=2, all equal, with outliers, mean 0) match expected
+  values to 1e-9.
+
+### [ ] T2.8 Runner orchestrator
+- **Depends:** T1.3, T1.7, T2.4, T2.5, T2.7 · **Covers:** FR-RUN-001..004, FR-RUN-008, FR-RUN-010,
+  FR-RUN-011, FR-RUN-013, FR-SAFE-005
+- **Files:** `runner.py`, tests
+- **Do:** implement the lifecycle in [ARCHITECTURE § 5](../architecture/ARCHITECTURE.md#5-run-lifecycle):
+  warm-up, `round_robin`/`sequential` ordering, CPU affinity set and restore, derived metrics,
+  functional checks, summaries, result assembly, raw artifact layout, result written on failure.
+  Inject clock, UUID and RNG.
+- **Acceptance:** FakeAdapter tests for the happy path, failure in each phase, SIGINT in each phase
+  (result status, cleanup ran, exit code), and dry-run with zero side effects.
+
+### [ ] T2.9 `netbench run` command
+- **Depends:** T2.6, T2.8 · **Covers:** FR-CLI-002, FR-CLI-006, FR-CFG-009, F-32
+- **Do:** wire the options in [CLI_SPEC § 3.3](../design/CLI_SPEC.md#33-netbench-run). Add the
+  text summary. Under sudo, chown outputs to `SUDO_UID`/`SUDO_GID`.
+- **Acceptance:** CLI tests with FakeAdapter for each exit code. `--json` purity.
+
+### [ ] T2.10 🔒 Built-in scenarios and privileged integration tests
+- **Depends:** T2.9 · **Covers:** FR-CFG-010
+- **Files:** `scenarios/micro-xdp-{pass,drop,parse-drop}.yaml`, `src/netbench_ci/scenario.py`,
+  `tests/unit/test_builtin_scenarios.py`, `tests/integration/test_bpf_test_run.py`
+- **Do:** add the scenarios and the `builtin:<name>` resolver from
+  [SCENARIO_SPEC § 6](../design/SCENARIO_SPEC.md#6-built-in-scenarios). Unit-test the resolver
+  against a fixture root: valid, malformed (`../x`), unknown, missing data directory, big-endian.
+- **Acceptance (M2 exit):** in an Ubuntu 24.04 VM, the scenarios produce schema-valid results. A
+  wrong `expect_action` → exit 4. SIGINT mid-run → exit 130 and no `/sys/fs/bpf/netbench-*` left.
+  Two consecutive runs have CV ≤ 5%. Record the outcome in TESTING_STRATEGY § 6 notes.
+
+### [ ] T2.11 Docs for the slice
+- **Depends:** T2.10
+- **Do:** add a README quickstart (only what works). Update FEATURES statuses and CHANGELOG.
+  Mark CLI_SPEC sections as Implemented.
+
+---
+
+## M3 — Baselines and regression evaluation
+
+### [ ] T3.1 Bootstrap confidence interval
+- **Depends:** T2.7 · **Covers:** FR-CMP-010
+- **Do:** implement [METHODOLOGY § 4.3](../engineering/BENCHMARK_METHODOLOGY.md#43-bootstrap):
+  B=2000, seed 20261030, local RNG, skip zero-median resamples.
+- **Acceptance:** same input gives an identical CI across runs and Python versions 3.11–3.13
+  (pin the expected numbers in a test). Performance within NFR-PERF-002.
+
+### [ ] T3.2 Baseline save/list/show
+- **Depends:** T1.7 · **Covers:** FR-BASE-001..003
+- **Acceptance:** refuses failed results and overwrite without `--force`. Name validation.
+  Resolves a name or path.
+
+### [ ] T3.3 Compatibility evaluator
+- **Depends:** T1.7 · **Covers:** FR-CMP-002, FR-CMP-003, NFR-REP-003
+- **Do:** apply the table in [METHODOLOGY § 5](../engineering/BENCHMARK_METHODOLOGY.md#5-compatibility-rules)
+  as data (one table in code, not scattered `if`s).
+- **Acceptance:** blocking fields cannot be allowed. Strict fields can. Missing-on-one-side
+  handling. Status calculation.
+
+### [ ] T3.4 Regression evaluator
+- **Depends:** T3.1, T3.3 · **Covers:** FR-CMP-004..009
+- **Do:** implement the decision list in [METHODOLOGY § 4.2](../engineering/BENCHMARK_METHODOLOGY.md#42-comparison-of-one-metric-for-one-case)
+  exactly, in order, and attach a reason string for every verdict.
+- **Acceptance:** each rule has a dedicated test. Direction handling for both directions.
+  Precedence of the overall verdict.
+
+### [ ] T3.5 `netbench compare`
+- **Depends:** T3.2, T3.4 · **Covers:** FR-CMP-001, FR-CMP-011, FR-CI-002, FR-CI-003
+- **Acceptance:** exit 0/1/2/4/5 reachable. `--allow-inconclusive`. `--threshold` override parsing.
+  Comparison JSON validates.
+
+### [ ] T3.6 Verdict fixture suite and golden outputs
+- **Depends:** T3.5 · **Covers:** NFR-REL-004, NFR-REP-005
+- **Do:** add every pair fixture listed in [TESTING_STRATEGY § 4](../engineering/TESTING_STRATEGY.md#4-fixtures),
+  with golden comparison JSON and text.
+- **Acceptance:** byte-identical outputs. `--update-golden` option works.
+
+### [ ] T3.7 🔒 Method validation (A/A + sensitivity)
+- **Depends:** T3.5, T2.10
+- **Do:** add a script or test running METHODOLOGY § 10 on the reference VM.
+- **Acceptance (M3 exit):** A/A gives 0 regressions in 20. Sensitivity detects ≥ 19 in 20.
+  Results recorded in COMPATIBILITY.md.
+
+### [ ] T3.8 Packet mix polish (F-36)
+- **Depends:** T3.5
+- **Acceptance:** multi-case scenarios compare per case. The report groups by case.
+
+---
+
+## M4 — CI integration and reports → 0.2.0
+
+### [ ] T4.1 Text and Markdown reports
+- **Depends:** T3.5 · **Covers:** FR-RPT-001, FR-RPT-002, FR-RPT-004, NFR-UX-003, NFR-UX-004
+- **Acceptance:** golden tests for result and comparison in both formats. `--github-summary`
+  appends to the file named by the env var. No recomputation (the report module never imports
+  `stats`).
+
+### [ ] T4.2 CSV export (Should)
+- **Covers:** FR-RPT-003 · **Acceptance:** one row per sample per case per metric. Header documented.
+
+### [ ] T4.3 Interleaved A/B `netbench ab` (Should)
+- **Depends:** T2.8, T3.4 · **Covers:** FR-AB-001
+- **Acceptance:** ABBA ordering verified with FakeAdapter. 🔒 Privileged: `parse_drop` vs
+  `parse_drop_slow` gives regression.
+
+### [ ] T4.4 Project CI: BPF build and privileged smoke
+- **Depends:** T2.10 · **Files:** `.github/workflows/{bpf,privileged-smoke}.yml`
+- **Acceptance:** green on GitHub-hosted runners, or a documented fallback if they cannot load
+  BPF (RISKS R-09).
+
+### [ ] T4.5 User CI guide validated
+- **Depends:** T4.1 (T4.3 optional) · **Covers:** FR-CI-004
+- **Acceptance:** the example workflow in CI_INTEGRATION has been run once on a VM-backed
+  self-hosted runner and corrected where needed.
+
+### [ ] T4.6 `netbench cleanup --stale` (Should)
+- **Covers:** FR-SAFE-008 · **Acceptance:** lists only prefixed resources. Removes them only with `--yes`.
+
+### [ ] T4.7 👤 Release 0.2.0 preparation
+- **Depends:** all Must tasks in M0–M4
+- **Do:** package built-in scenarios and objects per [ADR-0009](../adr/0009-builtin-scenarios.md):
+  run `make -C bpf` before `python -m build` in both `ci.yml` and `release.yml`, mirror
+  `scenarios/` and `bpf/build/` under `netbench_ci/_builtin/`, and make the build fail if an
+  object is missing. Check whether editable installs include `_builtin/` and note the answer in
+  SCENARIO_SPEC § 6. Add trusted publishing to `release.yml`. Work through
+  [RELEASE_CHECKLIST](../engineering/RELEASE_CHECKLIST.md) up to the publish step. The owner
+  publishes and makes the repo public.
+- **Acceptance:** in a clean venv with only the built wheel installed,
+  `netbench validate builtin:micro-xdp-pass` exits 0 without root.
+
+---
+
+## M5 — Lab mode (outline; refine after T5.0)
+
+- [ ] **T5.0** 🔒 Spike + ADR: traffic source (xdp-trafficgen vs pktgen), metric sources (sysfs,
+  procfs, bpf stats), veth native XDP behavior on target kernels.
+- [ ] **T5.1** Topology manager: netns + veth, owned names ≤ 15 characters, cleanup (FR-LAB-001).
+- [ ] **T5.2** Collectors: `/proc/stat`, `/proc/softirqs`, `/proc/interrupts`, interface stats,
+  per-CPU deltas (FR-LAB-002).
+- [ ] **T5.3** `lab_veth` adapter with CPU separation validation (FR-LAB-003). bpf stats under
+  `--allow-sysctl` with restore.
+- [ ] **T5.4** Lab scenarios, 🔒 lab tests, docs, METRICS § 4 finalized.
+
+## M6 — Hardening → 0.3.0 (outline)
+
+- [ ] **T6.1** Fault injection and timeout tests for every phase and adapter.
+- [ ] **T6.2** Tested matrix: Ubuntu 22.04 and 24.04, at least two kernels, bare metal plus VM.
+- [ ] **T6.3** Verify NetBench overhead and performance NFRs.
+- [ ] **T6.4** Community files: issue templates, CODE_OF_CONDUCT, discussion guidelines.

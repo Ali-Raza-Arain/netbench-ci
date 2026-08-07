@@ -1,0 +1,61 @@
+# Release Checklist
+
+Status: Draft v1. Releases and repository visibility changes are decisions for the **owner**.
+Agents prepare them, the human approves and executes.
+
+## 1. Versioning
+
+- SemVer. Pre-1.0: minor = features or breaking changes, patch = fixes.
+- Single source of truth: `version` in `pyproject.toml`. The code reads it through
+  `importlib.metadata`.
+- Plan: `0.1.0` (done, name reservation) → `0.2.0` public beta (M0–M4) → `0.3.0` (M5–M6) → `1.0.0`.
+- No uploads between 0.1.0 and 0.2.0.
+
+## 2. Pre-release checks
+
+- [ ] All milestone exit criteria met ([ROADMAP.md](../ROADMAP.md)).
+- [ ] CI green on `main`: lint, types, tests (3.11–3.13), build, BPF build, privileged smoke.
+- [ ] Method validation (A/A and sensitivity) run on the reference VM. Results added to
+      COMPATIBILITY.md.
+- [ ] README describes only implemented behavior. Run every README command on a fresh VM.
+- [ ] `docs/FEATURES.md` statuses are accurate.
+- [ ] CHANGELOG `[Unreleased]` moved to the new version with the date.
+- [ ] `netbench schema result` output committed or attached if the schema changed.
+- [ ] License metadata is `Apache-2.0` in `pyproject.toml`. LICENSE file present. BPF sources
+      have SPDX headers (ADR-0008).
+- [ ] No secrets, tokens, private hostnames, IPs or lab details in the repo or its history
+      (`gitleaks detect` or `trufflehog git file://.`).
+- [ ] `python -m build && python -m twine check dist/*` passes. Inspect the wheel contents
+      (`unzip -l dist/*.whl`): no tests, no `.netbench/`, built-in scenarios and prebuilt BPF
+      objects under `netbench_ci/_builtin/` (ADR-0008, ADR-0009).
+
+## 3. Publishing (0.2.0 onward)
+
+Preferred: **Trusted Publishing** from GitHub Actions. No long-lived token.
+1. On PyPI → project `netbench-ci` → *Publishing* → add a trusted publisher: owner
+   `Ali-Raza-Arain`, repo `netbench-ci`, workflow `release.yml`, environment `pypi`.
+2. Optional dry run on TestPyPI with a separate trusted publisher.
+3. Bump the version, commit, then `git tag -a v0.2.0 -m "v0.2.0"` and push the tag (owner only).
+4. `release.yml` builds and publishes after the environment reviewer approves.
+5. Create a GitHub Release from the CHANGELOG section.
+
+Fallback (manual, as done for 0.1.0): `python -m twine upload dist/*` with username `__token__`
+and a **project-scoped** API token. Revoke the old account-wide token after the project exists.
+
+## 4. Post-release
+
+- [ ] In a fresh venv: `pip install netbench-ci==X.Y.Z && netbench --version && netbench doctor`.
+- [ ] The PyPI page renders the README and the project links work. The links resolve publicly
+      only after the repo is public.
+- [ ] Announce only verified capabilities.
+
+## 5. Making the repository public (at 0.2.0)
+
+- [ ] History scanned for secrets (see above). If something was ever committed, rotate it.
+      Rewriting history is not enough.
+- [ ] Enable: private vulnerability reporting, Dependabot alerts, branch protection on `main`
+      (required checks, no force-push).
+- [ ] Self-hosted runners: restrict to private use or require approval for outside contributors
+      **before** going public.
+- [ ] Add issue templates, CODE_OF_CONDUCT.md (Contributor Covenant), topics and description.
+- [ ] Flip visibility (owner).

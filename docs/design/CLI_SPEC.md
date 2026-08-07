@@ -1,0 +1,219 @@
+# CLI Specification
+
+Status: Draft v1. Implemented in v0.1.0: `--version`, and `doctor` (basic text only).
+Everything else is planned.
+
+## 1. Conventions
+
+- Program name: `netbench`. Same behavior via `python -m netbench_ci`.
+- Subcommand style: `netbench <command> [options]`.
+- **Behavior change from v0.1.0:** bare `netbench` (no command) prints help and exits 2. In
+  v0.1.0 it ran `doctor`. Record this in CHANGELOG when implemented.
+- stdout carries results. stderr carries logs, progress and warnings.
+- With `--json`, stdout is exactly one JSON document, with no colors and no progress.
+- Colors only when stdout is a TTY. `--no-color` or `NO_COLOR` disables them.
+- No interactive prompts when stdin is not a TTY or `CI` is set (FR-CLI-006).
+- NetBench never calls `sudo`. Users run `sudo netbench run …` themselves.
+- A `SCENARIO` argument is a path to a YAML file, or `builtin:<name>` for a scenario shipped in
+  the package ([SCENARIO_SPEC § 6](SCENARIO_SPEC.md#6-built-in-scenarios)).
+
+## 2. Global options
+
+| Option | Meaning |
+|---|---|
+| `--version` | Print `netbench-ci <version>` and exit 0 |
+| `-h, --help` | Help |
+| `--json` | Machine-readable output (where supported) |
+| `-v, --verbose` | More logging (repeatable: `-vv` = debug) |
+| `--log-level LEVEL` | `error` · `warning` (default) · `info` · `debug` |
+| `--log-file PATH` | Also write a debug log to PATH |
+| `--no-color` | Disable ANSI colors |
+| `--workdir DIR` | Root for runtime data. Default `./.netbench` |
+
+## 3. Commands
+
+### 3.1 `netbench doctor`
+Read-only environment diagnostics. Never needs root (FR-DIAG-*).
+
+```
+netbench doctor [--backend NAME] [--strict] [--json]
+```
+
+Checks (ids are stable):
+
+| id | Check | Required for |
+|---|---|---|
+| `platform.linux` | OS is Linux | all |
+| `python.version` | Python ≥ 3.11 | all |
+| `kernel.version` | Kernel release parsed. Warn below 5.15 | all |
+| `privileges.capabilities` | `CapEff` from `/proc/self/status`: root, or CAP_BPF(39) + CAP_NET_ADMIN(12) (+CAP_PERFMON(38) for stats); CAP_SYS_ADMIN(21) also accepted | bpf_test_run, lab |
+| `bpf.fs` | bpffs mounted at `/sys/fs/bpf` (from `/proc/mounts`) | bpf_test_run |
+| `bpf.jit` | `/proc/sys/net/core/bpf_jit_enable` = 1 (warn if unreadable) | bpf_test_run, lab |
+| `tools.bpftool` | present + version + libbpf version | bpf_test_run, lab |
+| `tools.clang` | present + version (only to build programs) | optional |
+| `tools.ip` | iproute2 present + version | lab |
+| `tools.xdp_tools` | `xdp-loader`/`xdp-bench`/`xdp-trafficgen` present + version | lab |
+| `tools.ethtool` | present | optional |
+| `cpu.governor` | warn if any online CPU is not `performance` | informational |
+| `cpu.boost` | report turbo/boost state | informational |
+| `cpu.smt` | report `/sys/devices/system/cpu/smt/active` | informational |
+| `host.virtualization` | warn when running in a VM (more noise) | informational |
+| `bpf.stats` | report `kernel.bpf_stats_enabled` | informational |
+
+Text output:
+```
+NetBench CI 0.2.0 — doctor
+  ok    platform.linux          Linux 6.8.0-45-generic x86_64
+  ok    python.version          3.12.3
+  fail  privileges.capabilities missing CAP_BPF, CAP_NET_ADMIN (not root)
+        → run benchmarks with: sudo netbench run …   (doctor itself does not need root)
+  ok    tools.bpftool           v7.4.0 (libbpf 1.4)
+  warn  tools.clang             not found — needed only to build BPF programs
+        → sudo apt install clang llvm libbpf-dev
+  warn  cpu.governor            powersave on 8/8 CPUs — results will be noisier
+        → see docs/engineering/BENCHMARK_METHODOLOGY.md#7-host-preparation-manual
+Summary: 9 ok, 2 warn, 1 fail, 3 skip → exit 3
+```
+
+JSON: see [RESULT_SCHEMA.md § doctor report](RESULT_SCHEMA.md#doctor-report).
+Exit: 0 when there are no `fail` checks; 3 otherwise. `--strict` treats `warn` as `fail`.
+
+Note: running `doctor` as non-root reports `privileges.capabilities` as `fail` only when
+`--backend` names a backend that needs privileges. Without `--backend` it is `warn`.
+
+### 3.2 `netbench validate`
+```
+netbench validate SCENARIO [--json]
+```
+Loads, validates and normalizes a scenario with no side effects. Prints the normalized scenario
+summary and both hashes. Exit 0 when valid, 2 when invalid, listing **all** errors:
+
+```
+scenarios/bad.yaml: 2 errors
+  run.samples: 0 is less than the minimum of 1
+      hint: use at least 5 samples if you want regression verdicts (noise.min_samples)
+  packets[0].template: 'ipv4-udp' is not one of ipv4_udp, ipv6_udp, ipv4_tcp, ipv6_tcp
+```
+
+### 3.3 `netbench run`
+```
+netbench run SCENARIO
+    [--dry-run] [--output PATH] [--json]
+    [--samples N] [--warmup N] [--repeat N] [--cpu N]
+    [--label KEY=VALUE]... [--record-hostname]
+    [--allow-live-interface] [--allow-sysctl] [--yes]
+```
+
+1. Validate scenario (exit 2 on error).
+2. Probe the backend (exit 3 on a missing requirement).
+3. Build and print the plan.
+4. `--dry-run`: stop here, exit 0.
+5. Check privileges and opt-ins (exit 3 when missing).
+6. Execute. Save the result (also on failure). Print the summary.
+
+| Option | Meaning |
+|---|---|
+| `--dry-run` | Print plan only. No side effects |
+| `--output PATH` | Result path (default: `<workdir>/results/<scenario>-<ts>-<id8>.json`) |
+| `--samples/--warmup/--repeat/--cpu` | Override scenario `run.*` (recorded in result) |
+| `--label KEY=VALUE` | Attach metadata, e.g. `git_sha=abc123`, `branch=main`, `pr=42` |
+| `--record-hostname` | Include hostname in environment |
+| `--allow-live-interface` | Required (with the scenario flag) to attach to a pre-existing interface |
+| `--allow-sysctl` | Permit planned sysctl changes (restored afterwards) |
+| `--yes` | Skip interactive confirmation for planned actions. **Never** bypasses opt-in flags |
+
+Text output (example):
+```
+NetBench CI 0.2.0 — run micro-xdp-parse-drop (backend bpf_test_run)
+Plan
+  privileges  CAP_BPF, CAP_NET_ADMIN (have: root)
+  create      bpffs dir /sys/fs/bpf/netbench-1a2b3c4d
+  exec        bpftool prog loadall bpf/build/xdp_parse_drop.bpf.o /sys/fs/bpf/netbench-1a2b3c4d type xdp
+  exec        bpftool -j prog run pinned /sys/fs/bpf/netbench-1a2b3c4d/xdp_parse_drop data_in <pkt> repeat 1000000  ×26
+  cleanup     remove /sys/fs/bpf/netbench-1a2b3c4d (and pins inside)
+Warm-up 3/3 · Measure 10/10
+  case udp-64      prog_ns_per_packet  median 18.0 ns  IQR 1.0  CV 2.1%  n=10  action XDP_DROP ✓
+  case udp-1500    prog_ns_per_packet  median 18.0 ns  IQR 0.0  CV 1.4%  n=10  action XDP_DROP ✓
+Cleanup ok (1 resource)
+Result .netbench/results/micro-xdp-parse-drop-20261030T101500Z-1a2b3c4d.json
+```
+
+Exit: 0 success · 2 invalid input · 3 environment/privilege · 4 backend failure or functional
+check failure · 6 cleanup failure · 130 interrupted · 70 internal error.
+
+### 3.4 `netbench baseline`
+```
+netbench baseline save RESULT --name NAME [--force]
+netbench baseline list [--json]
+netbench baseline show NAME [--json]
+```
+`NAME` matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`. Stored at `<workdir>/baselines/NAME.json`.
+`save` refuses results whose `run.status` is not `success` (exit 2).
+
+### 3.5 `netbench compare`
+```
+netbench compare --baseline NAME|PATH --current PATH
+    [--allow-mismatch FIELD]... [--threshold METRIC=PCT[:ABS]]...
+    [--allow-inconclusive] [--output PATH] [--json]
+```
+Evaluates compatibility, then per-metric verdicts
+([BENCHMARK_METHODOLOGY.md](../engineering/BENCHMARK_METHODOLOGY.md)).
+
+```
+Compatibility  OK — 1 allowed mismatch: environment.kernel.release 6.8.0-45-generic → 6.12.1
+               warn: environment.cpu.governor powersave → performance
+case       metric              baseline  current   Δ        Δ%      95% CI            threshold     verdict
+udp-64     prog_ns_per_packet  18.0 ns   20.0 ns   +2.0 ns  +11.1%  [+5.6%, +16.7%]   5% & 1.0 ns   REGRESSION
+udp-1500   prog_ns_per_packet  18.0 ns   18.0 ns    0.0 ns   0.0%   [-5.6%, +5.6%]    5% & 1.0 ns   pass
+Overall REGRESSION → exit 1
+```
+Exit: 0 pass/improvement · 1 regression · 2 invalid input · 5 inconclusive (unless
+`--allow-inconclusive`) · 4 comparison error.
+
+### 3.6 `netbench report`
+```
+netbench report FILE [--format text|markdown|csv] [--github-summary] [--output PATH]
+```
+FILE can be a result, baseline or comparison JSON. Rendering only, no recomputation.
+`--github-summary` appends Markdown to `$GITHUB_STEP_SUMMARY` (error if unset).
+
+### 3.7 `netbench schema`
+```
+netbench schema result|baseline|comparison|scenario|doctor
+```
+Prints the JSON Schema generated from the Pydantic models.
+
+### 3.8 `netbench ab` *(Should, M4)*
+```
+netbench ab SCENARIO --a OBJ_A --b OBJ_B [--pairs N] [--output PATH] [comparison options]
+```
+Runs A and B in ABBA order in one session (same environment, setup once per object) and writes a
+comparison directly. Exit codes as `compare`.
+
+### 3.9 `netbench cleanup --stale` *(Should)*
+```
+netbench cleanup --stale [--yes]
+```
+Lists `/sys/fs/bpf/netbench-*` pin dirs, `netbench-*`/`nb*` network namespaces and veths left by
+crashed runs. Removes them only with `--yes` (needs root).
+
+## Exit codes
+
+Proposed. Frozen once 0.2.0 ships; any later change needs an ADR.
+
+| Code | Name | Meaning |
+|---:|---|---|
+| 0 | `OK` | Success. Compare: pass or improvement |
+| 1 | `REGRESSION` | Compare/ab: at least one gating metric regressed |
+| 2 | `INVALID_INPUT` | Bad arguments, invalid scenario, invalid/unsupported result schema |
+| 3 | `ENVIRONMENT` | Unsupported OS/kernel, missing tool, missing privilege, doctor `fail` |
+| 4 | `BACKEND_FAILURE` | Backend tool failed, output unparsable, timeout, functional expectation mismatch, comparison error |
+| 5 | `INCONCLUSIVE` | Compare: too noisy, too few samples, or incompatible baseline |
+| 6 | `CLEANUP_FAILED` | Resources may remain; manual cleanup hints printed |
+| 70 | `INTERNAL_ERROR` | Bug: unexpected exception (traceback in log file) |
+| 130 | `INTERRUPTED` | SIGINT/SIGTERM received |
+
+Precedence when several apply: 130 > 6 > 70 > 4 > 3 > 2 > 1 > 5 > 0.
+
+**Decision (owner, 2026-10-30):** `compare` returns 5 on inconclusive by default, because CI should not
+silently pass when it cannot tell. `--allow-inconclusive` maps 5 → 0 with a warning.

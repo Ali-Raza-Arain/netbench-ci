@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to this project are documented here.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may break things).
+
+## [Unreleased]
+
+### Added
+- Project documentation pack: PRD, architecture, requirements, specs, roadmap, task backlog,
+  ADRs.
+- v0.1.0 source restored to the repository to match the published sdist.
+- Dev tooling: ruff, mypy (strict) and pytest configuration, `[dev]` extras and a `Makefile`
+  (`install fmt lint type test cov build bpf clean`). Tests marked `privileged` or `lab` are
+  deselected by default and skipped unless opted in and running as root.
+
+### Changed
+- Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
+- The sdist contains only `src/`, `tests/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
+
+## [0.1.0] - 2026-10-29
+
+### Added
+- `netbench --version`.
+- `netbench doctor`: prints platform and Python version, warns on non-Linux, and reports
+  whether `clang`, `ip` and `bpftool` are on `PATH`.
+- Package published to PyPI as `netbench-ci` to reserve the name. Foundation release only;
+  no benchmarking yet.

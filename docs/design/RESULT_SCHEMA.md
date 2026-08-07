@@ -1,0 +1,284 @@
+# Result, Baseline and Comparison Schema (v1)
+
+Status: Draft v1. Source of truth once implemented: the Pydantic models in
+`netbench_ci/results/models.py`. `netbench schema …` exports JSON Schema from them. This document
+and the models must agree. Fixtures for every document kind live in `tests/fixtures/results/`.
+
+## 1. Design rules
+
+- Every document has `kind` and `schema_version` (`"MAJOR.MINOR"`).
+- Every number has a unit (metric level) and comes with its sample count.
+- Missing data: `null` + reason (`collection_errors`, metric `reason`). Never a fake `0`.
+- Timestamps: UTC, RFC 3339 with `Z`, millisecond precision.
+- Paths: relative to the working directory where possible.
+- No environment variables, secrets or hostname (unless `--record-hostname`).
+- Key order follows the model field order. Indentation is 2 spaces. UTF-8.
+
+## 2. Result (`kind: netbench.result`)
+
+```json
+{
+  "kind": "netbench.result",
+  "schema_version": "1.0",
+  "tool": { "name": "netbench-ci", "version": "0.2.0" },
+  "run": {
+    "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+    "started_at": "2026-11-15T10:15:00.123Z",
+    "finished_at": "2026-11-15T10:15:42.456Z",
+    "status": "success",
+    "exit_code": 0,
+    "error": null,
+    "overrides": { "samples": null, "warmup_samples": null, "repeat": null, "cpu": null },
+    "argv_redacted": ["netbench", "run", "scenarios/micro-xdp-parse-drop.yaml"]
+  },
+  "labels": { "git_sha": "abc1234", "branch": "main" },
+  "scenario": {
+    "name": "micro-xdp-parse-drop",
+    "file": "scenarios/micro-xdp-parse-drop.yaml",
+    "config_sha256": "…64 hex…",
+    "comparability_sha256": "…64 hex…",
+    "normalized": { "...": "full normalized scenario, see SCENARIO_SPEC" }
+  },
+  "program": {
+    "name": "xdp_parse_drop",
+    "type": "xdp",
+    "object_path": "bpf/build/xdp_parse_drop.bpf.o",
+    "object_sha256": "…64 hex…"
+  },
+  "backend": {
+    "name": "bpf_test_run",
+    "adapter_version": "1",
+    "tools": { "bpftool": "7.4.0", "libbpf": "1.4" }
+  },
+  "environment": { "...": "see § 2.1" },
+  "cases": [
+    {
+      "name": "udp-64",
+      "packet_sha256": "…",
+      "packet_size": 64,
+      "checks": [
+        { "id": "expect_action", "expected": "XDP_DROP", "observed": ["XDP_DROP"], "status": "pass" }
+      ],
+      "metrics": [
+        {
+          "name": "prog_ns_per_packet",
+          "unit": "ns",
+          "direction": "lower_is_better",
+          "derived": false,
+          "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [19.0, 18.0, 18.0],
+          "values": [18.0, 18.0, 19.0, 18.0, 18.0, 18.0, 17.0, 18.0, 18.0, 18.0],
+          "summary": {
+            "n": 10, "median": 18.0, "mean": 18.0, "stdev": 0.471, "min": 17.0, "max": 19.0,
+            "q1": 18.0, "q3": 18.0, "iqr": 0.0, "mad": 0.0, "cv_pct": 2.62,
+            "outliers": [2, 6]
+          }
+        },
+        {
+          "name": "prog_mpps_single_core",
+          "unit": "Mpps",
+          "direction": "higher_is_better",
+          "derived": true,
+          "method": "1000 / prog_ns_per_packet per sample",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [52.63, 55.56, 55.56],
+          "values": [55.56, 55.56, 52.63, 55.56, 55.56, 55.56, 58.82, 55.56, 55.56, 55.56],
+          "summary": { "...": "same shape" }
+        }
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "index": 0, "phase": "warmup", "case": "udp-64",
+      "started_at": "2026-11-15T10:15:01.000Z", "elapsed_s": 0.031,
+      "status": "ok",
+      "raw": { "stdout": "runs/1a2b…/samples/0000-warmup-udp-64.stdout", "stderr": "runs/1a2b…/samples/0000-warmup-udp-64.stderr" }
+    }
+  ],
+  "warnings": [
+    { "code": "cpu_governor_not_performance", "message": "CPU 2 governor is powersave" }
+  ],
+  "cleanup": {
+    "status": "ok",
+    "resources": [
+      { "kind": "bpffs_pin_dir", "id": "/sys/fs/bpf/netbench-1a2b3c4d", "status": "removed", "error": null, "manual_hint": null }
+    ]
+  }
+}
+```
+
+All values above are illustrative, not benchmark claims.
+
+Field notes:
+- `run.status`: `success` | `failed` | `interrupted`. `failed`/`interrupted` carry
+  `error: {type, message, hint}`.
+- `run.argv_redacted`: label values are kept. Anything that looks like a token (matches
+  `(?i)(token|secret|password|key)=`) is replaced with `***`.
+- `scenario.file`: the scenario path as given on the command line, or `builtin:<name>`. For a
+  built-in scenario, `program.object_path` is relative to the packaged `_builtin/` directory
+  ([SCENARIO_SPEC § 6](SCENARIO_SPEC.md#6-built-in-scenarios)).
+- `cases[]`: one per packet. Metrics are per case. Micro mode always has ≥ 1 case. Lab mode has
+  one case named `default`.
+- `metrics[].status`: `available` | `unsupported` | `unavailable` | `invalid` | `error`. If not
+  `available`: `values: []`, `summary: null`, and `reason` is required.
+- `summary.outliers`: indices into `values` beyond Tukey fences (1.5×IQR). Reported only, never removed.
+- `checks[].status`: `pass` | `fail` | `skip`. Any `fail` → `run.status = failed`, exit 4.
+- `cleanup.status`: `ok` | `failed` | `not_needed`. `resources[].status`: `removed` | `restored` |
+  `failed` | `already_gone`.
+
+### 2.1 environment
+
+Collected at run start. Fields marked *(v)* are volatile and also collected at the end
+(`environment.end`). The compatibility severity is defined in
+[BENCHMARK_METHODOLOGY § 5](../engineering/BENCHMARK_METHODOLOGY.md#5-compatibility-rules).
+
+| Path | Source | Example |
+|---|---|---|
+| `os.name` | `platform.system()` | `Linux` |
+| `os.distro_id`, `os.distro_version`, `os.pretty_name` | `/etc/os-release` | `ubuntu`, `24.04` |
+| `kernel.release` | `uname -r` (`os.uname()`) | `6.8.0-45-generic` |
+| `kernel.version` | `os.uname().version` | `#45-Ubuntu SMP …` |
+| `kernel.cmdline` | `/proc/cmdline` | `… isolcpus=2-3 mitigations=auto` |
+| `arch` | `os.uname().machine` | `x86_64` |
+| `cpu.model` | `/proc/cpuinfo` `model name` (or `CPU part` on arm64) | `AMD Ryzen 7 5800X` |
+| `cpu.logical_count`, `cpu.online` | `os.cpu_count()`, `/sys/devices/system/cpu/online` | `16`, `0-15` |
+| `cpu.smt_active` | `/sys/devices/system/cpu/smt/active` | `true` |
+| `cpu.governors` *(v)* | `/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor` (summarized: `{governor: [cpus]}`) | `{"performance": "0-15"}` |
+| `cpu.boost` | `/sys/devices/system/cpu/cpufreq/boost` or `intel_pstate/no_turbo` | `enabled` |
+| `cpu.freq_mhz` *(v)* | `scaling_cur_freq` of the pinned CPU | `4650` |
+| `cpu.affinity` | effective affinity of the measurement | `[2]` |
+| `numa.nodes` | `/sys/devices/system/node/online` | `0` |
+| `memory.total_bytes` | `/proc/meminfo` | `33554432000` |
+| `virtualization` | `/proc/cpuinfo` `hypervisor` flag, `/sys/class/dmi/id/sys_vendor`, `/sys/hypervisor/type` | `kvm` \| `none` \| `unknown` |
+| `bpf.jit_enable` | `/proc/sys/net/core/bpf_jit_enable` | `1` |
+| `bpf.jit_harden` | `/proc/sys/net/core/bpf_jit_harden` | `0` |
+| `bpf.stats_enabled` | `/proc/sys/kernel/bpf_stats_enabled` | `0` |
+| `bpf.unprivileged_disabled` | `/proc/sys/kernel/unprivileged_bpf_disabled` | `2` |
+| `security.mitigations` | `/sys/devices/system/cpu/vulnerabilities/*` (map name → first word) | `{"spectre_v2": "Mitigation"}` |
+| `load_avg` *(v)* | `os.getloadavg()` | `[0.12, 0.30, 0.25]` |
+| `tools` | version probes | `{"bpftool": "7.4.0", "libbpf": "1.4", "clang": "18.1.3", "iproute2": "6.1.0"}` |
+| `python.version`, `python.implementation` | `platform` | `3.12.3`, `CPython` |
+| `hostname` | only with `--record-hostname` | `null` |
+| `collection_errors` | map path → reason | `{"cpu.freq_mhz": "cpufreq not present (VM)"}` |
+| `end` | volatile fields at run end | `{ "cpu.governors": …, "load_avg": … }` |
+
+## Hashes
+
+Canonical JSON = `json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`
+encoded as UTF-8, then SHA-256 in hex.
+
+- **`config_sha256`**: canonical JSON of the full normalized scenario **minus** `description`.
+  Identifies the exact configuration, including thresholds.
+- **`comparability_sha256`**: canonical JSON of only the fields that must match for two results
+  to be directly comparable:
+  ```json
+  {
+    "backend": "...",
+    "program": {"name": "...", "type": "..."},
+    "packets": [{"name": "...", "sha256": "...", "expect_action": "..."}],
+    "run": {"repeat": 1000000, "order": "round_robin"},
+    "lab": { "...": "lab-only fields: topology, xdp_mode, traffic (M5)" }
+  }
+  ```
+  It deliberately **excludes** the program object content and path (that is what changes between
+  baseline and candidate), thresholds, noise settings, sample counts and labels.
+
+## 3. Baseline envelope (`kind: netbench.baseline`)
+
+```json
+{
+  "kind": "netbench.baseline",
+  "schema_version": "1.0",
+  "name": "main",
+  "saved_at": "2026-11-15T10:20:00.000Z",
+  "saved_by_tool_version": "0.2.0",
+  "source_path": ".netbench/results/micro-xdp-parse-drop-20261115T101500Z-1a2b3c4d.json",
+  "result": { "kind": "netbench.result", "...": "full result, unchanged" }
+}
+```
+
+## 4. Comparison (`kind: netbench.comparison`)
+
+```json
+{
+  "kind": "netbench.comparison",
+  "schema_version": "1.0",
+  "tool": { "name": "netbench-ci", "version": "0.2.0" },
+  "created_at": "2026-11-15T10:30:00.000Z",
+  "baseline": { "ref": "main", "run_id": "…", "labels": {"git_sha": "abc1234"}, "program_sha256": "…" },
+  "current":  { "ref": ".netbench/results/current.json", "run_id": "…", "labels": {"git_sha": "def5678"}, "program_sha256": "…" },
+  "policy": {
+    "thresholds": { "default": {"regression_pct": 5.0, "regression_abs": 1.0, "improvement_pct": null} },
+    "noise": { "max_cv_pct": 5.0, "min_samples": 5 },
+    "allow_mismatch": ["kernel.release"],
+    "allow_inconclusive": false,
+    "bootstrap": { "resamples": 2000, "seed": 20261030, "confidence": 0.95 }
+  },
+  "compatibility": {
+    "status": "compatible",
+    "mismatches": [
+      { "field": "environment.kernel.release", "baseline": "6.8.0-45-generic", "current": "6.12.1", "severity": "strict", "allowed": true },
+      { "field": "environment.cpu.governors", "baseline": {"powersave": "0-15"}, "current": {"performance": "0-15"}, "severity": "warn", "allowed": false }
+    ]
+  },
+  "metrics": [
+    {
+      "case": "udp-64",
+      "name": "prog_ns_per_packet",
+      "unit": "ns",
+      "direction": "lower_is_better",
+      "gating": true,
+      "baseline": { "n": 10, "median": 18.0, "cv_pct": 2.6 },
+      "current":  { "n": 10, "median": 20.0, "cv_pct": 2.1 },
+      "abs_delta": 2.0,
+      "rel_delta_pct": 11.11,
+      "rel_delta_ci95_pct": [5.56, 16.67],
+      "threshold": { "regression_pct": 5.0, "regression_abs": 1.0, "improvement_pct": null },
+      "verdict": "regression",
+      "reasons": ["worse by 11.11% (≥ 5.0%) and 2.0 ns (≥ 1.0 ns); CI excludes 0"]
+    }
+  ],
+  "verdict": "regression",
+  "exit_code": 1,
+  "warnings": []
+}
+```
+
+- `compatibility.status`: `compatible` | `compatible_with_warnings` | `incompatible`.
+  `incompatible` → every gating metric is `inconclusive`.
+- `metrics[].verdict`: `pass` | `regression` | `improvement` | `inconclusive` | `error` | `info`
+  (`info` for non-gating metrics).
+- `verdict` (overall): precedence `error` > `regression` > `inconclusive` > `improvement` > `pass`.
+
+## Doctor report
+
+```json
+{
+  "kind": "netbench.doctor",
+  "schema_version": "1.0",
+  "tool": { "name": "netbench-ci", "version": "0.2.0" },
+  "backend": "bpf_test_run",
+  "checks": [
+    { "id": "bpf.jit", "title": "BPF JIT enabled", "status": "ok", "required": true,
+      "detail": "bpf_jit_enable=1", "remediation": null }
+  ],
+  "summary": { "ok": 9, "warn": 2, "fail": 1, "skip": 3 },
+  "exit_code": 3
+}
+```
+
+## 5. Versioning policy
+
+- `schema_version` = `MAJOR.MINOR`. All document kinds share the version line.
+- **Minor** bump: new optional fields only. Readers of the same major ignore unknown fields from
+  a newer minor and log a warning (models use `extra="ignore"` on load and `extra="forbid"` for
+  documents this version writes).
+- **Major** bump: removed or renamed fields, changed meaning or units, new required fields.
+  Readers reject unknown majors with exit 2 and a clear message.
+- Keep at least one fixture per supported version. When v2 arrives, add an explicit `migrate_v1`
+  path; never guess.
+- The schema is frozen at `1.0` when 0.2.0 ships.

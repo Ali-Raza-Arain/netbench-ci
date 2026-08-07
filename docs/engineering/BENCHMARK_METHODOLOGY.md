@@ -1,0 +1,212 @@
+# Benchmark Methodology
+
+Status: Draft v1. This document defines how NetBench measures, summarizes and judges. The code
+in `stats.py` and `compare/` must implement exactly this. Change this document first, then the code.
+
+## 1. Principles
+
+1. A result is a **measurement plus its context**. Without context it is not a result.
+2. Prefer **robust statistics** (median, IQR, MAD) over the mean.
+3. Quantify noise and refuse to judge when noise is too high: `inconclusive` is a valid,
+   honest answer.
+4. Never remove outliers silently. Report them.
+5. Same inputs give the same verdict (seeded resampling).
+6. NetBench **detects and reports** host conditions. It never tunes the host automatically.
+
+## 2. Sources of noise and how NetBench handles them
+
+| Source | Effect | NetBench handling |
+|---|---|---|
+| CPU frequency scaling (governor, turbo/boost) | Large run-to-run variation | Recorded (`cpu.governors`, `cpu.boost`, `cpu.freq_mhz` start/end). Doctor warns. Compatibility `warn` |
+| Scheduler migration and other tasks on the CPU | Spikes, bimodal samples | `run.cpu` affinity. Recommend `isolcpus`. `load_avg` recorded |
+| SMT sibling activity | Shared core resources | `cpu.smt_active` recorded. Recommend an idle sibling or SMT off |
+| Virtualization and noisy neighbors | High CV, steal time | `virtualization` recorded. Compatibility `strict`. Results labeled indicative |
+| JIT disabled or hardened | Changes the numbers completely | `bpf.jit_enable` is `strict`. `bpf.jit_harden` is `warn` |
+| Speculative-execution mitigations | Kernel-path overhead differs | `security.mitigations` recorded (`warn`) |
+| Cold caches / first run | First samples slower | Warm-up samples, excluded from aggregates |
+| Thermal throttling | Slow drift within a run | `cpu.freq_mhz` start/end. Interleaved A/B (§ 6) cancels drift |
+| Measurement quantization (integer ns in test-run) | Coarse steps for fast programs | `regression_abs ≥ 1 ns`. See § 9 |
+| Tool and kernel versions | Different code paths | Recorded. Kernel `strict`, tools `warn` |
+
+## 3. Measurement procedure (per run)
+
+1. Validate the scenario and build the plan (no side effects).
+2. Snapshot the environment (start).
+3. Set up the backend (load program, write packets).
+4. **Warm-up:** `run.warmup_samples` iterations of the full sample loop. Values are recorded
+   separately and never aggregated.
+5. **Measure:** `run.samples` samples. With `order: round_robin`, every sample runs each case once
+   (A B C, A B C, …) so slow drift spreads evenly across cases.
+6. Functional checks (`expect_action`) on every sample, warm-up included.
+7. Tear down. Snapshot volatile environment fields (end). Warn on changes (for example, governor
+   or frequency changed during the run).
+8. Compute per-metric summaries (§ 4.1). Write the result.
+
+Defaults: 3 warm-up, 10 samples, repeat 1,000,000 for micro mode. With fewer than 5 samples,
+NetBench still produces a result, but `compare` returns `inconclusive`.
+
+## 4. Statistics and the regression rule
+
+### 4.1 Per-metric summary (`stats.summarize`)
+For measured values `x` (n ≥ 1):
+
+| Field | Definition |
+|---|---|
+| `n` | count |
+| `median` | `statistics.median(x)` |
+| `mean` | `statistics.fmean(x)` |
+| `stdev` | sample stdev (n−1). `0.0` if n < 2 |
+| `min`, `max` | |
+| `q1`, `q3` | `statistics.quantiles(x, n=4, method="inclusive")`. If n < 2, both = median |
+| `iqr` | `q3 − q1` |
+| `mad` | `median(|xᵢ − median|)` |
+| `cv_pct` | `stdev / mean × 100`. `null` + warning if mean = 0 |
+| `outliers` | indices with `xᵢ < q1 − 1.5·iqr` or `xᵢ > q3 + 1.5·iqr` (reported, not removed) |
+
+Round only for display. Stored values keep full float precision.
+
+### 4.2 Comparison of one metric for one case
+Inputs: baseline values `b`, current values `c`, direction, threshold
+(`regression_pct`, `regression_abs`, `improvement_pct`), noise (`max_cv_pct`, `min_samples`).
+
+```
+Δ      = median(c) − median(b)
+Δ%     = Δ / median(b) × 100          (undefined if median(b) = 0)
+worse  = (direction == lower_is_better and Δ > 0) or (direction == higher_is_better and Δ < 0)
+better = the opposite non-zero case
+CI     = 95% bootstrap percentile interval of Δ% (§ 4.3)
+```
+
+Decision, in order. The first match wins:
+
+1. Metric status not `available` on either side → `error` if current errored, else
+   `inconclusive` (reason: missing on baseline/current).
+2. Compatibility `incompatible` → `inconclusive`.
+3. `n_b < min_samples` or `n_c < min_samples` → `inconclusive`.
+4. `cv_b > max_cv_pct` or `cv_c > max_cv_pct` → `inconclusive` (too noisy).
+5. `median(b) = 0` → `inconclusive` (relative change undefined).
+6. `worse` and `|Δ%| ≥ regression_pct` and `|Δ| ≥ regression_abs`:
+   - CI lies entirely on the worse side of 0 → **`regression`**
+   - otherwise → `inconclusive` ("exceeds threshold but not distinguishable from noise")
+7. `better` and `improvement_pct` is set and `|Δ%| ≥ improvement_pct` and CI lies entirely on the
+   better side of 0 → **`improvement`**
+8. Otherwise → **`pass`**.
+
+Non-gating metrics (derived or informational) get verdict `info` and never affect the overall
+verdict. Overall verdict precedence: `error` > `regression` > `inconclusive` > `improvement` > `pass`.
+
+### 4.3 Bootstrap
+- Resamples: `B = 2000` (configurable later). RNG: `random.Random(20261030)`, a fixed, documented
+  seed, so results are deterministic (FR-CMP-010).
+- For each resample: draw `n_b` values from `b` and `n_c` values from `c` with replacement, then
+  compute `Δ%*` from their medians. Skip resamples where the baseline median is 0.
+- CI = 2.5th and 97.5th percentiles of `Δ%*` (`statistics.quantiles(…, n=40)` → indices 0 and 38,
+  or an explicit sorted-index method; document whichever is implemented and test it).
+- If every resample was skipped, the CI is `null` and rule 6 cannot produce `regression` →
+  `inconclusive`.
+
+### 4.4 Why these choices
+- The **median** resists the occasional scheduler spike. The **CV gate** keeps verdicts from being
+  issued on noisy hosts. The **double threshold** (relative and absolute) avoids flagging 1 ns
+  quantization steps on tiny programs as 6% regressions. The **CI** requirement makes a
+  threshold-crossing that is within noise come out `inconclusive` instead of a false failure.
+- Stdlib only (`statistics`, `random`): no SciPy dependency (ADR-0007).
+
+## 5. Compatibility rules
+
+Evaluated before any metric verdict (FR-CMP-002). Field names below are what
+`--allow-mismatch` accepts. Environment fields are written without the `environment.` prefix.
+
+| Field | Severity | Effect of mismatch |
+|---|---|---|
+| `schema_version` (major) | blocking | Comparison refused (exit 2) |
+| `scenario.comparability_sha256` | blocking | `incompatible`: all gating metrics `inconclusive`. Cannot be allowed |
+| metric `unit` / `direction` | blocking | That metric `error` |
+| `arch` | blocking | `incompatible` |
+| `kernel.release` | strict | `incompatible` unless allowed |
+| `cpu.model` | strict | `incompatible` unless allowed |
+| `bpf.jit_enable` | strict | `incompatible` unless allowed |
+| `virtualization` | strict | `incompatible` unless allowed |
+| `cpu.affinity`, `cpu.smt_active`, `cpu.boost`, `cpu.governors`, `cpu.logical_count` | warn | Shown |
+| `security.mitigations`, `kernel.cmdline`, `bpf.jit_harden`, `bpf.stats_enabled` | warn | Shown |
+| `tools.*`, `backend.adapter_version`, `os.distro_version`, netbench major.minor | warn | Shown |
+| `python.*`, `memory.total_bytes`, `load_avg`, `hostname`, labels | info | JSON only, or with `-v` |
+
+Missing on one side (`null`): treated as a mismatch at the same severity, with the reason shown.
+
+Status: any non-allowed `strict` or any `blocking` mismatch → `incompatible`. Otherwise
+`compatible_with_warnings` if there is any `warn` or allowed mismatch, else `compatible`.
+
+## 6. Interleaved A/B (recommended for pull-request gating)
+
+Comparing against a stored baseline mixes the code change with everything else that drifted
+(thermal state, background load, kernel updates). Interleaving removes most of that:
+
+- Load both programs (A = base commit build, B = head commit build) in one session.
+- Run samples in ABBA blocks (A B B A, A B B A, …) so linear drift affects both equally.
+- Compare with the same rule (§ 4.2). Compatibility is trivially satisfied (same session).
+
+This is `netbench ab` (F-30). Until it exists, run baseline and current back to back on the same
+runner in the same job, never days apart.
+
+## 7. Host preparation (manual)
+
+NetBench never does these. They are recommendations, all reversible, with root needed. Record
+what you did in labels (for example `--label host_prep=isolated`).
+
+```bash
+# CPU governor → performance (restore later with the previous value)
+sudo cpupower frequency-set -g performance
+# Disable turbo/boost (Intel pstate)        | (acpi-cpufreq / AMD)
+echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo
+echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost
+# Make sure the BPF JIT is on
+sysctl net.core.bpf_jit_enable              # expect 1
+# Isolate a CPU for measurement (kernel cmdline, needs reboot)
+#   isolcpus=2 nohz_full=2 rcu_nocbs=2      then use run.cpu: 2
+# Optional: SMT off (or keep the sibling of the measurement CPU idle)
+echo off | sudo tee /sys/devices/system/cpu/smt/control
+# Lab mode: stop irqbalance and steer IRQs away from measurement CPUs
+sudo systemctl stop irqbalance
+```
+
+Also: plug laptops into AC power, close browsers and IDEs, avoid VMs for gating, and keep the
+same host for baseline and current.
+
+## 8. Reporting and disclosure
+
+Every report shows, per metric: n, warm-up count, repeat (micro), median, IQR, CV, unit, method,
+outliers count. Every comparison also shows thresholds, noise limits, the CI, every compatibility
+mismatch with severity and allowed state, and the reason for each verdict.
+
+## 9. Limitations by mode
+
+**Micro (`bpf_test_run`)**
+- Synthetic, repeated packet: warm caches and a trained branch predictor make numbers optimistic.
+  Use several packet cases to exercise different code paths.
+- Measures program execution only (plus a small per-iteration harness overhead). No driver, NIC,
+  DMA, IRQ, NAPI or skb costs. Never present it as throughput.
+- The kernel reports an **integer ns average**. Programs under ~20 ns are dominated by 1 ns steps.
+- Helpers or maps whose behavior depends on context (for example `bpf_redirect_map` targets,
+  timestamps, per-CPU state) may behave differently than under real traffic.
+- Programs that modify the packet may process their own modified output on later iterations.
+
+**Lab (`lab_veth`, M5)**
+- veth is not a NIC: no DMA, different NAPI behavior. It is good for relative comparisons of
+  program cost, not absolute line-rate claims.
+- Generator and DUT share the host. They must be pinned to disjoint CPUs, and memory bandwidth
+  is still shared.
+
+**General**
+- Results from VMs are indicative. Gate merges on dedicated hardware where possible.
+- NetBench promises a repeatable **procedure** and honest uncertainty, not identical numbers on
+  every run.
+
+## 10. Validating the method (required before 0.2.0)
+
+1. **A/A test (false positives):** compare `xdp_parse_drop` against itself 20 times on the
+   reference VM. Expect 0 `regression` verdicts. Record the observed CV distribution.
+2. **Sensitivity test:** compare `xdp_parse_drop` vs `xdp_parse_drop_slow` (known extra work).
+   Expect `regression` in ≥ 19 of 20 comparisons.
+3. Record both outcomes, plus kernel, CPU and VM type, in
+   [COMPATIBILITY.md](COMPATIBILITY.md#tested-matrix). Re-run after any change to `stats` or `compare`.

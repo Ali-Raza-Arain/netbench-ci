@@ -13,6 +13,8 @@ fmt:
 lint:
 	$(PYTHON) -m ruff format --check .
 	$(PYTHON) -m ruff check .
+	@if grep -rnE 'shell[[:space:]]*=[[:space:]]*True|os\.system\(' src; then \
+		echo "error: shell=True or os.system in src/ (CONTRIBUTING.md)" >&2; exit 1; fi
 
 type:
 	$(PYTHON) -m mypy src

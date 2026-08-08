@@ -7,33 +7,22 @@ their CI. The commands in Part B are planned (0.2.0).
 
 ### A.1 `ci.yml` (every push and pull request; GitHub-hosted, unprivileged)
 
-```yaml
-name: ci
-on: [push, pull_request]
-permissions: { contents: read }
-jobs:
-  test:
-    runs-on: ubuntu-24.04
-    strategy:
-      matrix: { python: ["3.11", "3.12", "3.13"] }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "${{ matrix.python }}" }
-      - run: python -m pip install -U pip && python -m pip install -e '.[dev]'
-      - run: ruff format --check . && ruff check .
-      - run: mypy src
-      - run: pytest --cov=netbench_ci --cov-report=term-missing
-      - name: forbid shell=True
-        run: "! grep -rnE 'shell\\s*=\\s*True|os\\.system\\(' src/"
-  build:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: python -m pip install build twine && python -m build && python -m twine check dist/*
-```
+The file is [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (T0.4). It must keep
+these properties:
+
+- Triggers on `push` and `pull_request`. `permissions: contents: read`. Checkout uses
+  `persist-credentials: false`.
+- `test` job on `ubuntu-24.04` for Python 3.11, 3.12 and 3.13 (`fail-fast: false`):
+  `make install`, `make lint`, `make type`, `make cov`. `make lint` runs `ruff format --check`,
+  `ruff check` and a grep that fails on `shell=True` or `os.system(` in `src/` (NFR-SEC-005).
+- `build` job on Python 3.12: `make build` (`python -m build`, then `twine check`).
+- Steps call the Makefile, so CI and a local `make` run the same commands.
+- Actions are pinned to a release commit hash, with the version in a comment, for example
+  `actions/checkout@<sha> # v7.0.1`. A tag can be moved to other code; a hash cannot. Update the
+  hash and the comment together. Dependabot for `github-actions` can do this once enabled
+  (RELEASE_CHECKLIST § 5).
+- Before changing a workflow, check it with `actionlint` and `zizmor`. Both must report no
+  findings.
 
 ### A.2 `bpf.yml` (builds the sample programs)
 Installs `clang llvm libbpf-dev` and runs `make -C bpf`. Uploads `bpf/build/*.o` as an artifact

@@ -13,8 +13,14 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Dev tooling: ruff, mypy (strict) and pytest configuration, `[dev]` extras and a `Makefile`
   (`install fmt lint type test cov build bpf clean`). Tests marked `privileged` or `lab` are
   deselected by default and skipped unless opted in and running as root.
+- `python -m netbench_ci` behaves exactly like `netbench`.
+- `netbench --help` and `netbench doctor --help` show usage examples.
 
 ### Changed
+- **Behavior change:** bare `netbench` (no command) prints help to stderr and exits 2. In
+  v0.1.0 it ran `doctor`.
+- `netbench --version` reads the version from the installed package metadata instead of a
+  hardcoded string.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

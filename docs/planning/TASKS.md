@@ -27,7 +27,9 @@ for the owner.
 - **Acceptance:** `make lint type test build` passes on a clean clone. `pytest` collects ≥ 1 test.
   Privileged and lab markers are registered.
 
-### [ ] T0.3 Version, entry points, CLI skeleton
+### [x] T0.3 Version, entry points, CLI skeleton
+- Done 2026-10-30: `__version__` from metadata, `build_parser()` + `main(argv) -> int`,
+  `__main__.py`, help examples, bare `netbench` → help on stderr + exit 2. `doctor` unchanged.
 - **Depends:** T0.2 · **Covers:** FR-CLI-001, FR-CLI-003, FR-CLI-004
 - **Files:** `__init__.py`, `__main__.py`, `cli.py`, tests
 - **Do:** set `__version__` from `importlib.metadata.version("netbench-ci")` (fallback

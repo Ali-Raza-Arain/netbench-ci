@@ -13,7 +13,7 @@ that lands the feature.
 
 | ID | Feature | Milestone | Status | Requirements | Acceptance summary |
 |---|---|---|---|---|---|
-| F-01 | `netbench --version` | M0 | Implemented (v0.1.0); improve in T0.3 | FR-CLI-001 | Prints version from package metadata, not a hardcoded string |
+| F-01 | `netbench --version` | M0 | Implemented (version from package metadata since T0.3) | FR-CLI-001 | Prints version from package metadata, not a hardcoded string |
 | F-02 | Structured `doctor` (statuses, remediation, `--json`, `--backend`) | M1 | Partial (basic text in v0.1.0) | FR-DIAG-* | Each check has id, status, detail, remediation. Read-only. Exit 0/3 |
 | F-03 | Safe subprocess layer | M0 | Planned | NFR-SEC-005 | Argument lists only, timeouts, captured output, no shell |
 | F-04 | Exit-code module and error hierarchy | M0 | Planned | FR-CI-001 | Every code in CLI_SPEC is reachable and tested |
@@ -80,12 +80,12 @@ The published v0.1.0 `doctor` is a placeholder. Known gaps, all scheduled in TAS
 
 | Gap in v0.1.0 | Fix | Task |
 |---|---|---|
-| Version string hardcoded in `cli.py` | Read `importlib.metadata.version("netbench-ci")` | T0.3 |
-| `main()` reads `sys.argv` directly and returns nothing | `main(argv=None) -> int`, `sys.exit(main())` | T0.3 |
+| Version string hardcoded in `cli.py` | Read `importlib.metadata.version("netbench-ci")` | T0.3 (done) |
+| `main()` reads `sys.argv` directly and returns nothing | `main(argv=None) -> int`, `sys.exit(main())` | T0.3 (done) |
 | `doctor` exits 0 even when tools are missing | Exit 3 when a required check fails | T1.1 |
 | Non-Linux exits 1 (1 is reserved for "regression") | Exit 3 (unsupported environment) | T1.1 |
 | Only checks `PATH` for tools | Versions, capabilities, bpffs, JIT, privileges | T1.2 |
 | No machine-readable output | `--json` | T1.1 |
 | `clang` reported as required | Only needed to build programs → optional check | T1.2 |
 | No tests, lint or CI | Add tooling and workflows | T0.2, T0.4 |
-| No `python -m netbench_ci` | Add `__main__.py` | T0.3 |
+| No `python -m netbench_ci` | Add `__main__.py` | T0.3 (done) |

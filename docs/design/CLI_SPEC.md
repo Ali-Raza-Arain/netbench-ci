@@ -1,14 +1,16 @@
 # CLI Specification
 
-Status: Draft v1. Implemented in v0.1.0: `--version`, and `doctor` (basic text only).
-Everything else is planned.
+Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
+bare `netbench` → help and exit 2 (T0.3), and `doctor` (v0.1.0 basic text only). Everything
+else is planned.
 
 ## 1. Conventions
 
 - Program name: `netbench`. Same behavior via `python -m netbench_ci`.
 - Subcommand style: `netbench <command> [options]`.
-- **Behavior change from v0.1.0:** bare `netbench` (no command) prints help and exits 2. In
-  v0.1.0 it ran `doctor`. Record this in CHANGELOG when implemented.
+- **Behavior change from v0.1.0:** bare `netbench` (no command) prints help to stderr and
+  exits 2. In v0.1.0 it ran `doctor`. stderr because this is a usage error and stdout carries
+  only results. Recorded in CHANGELOG.
 - stdout carries results. stderr carries logs, progress and warnings.
 - With `--json`, stdout is exactly one JSON document, with no colors and no progress.
 - Colors only when stdout is a TTY. `--no-color` or `NO_COLOR` disables them.

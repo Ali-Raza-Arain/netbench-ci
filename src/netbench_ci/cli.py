@@ -1,12 +1,18 @@
 """Command-line entry point for ``netbench``."""
 
 import argparse
+import os
 import platform
 import shutil
 import sys
+import tempfile
+import traceback
 from collections.abc import Callable
+from pathlib import Path
 
 from netbench_ci import __version__
+from netbench_ci.errors import NetbenchError
+from netbench_ci.exit_codes import ExitCode
 
 Handler = Callable[[argparse.Namespace], int]
 
@@ -46,21 +52,60 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run ``netbench`` with ``argv`` (default: ``sys.argv[1:]``) and return the exit code."""
+    """Run ``netbench`` with ``argv`` (default: ``sys.argv[1:]``) and return the exit code.
+
+    This is the only place that maps errors to exit codes. A traceback is never printed: an
+    unexpected exception is written to a crash log whose path is shown instead.
+    """
     parser = build_parser()
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
         # argparse exits by itself: 0 after --help or --version, 2 on a usage error.
-        return exc.code if isinstance(exc.code, int) else 2
+        return exc.code if isinstance(exc.code, int) else ExitCode.INVALID_INPUT
 
     if args.command is None:
         # Help goes to stderr: this is a usage error, and stdout is reserved for results.
         parser.print_help(sys.stderr)
-        return 2
+        return ExitCode.INVALID_INPUT
 
     handler: Handler = args.handler
-    return handler(args)
+    try:
+        return handler(args)
+    except NetbenchError as err:
+        _print_error(err.message, err.hint)
+        return err.exit_code
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return ExitCode.INTERRUPTED
+    except Exception as err:
+        log = _write_crash_log(err)
+        report = "this is a bug in NetBench CI. Please report it"
+        _print_error(
+            f"internal error ({type(err).__name__}: {err})",
+            f"{report} with the crash log: {log}"
+            if log
+            else f"{report} (the crash log could not be written)",
+        )
+        return ExitCode.INTERNAL_ERROR
+
+
+def _print_error(message: str, hint: str | None) -> None:
+    print(f"error: {message}", file=sys.stderr)
+    if hint:
+        print(f"hint: {hint}", file=sys.stderr)
+
+
+def _write_crash_log(err: BaseException) -> Path | None:
+    """Write the traceback to a new private temp file (mode 0600, random name) and return it."""
+    try:
+        fd, name = tempfile.mkstemp(prefix="netbench-crash-", suffix=".log")
+        with os.fdopen(fd, "w", encoding="utf-8") as log:
+            log.write(f"netbench-ci {__version__} on Python {platform.python_version()}\n")
+            log.write("".join(traceback.format_exception(err)))
+    except OSError:
+        return None
+    return Path(name)
 
 
 def _doctor(args: argparse.Namespace) -> int:
@@ -70,11 +115,11 @@ def _doctor(args: argparse.Namespace) -> int:
 
     if platform.system() != "Linux":
         print("Warning: XDP benchmarking requires Linux.")
-        return 1
+        return 1  # v0.1.0 behavior. T1.1 changes it to ExitCode.ENVIRONMENT.
 
     for tool in ["clang", "ip", "bpftool"]:
         print(f"{tool}: {shutil.which(tool) or 'not found'}")
-    return 0
+    return ExitCode.OK
 
 
 if __name__ == "__main__":

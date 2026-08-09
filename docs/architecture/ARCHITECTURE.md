@@ -215,9 +215,11 @@ NetbenchError(message, hint, exit_code)
 ├── HostEnvironmentError  → 3   (unsupported OS/kernel, missing tool, missing privilege)
 ├── BackendError          → 4   (tool failed, parse failed, timeout, functional check failed)
 ├── CleanupError          → 6
-└── (unexpected Exception → 70, with "please report" message and a log path)
+└── (unexpected Exception → 70, with a "please report" message and the path of a crash log)
 ```
-`cli.main` is the only place that catches and maps errors. Library code raises.
+`cli.main` is the only place that catches and maps errors. Library code raises. The crash log
+is a new private temp file (`tempfile.mkstemp`, mode 0600, random name) holding the version and
+the traceback; it is the only file a read-only command can create, and only when it crashes.
 
 ## 9. Data at rest
 

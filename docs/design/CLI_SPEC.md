@@ -212,10 +212,14 @@ Proposed. Frozen once 0.2.0 ships; any later change needs an ADR.
 | 4 | `BACKEND_FAILURE` | Backend tool failed, output unparsable, timeout, functional expectation mismatch, comparison error |
 | 5 | `INCONCLUSIVE` | Compare: too noisy, too few samples, or incompatible baseline |
 | 6 | `CLEANUP_FAILED` | Resources may remain; manual cleanup hints printed |
-| 70 | `INTERNAL_ERROR` | Bug: unexpected exception (traceback in log file) |
+| 70 | `INTERNAL_ERROR` | Bug: unexpected exception. The traceback goes to a crash log (new temp file from `tempfile.mkstemp`, mode 0600) and only its path is printed |
 | 130 | `INTERRUPTED` | SIGINT/SIGTERM received |
 
 Precedence when several apply: 130 > 6 > 70 > 4 > 3 > 2 > 1 > 5 > 0.
+
+Errors are printed to stderr as `error: <what failed>` and, when there is one,
+`hint: <what to do>`. No traceback is printed at default verbosity. Implemented in
+`exit_codes.py`, `errors.py` and `cli.main` (T0.5); a test checks this table against the code.
 
 **Decision (owner, 2026-10-30):** `compare` returns 5 on inconclusive by default, because CI should not
 silently pass when it cannot tell. `--allow-inconclusive` maps 5 → 0 with a warning.

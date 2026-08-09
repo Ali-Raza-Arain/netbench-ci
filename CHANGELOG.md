@@ -15,6 +15,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   deselected by default and skipped unless opted in and running as root.
 - `python -m netbench_ci` behaves exactly like `netbench`.
 - `netbench --help` and `netbench doctor --help` show usage examples.
+- Project CI workflow (`.github/workflows/ci.yml`): lint, types and tests on Python 3.11–3.13,
+  plus build and `twine check`. `make lint` also fails on `shell=True` or `os.system(` in `src/`.
+- Documented exit codes (`ExitCode`) and error types. Errors print `error:` and `hint:` lines to
+  stderr; Ctrl-C returns 130; an unexpected error returns 70 and prints the path of a private
+  crash log instead of a traceback.
 
 ### Changed
 - **Behavior change:** bare `netbench` (no command) prints help to stderr and exits 2. In

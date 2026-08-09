@@ -45,8 +45,12 @@ for the owner.
 - **Do:** follow [CI_INTEGRATION § A.1](../engineering/CI_INTEGRATION.md#a1-ciyml-every-push-and-pull-request-github-hosted-unprivileged).
 - **Acceptance:** workflow green on push. It fails if `shell=True` is introduced (verify once
   with a throwaway commit).
+- Progress 2026-10-30: workflow written and verified locally (actionlint, zizmor, matrix
+  3.11–3.13, throwaway `shell=True` check). Open until the owner pushes and it runs green.
 
-### [ ] T0.5 Exit codes and error hierarchy
+### [x] T0.5 Exit codes and error hierarchy
+- Done 2026-10-30: `ExitCode` + `most_severe()` (CLI_SPEC precedence), `NetbenchError` tree,
+  `cli.main` mapping, crash log for exit 70 (CLI_SPEC and ARCHITECTURE § 8 updated).
 - **Depends:** T0.3 · **Covers:** FR-CI-001
 - **Files:** `exit_codes.py`, `errors.py`, `cli.py`, tests
 - **Do:** add an `ExitCode` IntEnum per [CLI_SPEC § Exit codes](../design/CLI_SPEC.md#exit-codes)

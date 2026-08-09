@@ -45,6 +45,9 @@ extend-exclude = ["*.md"]
 select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "RUF", "PTH", "D", "N", "C4", "T20"]
 ignore = ["D203", "D213"]
 
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "D", "T20"]
 "src/netbench_ci/cli.py" = ["T20"]
@@ -57,6 +60,7 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]  # lets tests import tests/helpers as `helpers`
 addopts = "-ra --strict-markers -m 'not privileged and not lab'"
 markers = [
   "privileged: needs root/CAP_BPF and bpffs; opt-in via NETBENCH_PRIVILEGED_TESTS=1",

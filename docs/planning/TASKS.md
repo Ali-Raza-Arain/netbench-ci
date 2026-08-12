@@ -60,7 +60,9 @@ for the owner.
   exception → 70 with the log path. `KeyboardInterrupt` → 130.
 - **Acceptance:** a test per code. A traceback is never printed at default verbosity.
 
-### [ ] T0.6 Safe subprocess layer
+### [x] T0.6 Safe subprocess layer
+- Done 2026-10-30: `procs.py` (`check_command`, `SubprocessRunner`, group kill on timeout and
+  on interrupt), `tests/helpers/fake_runner.py`, policy test for subprocess use.
 - **Depends:** T0.5 · **Covers:** NFR-SEC-005, NFR-REL-006, NFR-OBS-002
 - **Files:** `procs.py`, `tests/helpers/fake_runner.py`, tests
 - **Do:** `ProcResult`, `ProcessRunner` Protocol, `SubprocessRunner` (list args only, required

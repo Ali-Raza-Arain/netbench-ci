@@ -15,7 +15,7 @@ that lands the feature.
 |---|---|---|---|---|---|
 | F-01 | `netbench --version` | M0 | Implemented (version from package metadata since T0.3) | FR-CLI-001 | Prints version from package metadata, not a hardcoded string |
 | F-02 | Structured `doctor` (statuses, remediation, `--json`, `--backend`) | M1 | Partial (basic text in v0.1.0) | FR-DIAG-* | Each check has id, status, detail, remediation. Read-only. Exit 0/3 |
-| F-03 | Safe subprocess layer | M0 | Planned | NFR-SEC-005 | Argument lists only, timeouts, captured output, no shell |
+| F-03 | Safe subprocess layer | M0 | Implemented (T0.6) | NFR-SEC-005 | Argument lists only, timeouts, captured output, no shell |
 | F-04 | Exit-code module and error hierarchy | M0 | Implemented (T0.5) | FR-CI-001 | Every code in CLI_SPEC is reachable and tested |
 | F-05 | Environment snapshot | M1 | Planned | FR-ENV-* | Kernel, CPU, governor, JIT, virtualization, tool versions. Unavailable fields have reasons |
 | F-06 | Scenario YAML v1 + `validate` | M1 | Planned | FR-CFG-* | Unknown keys rejected. Field-path errors. Hashes computed |

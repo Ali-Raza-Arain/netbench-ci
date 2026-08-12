@@ -20,6 +20,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Documented exit codes (`ExitCode`) and error types. Errors print `error:` and `hint:` lines to
   stderr; Ctrl-C returns 130; an unexpected error returns 70 and prints the path of a private
   crash log instead of a traceback.
+- Internal: a single, safe way to run external tools (`netbench_ci.procs`): argument lists
+  only, mandatory timeouts, minimal environment, and the whole process group killed on
+  timeout or Ctrl-C.
 
 ### Changed
 - **Behavior change:** bare `netbench` (no command) prints help to stderr and exits 2. In

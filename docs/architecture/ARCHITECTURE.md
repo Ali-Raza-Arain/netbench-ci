@@ -101,7 +101,7 @@ netbench-ci/
 | Component | Responsibility | Must not |
 |---|---|---|
 | `cli` | Parse args, call services, render via `report`, map `NetbenchError` → exit code | Contain benchmark logic or statistics |
-| `procs` | Run external commands: argument list, timeout, process group, capture, kill on timeout. Return `ProcResult(args, rc, stdout, stderr, elapsed_s)` | Accept strings. Use a shell. Inherit secrets into logs |
+| `procs` | Run external commands: argument list, timeout, own session, stdin `/dev/null`, minimal env, capture, kill the process group on timeout or interrupt. Return `ProcResult(args, returncode, stdout, stderr, elapsed_s, timed_out)`. Missing program → `HostEnvironmentError` | Accept strings. Use a shell. Inherit the environment. Log the environment |
 | `fsread` | Read files under an injectable `root`. Return value or `Unavailable(reason)` | Raise on missing files (return `Unavailable`) |
 | `doctor` | Registry of read-only checks. Aggregate into a report | Change anything. Need root |
 | `environment` | Build `EnvironmentSnapshot` (fields in RESULT_SCHEMA) | Guess values |

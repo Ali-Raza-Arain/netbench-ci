@@ -25,7 +25,7 @@ Status: Draft v1.
 
 | Seam | Production | Test double |
 |---|---|---|
-| `ProcessRunner` | `SubprocessRunner` | `FakeRunner`: maps argv patterns → `ProcResult` loaded from `tests/fixtures/tool-output/` |
+| `ProcessRunner` | `SubprocessRunner` | `FakeRunner` (`tests/helpers/fake_runner.py`, import as `helpers.fake_runner`): argv prefix → canned `ProcResult`, longest prefix wins, records `calls`, unknown command → `LookupError`, validates like the real runner. Loading canned output from `tests/fixtures/tool-output/` is added with the first captured fixtures (T2.2) |
 | Filesystem root | `Path("/")` | `tests/fixtures/fs/<case>/` (fake `proc/`, `sys/`, `etc/os-release`) |
 | Adapter | registry adapters | `FakeAdapter` with scripted values and injectable failures |
 | Clock / UUID / RNG | real | fixed callables |

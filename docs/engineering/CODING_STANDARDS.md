@@ -44,6 +44,9 @@ extend-exclude = ["*.md"]
 select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "RUF", "PTH", "D", "N", "C4", "T20"]
 ignore = ["D203", "D213"]
 
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "D", "T20"]
 "src/netbench_ci/cli.py" = ["T20"]
@@ -56,6 +59,7 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]  # lets tests import tests/helpers as `helpers`
 addopts = "-ra --strict-markers -m 'not privileged and not lab'"
 markers = [
   "privileged: needs root/CAP_BPF and bpffs; opt-in via NETBENCH_PRIVILEGED_TESTS=1",
@@ -66,6 +70,9 @@ markers = [
 Rules: `ruff format` is the formatter. Ruff's `S` rules catch `shell=True` (S602, S604),
 `os.system` (S605) and `assert` in source (S101). Do not blanket-ignore them; justify any
 `# noqa` inline.
+
+`convention = "google"` makes the `D` rules match the Google docstring style required below
+(without it, rules such as D413 contradict Google style).
 
 Why the two extra settings: ruff ≥ 0.17 also formats Python blocks inside Markdown, but the
 snippets in `docs/` are illustrative and these standards cover `src/` and `tests/` only, so
@@ -85,6 +92,16 @@ result = ctx.procs.run(["bpftool", "-j", "version"], timeout=10)
 - Pass a minimal environment (`PATH`, `LANG=C.UTF-8`, `LC_ALL=C.UTF-8`) so tool output is stable
   and parseable.
 - Log argv, return code and duration at debug level. Never log the environment.
+- stdin is `/dev/null`, so a tool can never wait for input.
+- A non-zero exit or a timeout is not an exception: the result says `returncode` (or `None`
+  plus `timed_out=True`, after the process group was killed) and the caller decides. A program
+  that is missing or not executable raises `HostEnvironmentError` (exit 3).
+- If waiting is interrupted (Ctrl-C), the process group is killed before the exception
+  propagates, so no child outlives NetBench.
+- `make lint` greps `src/` for the literal text `shell=True` and `os.system(`, comments
+  included. Say "shell string" in prose. A test also fails if any module other than `procs`
+  imports `subprocess`, or if any module uses `os.system`, `os.popen`, `os.spawn*`, `os.exec*`
+  or `os.fork*`.
 
 ### Reading /proc and /sys
 ```python

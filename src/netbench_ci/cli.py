@@ -1,6 +1,7 @@
 """Command-line entry point for ``netbench``."""
 
 import argparse
+import logging
 import os
 import platform
 import shutil
@@ -13,12 +14,16 @@ from pathlib import Path
 from netbench_ci import __version__
 from netbench_ci.errors import NetbenchError
 from netbench_ci.exit_codes import ExitCode
+from netbench_ci.logsetup import LEVELS, configure_logging
 
 Handler = Callable[[argparse.Namespace], int]
+
+logger = logging.getLogger(__name__)
 
 MAIN_EPILOG = """\
 examples:
   netbench doctor
+  netbench -vv doctor --log-file netbench.log
   netbench --version
 """
 
@@ -37,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"netbench-ci {__version__}")
+    _add_global_options(parser, suppress_defaults=False)
     commands = parser.add_subparsers(dest="command", title="commands", metavar="COMMAND")
 
     doctor = commands.add_parser(
@@ -47,8 +53,47 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=DOCTOR_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    _add_global_options(doctor, suppress_defaults=True)
     doctor.set_defaults(handler=_doctor)
     return parser
+
+
+def _add_global_options(parser: argparse.ArgumentParser, *, suppress_defaults: bool) -> None:
+    """Add the options accepted both before and after the command name.
+
+    Subparsers get ``SUPPRESS`` defaults so they never overwrite a value given before the command.
+    """
+
+    def default(value: object) -> object:
+        return argparse.SUPPRESS if suppress_defaults else value
+
+    group = parser.add_argument_group("global options")
+    group.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=default(0),
+        help="more logging on stderr; repeat for debug (-vv)",
+    )
+    group.add_argument(
+        "--log-level",
+        choices=list(LEVELS),
+        default=default(None),
+        help="console log level (default: warning); the more verbose of this and -v wins",
+    )
+    group.add_argument(
+        "--log-file",
+        type=Path,
+        metavar="PATH",
+        default=default(None),
+        help="also append a debug log to PATH",
+    )
+    group.add_argument(
+        "--no-color",
+        action="store_true",
+        default=default(False),
+        help="disable ANSI colors (same as setting NO_COLOR)",
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -69,6 +114,21 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help(sys.stderr)
         return ExitCode.INVALID_INPUT
 
+    try:
+        with configure_logging(
+            verbose=args.verbose,
+            log_level=args.log_level,
+            log_file=args.log_file,
+            no_color=args.no_color,
+        ):
+            return _dispatch(args)
+    except NetbenchError as err:  # the log file could not be opened
+        _print_error(err.message, err.hint)
+        return err.exit_code
+
+
+def _dispatch(args: argparse.Namespace) -> int:
+    """Run the command's handler and map whatever it raises to an exit code."""
     handler: Handler = args.handler
     try:
         return handler(args)
@@ -79,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
         print("interrupted", file=sys.stderr)
         return ExitCode.INTERRUPTED
     except Exception as err:
+        # Debug level: the console shows it only at -vv; a --log-file always gets it.
+        logger.debug("unexpected error", exc_info=True)
         log = _write_crash_log(err)
         report = "this is a bug in NetBench CI. Please report it"
         _print_error(

@@ -73,7 +73,10 @@ for the owner.
   `timed_out=True` within 1 s and leaves no child process. The environment is not inherited
   (canary var absent).
 
-### [ ] T0.7 Logging options
+### [x] T0.7 Logging options
+- Done 2026-10-30: `logsetup.py`, global options before or after the command. No command has
+  `--json` yet, so stdout purity at `-vv` is tested with a stand-in command; the end-to-end
+  check moved to T1.1.
 - **Depends:** T0.3 · **Covers:** FR-CLI-005, NFR-OBS-001, NFR-OBS-003
 - **Do:** add `-v/-vv`, `--log-level`, `--log-file`, `--no-color`/`NO_COLOR`. Logs go to stderr.
 - **Acceptance:** with `--json`, stdout contains only JSON even at `-vv` (tested).
@@ -89,7 +92,8 @@ for the owner.
   `required_for: set[str]`, callable), an aggregator, a text renderer and the `--json` doctor
   report ([RESULT_SCHEMA § Doctor report](../design/RESULT_SCHEMA.md#doctor-report)). Add
   `--backend`, `--strict`. Non-Linux → `fail` → exit 3 (fixes the v0.1.0 exit 1).
-- **Acceptance:** fixture-driven tests for exit 0/3. `--json` output validates against
+- **Acceptance:** fixture-driven tests for exit 0/3. `doctor --json -vv` writes exactly one JSON
+  document to stdout, with logs on stderr (moved from T0.7). `--json` output validates against
   `netbench schema doctor` (after T1.7, add the assertion then).
 
 ### [ ] T1.2 Filesystem readers and doctor checks

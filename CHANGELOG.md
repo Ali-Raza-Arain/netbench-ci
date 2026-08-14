@@ -23,6 +23,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Internal: a single, safe way to run external tools (`netbench_ci.procs`): argument lists
   only, mandatory timeouts, minimal environment, and the whole process group killed on
   timeout or Ctrl-C.
+- Global options `-v`/`-vv`, `--log-level`, `--log-file` and `--no-color` (also `NO_COLOR`),
+  accepted before or after the command. Logs always go to stderr; `--log-file` appends a debug
+  log whatever the console level.
 
 ### Changed
 - **Behavior change:** bare `netbench` (no command) prints help to stderr and exits 2. In

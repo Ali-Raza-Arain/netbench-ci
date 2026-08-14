@@ -13,7 +13,8 @@ else is planned.
   only results. Recorded in CHANGELOG.
 - stdout carries results. stderr carries logs, progress and warnings.
 - With `--json`, stdout is exactly one JSON document, with no colors and no progress.
-- Colors only when stdout is a TTY. `--no-color` or `NO_COLOR` disables them.
+- Colors only when the stream written to is a terminal (stdout for results, stderr for logs).
+  `--no-color`, a non-empty `NO_COLOR` or `TERM=dumb` disables them.
 - No interactive prompts when stdin is not a TTY or `CI` is set (FR-CLI-006).
 - NetBench never calls `sudo`. Users run `sudo netbench run …` themselves.
 - A `SCENARIO` argument is a path to a YAML file, or `builtin:<name>` for a scenario shipped in
@@ -21,16 +22,20 @@ else is planned.
 
 ## 2. Global options
 
-| Option | Meaning |
-|---|---|
-| `--version` | Print `netbench-ci <version>` and exit 0 |
-| `-h, --help` | Help |
-| `--json` | Machine-readable output (where supported) |
-| `-v, --verbose` | More logging (repeatable: `-vv` = debug) |
-| `--log-level LEVEL` | `error` · `warning` (default) · `info` · `debug` |
-| `--log-file PATH` | Also write a debug log to PATH |
-| `--no-color` | Disable ANSI colors |
-| `--workdir DIR` | Root for runtime data. Default `./.netbench` |
+| Option | Meaning | Status |
+|---|---|---|
+| `--version` | Print `netbench-ci <version>` and exit 0 | Implemented (T0.3) |
+| `-h, --help` | Help, with at least one example per command | Implemented (T0.3) |
+| `--json` | Machine-readable output (where supported), given after the command | Planned (`doctor` in T1.1) |
+| `-v, --verbose` | More logging on stderr: `-v` = info, `-vv` = debug | Implemented (T0.7) |
+| `--log-level LEVEL` | `error` · `warning` (default) · `info` · `debug`. With `-v` too, the more verbose wins | Implemented (T0.7) |
+| `--log-file PATH` | Also append a debug log to PATH, whatever the console level (ISO UTC time and logger name per line). If PATH cannot be opened: exit 2 | Implemented (T0.7) |
+| `--no-color` | Disable ANSI colors. A non-empty `NO_COLOR`, `TERM=dumb`, or output that is not a terminal also disables them | Implemented (T0.7) |
+| `--workdir DIR` | Root for runtime data. Default `./.netbench` | Planned |
+
+`-v`, `--log-level`, `--log-file` and `--no-color` work before or after the command
+(`netbench -vv doctor` = `netbench doctor -vv`). Console log lines look like `warning: message`;
+during a run the run id follows the level: `warning [1a2b3c4d]: message`.
 
 ## 3. Commands
 

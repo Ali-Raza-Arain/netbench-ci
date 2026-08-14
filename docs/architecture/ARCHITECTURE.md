@@ -45,6 +45,7 @@ netbench-ci/
 │   ├── exit_codes.py             # ExitCode IntEnum
 │   ├── errors.py                 # NetbenchError hierarchy (each carries an exit code + hint)
 │   ├── procs.py                  # ONLY subprocess entry point: run(args, timeout, ...) -> ProcResult
+│   ├── logsetup.py               # console/file log handlers, colors, run_id in log lines
 │   ├── fsread.py                 # safe readers for /proc and /sys with injectable root
 │   ├── doctor.py                 # Check model, check registry, run_checks()
 │   ├── environment.py            # EnvironmentSnapshot collector

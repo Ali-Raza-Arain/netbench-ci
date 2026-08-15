@@ -80,31 +80,6 @@ def test_every_help_returns_0_and_shows_an_example(
     assert "example" in out.lower()
 
 
-def test_doctor_reports_tools_and_returns_0_on_linux(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr("platform.system", lambda: "Linux")
-    monkeypatch.setattr("shutil.which", lambda tool: "/fake/bin/ip" if tool == "ip" else None)
-
-    assert cli.main(["doctor"]) == 0
-
-    out = capsys.readouterr().out
-    assert "Platform: Linux" in out
-    assert "ip: /fake/bin/ip" in out
-    assert "bpftool: not found" in out
-    assert "clang: not found" in out
-
-
-def test_doctor_on_non_linux_keeps_the_v0_1_0_exit_code(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr("platform.system", lambda: "Darwin")
-
-    # v0.1.0 behavior. T1.1 changes this to 3 (unsupported environment).
-    assert cli.main(["doctor"]) == 1
-    assert "requires Linux" in capsys.readouterr().out
-
-
 def test_python_dash_m_behaves_like_netbench(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

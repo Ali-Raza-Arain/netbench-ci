@@ -4,7 +4,6 @@ import argparse
 import logging
 import os
 import platform
-import shutil
 import sys
 import tempfile
 import traceback
@@ -14,7 +13,7 @@ from pathlib import Path
 from netbench_ci import __version__
 from netbench_ci.errors import NetbenchError
 from netbench_ci.exit_codes import ExitCode
-from netbench_ci.logsetup import LEVELS, configure_logging
+from netbench_ci.logsetup import LEVELS, configure_logging, use_color
 
 Handler = Callable[[argparse.Namespace], int]
 
@@ -28,9 +27,14 @@ examples:
 """
 
 DOCTOR_EPILOG = """\
-example:
+examples:
   netbench doctor
+  netbench doctor --backend bpf_test_run --strict
+  netbench doctor --json
 """
+
+# Keep in sync with doctor.KNOWN_BACKENDS (doctor is imported lazily to keep startup fast).
+BACKENDS = ("bpf_test_run", "lab_veth")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,12 +51,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     doctor = commands.add_parser(
         "doctor",
-        help="basic environment check (read-only)",
-        description="Show the platform, the Python version and whether clang, ip and bpftool "
-        "are on PATH.",
+        help="check whether this host can run benchmarks (read-only, no root needed)",
+        description="Read-only checks of this host. Exit 0 when no check fails, 3 otherwise.",
         epilog=DOCTOR_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    doctor.add_argument(
+        "--backend",
+        choices=BACKENDS,
+        help="treat this backend's requirements as required (default: only the basics)",
+    )
+    doctor.add_argument("--strict", action="store_true", help="count warnings as failures")
+    doctor.add_argument("--json", action="store_true", help="print the report as JSON")
     _add_global_options(doctor, suppress_defaults=True)
     doctor.set_defaults(handler=_doctor)
     return parser
@@ -171,17 +181,19 @@ def _write_crash_log(err: BaseException) -> Path | None:
 
 
 def _doctor(args: argparse.Namespace) -> int:
-    """Print the v0.1.0 environment check. T1.1 replaces it with the structured doctor."""
-    print(f"Platform: {platform.system()} {platform.release()}")
-    print(f"Python: {platform.python_version()}")
+    """Run the read-only host checks and print the report as text or JSON."""
+    from netbench_ci import doctor  # lazy import: pydantic is slow to import
 
-    if platform.system() != "Linux":
-        print("Warning: XDP benchmarking requires Linux.")
-        return 1  # v0.1.0 behavior. T1.1 changes it to ExitCode.ENVIRONMENT.
-
-    for tool in ["clang", "ip", "bpftool"]:
-        print(f"{tool}: {shutil.which(tool) or 'not found'}")
-    return ExitCode.OK
+    report = doctor.run_checks(
+        doctor.CheckContext.from_host(), backend=args.backend, strict=args.strict
+    )
+    if args.json:
+        print(report.to_json())
+    else:
+        print(
+            doctor.render_text(report, color=use_color(sys.stdout, disabled=args.no_color)), end=""
+        )
+    return report.exit_code
 
 
 if __name__ == "__main__":

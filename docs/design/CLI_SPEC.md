@@ -53,13 +53,13 @@ Checks (ids are stable):
 | `platform.linux` | OS is Linux | all |
 | `python.version` | Python ≥ 3.11 | all |
 | `kernel.version` | Kernel release parsed. Warn below 5.15 | all |
-| `privileges.capabilities` | `CapEff` from `/proc/self/status`: root, or CAP_BPF(39) + CAP_NET_ADMIN(12) (+CAP_PERFMON(38) for stats); CAP_SYS_ADMIN(21) also accepted | bpf_test_run, lab |
+| `privileges.capabilities` | `CapEff` from `/proc/self/status`: root, or CAP_BPF(39) + CAP_NET_ADMIN(12) (+CAP_PERFMON(38) for stats); CAP_SYS_ADMIN(21) also accepted | bpf_test_run, lab_veth |
 | `bpf.fs` | bpffs mounted at `/sys/fs/bpf` (from `/proc/mounts`) | bpf_test_run |
-| `bpf.jit` | `/proc/sys/net/core/bpf_jit_enable` = 1 (warn if unreadable) | bpf_test_run, lab |
-| `tools.bpftool` | present + version + libbpf version | bpf_test_run, lab |
+| `bpf.jit` | `/proc/sys/net/core/bpf_jit_enable` = 1 (warn if unreadable) | bpf_test_run, lab_veth |
+| `tools.bpftool` | present + version + libbpf version | bpf_test_run, lab_veth |
 | `tools.clang` | present + version (only to build programs) | optional |
-| `tools.ip` | iproute2 present + version | lab |
-| `tools.xdp_tools` | `xdp-loader`/`xdp-bench`/`xdp-trafficgen` present + version | lab |
+| `tools.ip` | iproute2 present + version | lab_veth |
+| `tools.xdp_tools` | `xdp-loader`/`xdp-bench`/`xdp-trafficgen` present + version | lab_veth |
 | `tools.ethtool` | present | optional |
 | `cpu.governor` | warn if any online CPU is not `performance` | informational |
 | `cpu.boost` | report turbo/boost state | informational |
@@ -83,7 +83,20 @@ Summary: 9 ok, 2 warn, 1 fail, 3 skip → exit 3
 ```
 
 JSON: see [RESULT_SCHEMA.md § doctor report](RESULT_SCHEMA.md#doctor-report).
-Exit: 0 when there are no `fail` checks; 3 otherwise. `--strict` treats `warn` as `fail`.
+Exit: 0 when there are no `fail` checks; 3 otherwise. `--strict` treats `warn` as `fail` for the
+exit code; the statuses stay as they are and the report says `"strict": true`.
+
+How a status is decided (T1.1):
+- A check is **required** when it is needed by every backend (`all`) or by the `--backend` given.
+  A failing check that is not required is reported as `warn`, with "(needed for: …)" added when
+  some backend needs it (FR-DIAG-004).
+- Checks that only make sense on Linux are `skip` on other systems.
+- A check that crashes is reported as `warn` ("check could not run …"), never as a doctor crash.
+- `--backend` accepts `bpf_test_run` and `lab_veth`.
+
+Status: framework, text and `--json` output, `--backend` and `--strict` are implemented (T1.1),
+with the checks `platform.linux`, `python.version` and presence-only `tools.bpftool`,
+`tools.clang`, `tools.ip`. The other checks and tool versions come in T1.2.
 
 Note: running `doctor` as non-root reports `privileges.capabilities` as `fail` only when
 `--backend` names a backend that needs privileges. Without `--backend` it is `warn`.

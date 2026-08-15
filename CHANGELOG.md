@@ -32,6 +32,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   v0.1.0 it ran `doctor`.
 - `netbench --version` reads the version from the installed package metadata instead of a
   hardcoded string.
+- `netbench doctor` reports each check with a status (`ok`, `warn`, `fail`, `skip`), a detail and
+  a remediation, and gains `--json`, `--backend` and `--strict`. It exits 3 when a required check
+  fails, including on non-Linux systems (v0.1.0 exited 1 there).
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

@@ -262,6 +262,7 @@ encoded as UTF-8, then SHA-256 in hex.
   "schema_version": "1.0",
   "tool": { "name": "netbench-ci", "version": "0.2.0" },
   "backend": "bpf_test_run",
+  "strict": false,
   "checks": [
     { "id": "bpf.jit", "title": "BPF JIT enabled", "status": "ok", "required": true,
       "detail": "bpf_jit_enable=1", "remediation": null }
@@ -270,6 +271,10 @@ encoded as UTF-8, then SHA-256 in hex.
   "exit_code": 3
 }
 ```
+
+`backend` is `null` without `--backend`. `strict` is `true` with `--strict`; then `exit_code` can
+be 3 while `summary.fail` is 0 (warnings counted as failures). A check with any status other than
+`ok` always has a `remediation`.
 
 ## 5. Versioning policy
 

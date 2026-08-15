@@ -85,7 +85,9 @@ for the owner.
 
 ## M1 — Diagnostics and models (no root needed)
 
-### [ ] T1.1 Doctor framework
+### [x] T1.1 Doctor framework
+- Done 2026-10-30: `doctor.py` (context, checks, `run_checks`, Pydantic report, text renderer),
+  `doctor --backend --strict --json`. The `netbench schema doctor` assertion waits for T1.7.
 - **Depends:** T0.5, T0.7 · **Covers:** FR-DIAG-001, FR-DIAG-003, FR-DIAG-004, FR-DIAG-005, FR-CLI-002
 - **Files:** `doctor.py`, `cli.py`, tests
 - **Do:** add a `CheckResult` Pydantic model, a check registry (each check: id, title,

@@ -5,8 +5,10 @@ Checks never change the host and never need root (FR-DIAG-003). A check returns 
 informational check into a warning, and computes the exit code (FR-DIAG-004, FR-DIAG-005).
 """
 
+import json
 import logging
 import platform
+import re
 import shutil
 import sys
 from collections import Counter
@@ -17,8 +19,9 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from netbench_ci import __version__
+from netbench_ci import __version__, fsread
 from netbench_ci.exit_codes import ExitCode
+from netbench_ci.fsread import Unavailable
 from netbench_ci.procs import ProcessRunner, SubprocessRunner
 
 logger = logging.getLogger(__name__)
@@ -195,6 +198,19 @@ def _run_one(check: Check, ctx: CheckContext, backend: str | None) -> CheckResul
 
 # --- checks ------------------------------------------------------------------------------------
 
+VERSION_TIMEOUT_S = 5
+MIN_KERNEL = (5, 15)
+HOST_PREP = "BENCHMARK_METHODOLOGY.md § 7"
+
+
+def _cannot_read(what: str, unavailable: Unavailable) -> Finding:
+    """An unreadable value is a warning with the reason, never a crash (FR-DIAG-002)."""
+    return Finding(
+        "warn",
+        f"cannot read {what}: {unavailable.reason}",
+        "check the file permissions; doctor itself never needs root",
+    )
+
 
 def _platform_linux(ctx: CheckContext) -> Finding:
     detail = f"{ctx.system} {ctx.release} {ctx.machine}"
@@ -214,59 +230,299 @@ def _python_version(ctx: CheckContext) -> Finding:
     return Finding("fail", f"{detail} is too old", "install Python 3.11 or newer")
 
 
-def _tool_present(name: str, remediation: str, note: str = "") -> Callable[[CheckContext], Finding]:
-    def check(ctx: CheckContext) -> Finding:
-        path = ctx.which(name)
-        if path:
-            return Finding("ok", path)
-        return Finding("fail", f"{name} not found on PATH{note}", remediation)
+def _kernel_version(ctx: CheckContext) -> Finding:
+    release = fsread.read_text("proc/sys/kernel/osrelease", ctx.root)
+    if isinstance(release, Unavailable):
+        return _cannot_read("the kernel release", release)
+    release = release.strip()
+    match = re.match(r"(\d+)\.(\d+)", release)
+    if not match:
+        return Finding(
+            "warn", f"cannot parse kernel release {release!r}", "report this kernel release"
+        )
+    if (int(match.group(1)), int(match.group(2))) < MIN_KERNEL:
+        return Finding(
+            "warn",
+            f"{release} is older than 5.15 (untested)",
+            "use kernel 5.15 or newer (COMPATIBILITY.md)",
+        )
+    return Finding("ok", release)
 
-    return check
 
+_CAP_NAMES = {
+    fsread.CAP_BPF: "CAP_BPF",
+    fsread.CAP_NET_ADMIN: "CAP_NET_ADMIN",
+    fsread.CAP_PERFMON: "CAP_PERFMON",
+}
+
+
+def _privileges(ctx: CheckContext) -> Finding:
+    caps = fsread.read_cap_eff(ctx.root)
+    if isinstance(caps, Unavailable):
+        return _cannot_read("the process capabilities", caps)
+    uid = fsread.read_effective_uid(ctx.root)
+    who = "root" if uid == 0 else "not root"
+
+    def has(bit: int) -> bool:
+        return bool(caps >> bit & 1)
+
+    if (has(fsread.CAP_BPF) and has(fsread.CAP_NET_ADMIN)) or has(fsread.CAP_SYS_ADMIN):
+        present = [name for bit, name in _CAP_NAMES.items() if has(bit)]
+        detail = f"{who} ({', '.join(present)})"
+        if not (has(fsread.CAP_PERFMON) or has(fsread.CAP_SYS_ADMIN)):
+            detail += "; no CAP_PERFMON (needed only for BPF run-time stats)"
+        return Finding("ok", detail)
+    missing = [
+        name for bit, name in _CAP_NAMES.items() if bit != fsread.CAP_PERFMON and not has(bit)
+    ]
+    return Finding(
+        "fail",
+        f"missing {', '.join(missing)} ({who})",
+        "run benchmarks with: sudo netbench run …   (doctor itself does not need root)",
+    )
+
+
+def _bpf_fs(ctx: CheckContext) -> Finding:
+    mounts = fsread.read_mounts(ctx.root)
+    if isinstance(mounts, Unavailable):
+        return _cannot_read("the mount table", mounts)
+    if any(m.target == "/sys/fs/bpf" and m.fstype == "bpf" for m in mounts):
+        return Finding("ok", "bpffs mounted at /sys/fs/bpf")
+    return Finding(
+        "fail", "bpffs is not mounted at /sys/fs/bpf", "sudo mount -t bpf bpf /sys/fs/bpf"
+    )
+
+
+def _bpf_jit(ctx: CheckContext) -> Finding:
+    value = fsread.read_int("proc/sys/net/core/bpf_jit_enable", ctx.root)
+    if isinstance(value, Unavailable):
+        return _cannot_read("bpf_jit_enable", value)
+    if value == 1:
+        return Finding("ok", "bpf_jit_enable=1")
+    if value == 2:
+        return Finding("ok", "bpf_jit_enable=2 (JIT on, with debug output)")
+    return Finding(
+        "fail",
+        f"bpf_jit_enable={value}: programs would run in the interpreter",
+        "sudo sysctl -w net.core.bpf_jit_enable=1",
+    )
+
+
+def _probe(ctx: CheckContext, argv: list[str]) -> str | None:
+    """Run a version command; return its stdout, or None if it failed or timed out."""
+    result = ctx.procs.run(argv, timeout=VERSION_TIMEOUT_S)
+    if result.timed_out or result.returncode != 0:
+        logger.debug("version probe %s failed: rc=%s", argv, result.returncode)
+        return None
+    return result.stdout
+
+
+def parse_bpftool_version(output: str) -> tuple[str, str | None] | None:
+    """``(version, libbpf_version)`` from ``bpftool -j version`` (JSON or the text form)."""
+    try:
+        data = json.loads(output)
+    except ValueError:
+        data = None
+    if isinstance(data, dict) and isinstance(data.get("version"), str):
+        libbpf = data.get("libbpf_version")
+        return data["version"], libbpf if isinstance(libbpf, str) else None
+    match = re.search(r"bpftool v?(\d+(?:\.\d+)+)", output)
+    if not match:
+        return None
+    libbpf_match = re.search(r"libbpf v?(\d+(?:\.\d+)+)", output)
+    return match.group(1), libbpf_match.group(1) if libbpf_match else None
+
+
+def parse_clang_version(output: str) -> str | None:
+    """Version from ``clang --version``."""
+    match = re.search(r"clang version (\d+(?:\.\d+)+)", output)
+    return match.group(1) if match else None
+
+
+def parse_iproute2_version(output: str) -> tuple[str, str | None] | None:
+    """``(version, libbpf_version)`` from ``ip -V``, e.g. ``iproute2-6.1.0, libbpf 1.3.0``."""
+    match = re.search(r"iproute2-([^\s,]+)", output)
+    if not match:
+        return None
+    libbpf = re.search(r"libbpf (\d+(?:\.\d+)+)", output)
+    return match.group(1), libbpf.group(1) if libbpf else None
+
+
+def parse_xdp_tools_version(output: str) -> str | None:
+    """Version from ``xdp-loader --version``. The format is not verified yet (T5.0)."""
+    match = re.search(r"version v?(\d+(?:\.\d+)+)", output)
+    return match.group(1) if match else None
+
+
+def _version_unknown(path: str) -> Finding:
+    return Finding(
+        "warn",
+        f"found at {path}, but version not detected",
+        "check that the tool runs: try it with --version",
+    )
+
+
+def _tools_bpftool(ctx: CheckContext) -> Finding:
+    path = ctx.which("bpftool")
+    if not path:
+        return Finding(
+            "fail",
+            "bpftool not found on PATH",
+            "sudo apt install linux-tools-common linux-tools-$(uname -r)  "
+            "(or: sudo apt install bpftool)",
+        )
+    output = _probe(ctx, ["bpftool", "-j", "version"])
+    parsed = parse_bpftool_version(output) if output is not None else None
+    if parsed is None:
+        return _version_unknown(path)
+    version, libbpf = parsed
+    libbpf_text = f" (libbpf {libbpf})" if libbpf else ""
+    return Finding("ok", f"{version}{libbpf_text} at {path}")
+
+
+def _tools_clang(ctx: CheckContext) -> Finding:
+    path = ctx.which("clang")
+    if not path:
+        return Finding(
+            "fail",
+            "clang not found on PATH (needed only to build BPF programs)",
+            "sudo apt install clang llvm libbpf-dev",
+        )
+    output = _probe(ctx, ["clang", "--version"])
+    version = parse_clang_version(output) if output is not None else None
+    return Finding("ok", f"{version} at {path}") if version else _version_unknown(path)
+
+
+def _tools_ip(ctx: CheckContext) -> Finding:
+    path = ctx.which("ip")
+    if not path:
+        return Finding("fail", "ip (iproute2) not found on PATH", "sudo apt install iproute2")
+    output = _probe(ctx, ["ip", "-V"])
+    parsed = parse_iproute2_version(output) if output is not None else None
+    if parsed is None:
+        return _version_unknown(path)
+    version, libbpf = parsed
+    libbpf_text = f" (libbpf {libbpf})" if libbpf else ""
+    return Finding("ok", f"iproute2 {version}{libbpf_text} at {path}")
+
+
+_XDP_TOOLS = ("xdp-loader", "xdp-bench", "xdp-trafficgen")
+
+
+def _tools_xdp_tools(ctx: CheckContext) -> Finding:
+    missing = [tool for tool in _XDP_TOOLS if not ctx.which(tool)]
+    if missing:
+        return Finding("fail", f"missing: {', '.join(missing)}", "sudo apt install xdp-tools")
+    output = _probe(ctx, ["xdp-loader", "--version"])
+    version = parse_xdp_tools_version(output) if output is not None else None
+    if version is None:
+        return _version_unknown(str(ctx.which("xdp-loader")))
+    return Finding("ok", f"{version} ({', '.join(_XDP_TOOLS)})")
+
+
+def _tools_ethtool(ctx: CheckContext) -> Finding:
+    path = ctx.which("ethtool")
+    if path:
+        return Finding("ok", path)
+    return Finding("fail", "ethtool not found on PATH", "sudo apt install ethtool")
+
+
+def _cpu_governor(ctx: CheckContext) -> Finding:
+    governors = fsread.read_governors(ctx.root)
+    if isinstance(governors, Unavailable):
+        if governors.kind == "missing":
+            return Finding("skip", governors.reason, "nothing to set on this host")
+        return _cannot_read("the CPU governors", governors)
+    total = len(governors)
+    others = Counter(g for g in governors.values() if g != "performance")
+    if not others:
+        return Finding("ok", f"performance on {total}/{total} CPUs")
+    spread = ", ".join(f"{g} on {n}/{total} CPUs" for g, n in sorted(others.items()))
+    return Finding(
+        "warn",
+        f"not performance: {spread}",
+        f"results will be noisier; sudo cpupower frequency-set -g performance ({HOST_PREP})",
+    )
+
+
+def _cpu_boost(ctx: CheckContext) -> Finding:
+    no_turbo = fsread.read_int("sys/devices/system/cpu/intel_pstate/no_turbo", ctx.root)
+    if not isinstance(no_turbo, Unavailable):
+        state = "off" if no_turbo == 1 else "on"
+        return Finding("ok", f"turbo {state} (intel_pstate no_turbo={no_turbo})")
+    boost = fsread.read_int("sys/devices/system/cpu/cpufreq/boost", ctx.root)
+    if not isinstance(boost, Unavailable):
+        state = "on" if boost == 1 else "off"
+        return Finding("ok", f"boost {state} (cpufreq boost={boost})")
+    if no_turbo.kind == "missing" and boost.kind == "missing":
+        return Finding("skip", "boost state is not exposed on this host", "nothing to set")
+    unreadable = no_turbo if no_turbo.kind != "missing" else boost
+    return _cannot_read("the turbo/boost state", unreadable)
+
+
+def _cpu_smt(ctx: CheckContext) -> Finding:
+    active = fsread.read_int("sys/devices/system/cpu/smt/active", ctx.root)
+    if isinstance(active, Unavailable):
+        if active.kind == "missing":
+            return Finding("skip", "SMT state is not exposed on this host", "nothing to set")
+        return _cannot_read("the SMT state", active)
+    return Finding("ok", "SMT active" if active == 1 else "SMT inactive")
+
+
+def _host_virtualization(ctx: CheckContext) -> Finding:
+    flags = fsread.read_cpuinfo_flags(ctx.root)
+    if isinstance(flags, Unavailable):
+        return _cannot_read("/proc/cpuinfo", flags)
+    hypervisor = fsread.read_text("sys/hypervisor/type", ctx.root)
+    vendor = fsread.read_text("sys/class/dmi/id/sys_vendor", ctx.root)
+    product = fsread.read_text("sys/class/dmi/id/product_name", ctx.root)
+    vendor_text = "" if isinstance(vendor, Unavailable) else vendor.strip()
+    product_text = "" if isinstance(product, Unavailable) else product.strip()
+    if product_text.startswith(vendor_text):
+        vendor_text = ""  # e.g. vendor "ACME", product "ACME Server 1"
+    machine = " ".join(part for part in (vendor_text, product_text) if part)
+    machine_text = f" ({machine})" if machine else ""
+    if "hypervisor" in flags or not isinstance(hypervisor, Unavailable):
+        return Finding(
+            "warn",
+            f"virtual machine{machine_text}",
+            f"VM results are noisier; use bare metal for gating ({HOST_PREP})",
+        )
+    return Finding("ok", f"no hypervisor detected{machine_text}")
+
+
+def _bpf_stats(ctx: CheckContext) -> Finding:
+    value = fsread.read_int("proc/sys/kernel/bpf_stats_enabled", ctx.root)
+    if isinstance(value, Unavailable):
+        if value.kind == "missing":
+            return Finding("skip", "kernel.bpf_stats_enabled is not present", "nothing to set")
+        return _cannot_read("bpf_stats_enabled", value)
+    if value == 0:
+        return Finding("ok", "disabled (bpf_stats_enabled=0)")
+    return Finding("ok", f"enabled (bpf_stats_enabled={value}): adds overhead to every BPF program")
+
+
+_BPF_BACKENDS = frozenset({"bpf_test_run", "lab_veth"})
 
 CHECKS: tuple[Check, ...] = (
-    Check(
-        "platform.linux",
-        "Operating system is Linux",
-        frozenset({ALL}),
-        _platform_linux,
-        linux_only=False,
-    ),
-    Check(
-        "python.version",
-        "Python 3.11 or newer",
-        frozenset({ALL}),
-        _python_version,
-        linux_only=False,
-    ),
-    Check(
-        "tools.bpftool",
-        "bpftool is installed",
-        frozenset({"bpf_test_run", "lab_veth"}),
-        _tool_present(
-            "bpftool",
-            "sudo apt install linux-tools-common linux-tools-$(uname -r)  (or: sudo apt install "
-            "bpftool)",
-        ),
-    ),
-    Check(
-        "tools.clang",
-        "clang is installed (only to build BPF programs)",
-        frozenset(),
-        _tool_present(
-            "clang",
-            "sudo apt install clang llvm libbpf-dev",
-            note=" (needed only to build BPF programs)",
-        ),
-    ),
-    Check(
-        "tools.ip",
-        "iproute2 (ip) is installed",
-        frozenset({"lab_veth"}),
-        _tool_present("ip", "sudo apt install iproute2"),
-    ),
+    Check("platform.linux", "Operating system is Linux", frozenset({ALL}), _platform_linux, False),
+    Check("python.version", "Python 3.11 or newer", frozenset({ALL}), _python_version, False),
+    Check("kernel.version", "Kernel 5.15 or newer", frozenset({ALL}), _kernel_version),
+    Check("privileges.capabilities", "Privileges to load BPF", _BPF_BACKENDS, _privileges),
+    Check("bpf.fs", "bpffs mounted", frozenset({"bpf_test_run"}), _bpf_fs),
+    Check("bpf.jit", "BPF JIT enabled", _BPF_BACKENDS, _bpf_jit),
+    Check("tools.bpftool", "bpftool installed", _BPF_BACKENDS, _tools_bpftool),
+    Check("tools.clang", "clang installed (only to build programs)", frozenset(), _tools_clang),
+    Check("tools.ip", "iproute2 installed", frozenset({"lab_veth"}), _tools_ip),
+    Check("tools.xdp_tools", "xdp-tools installed", frozenset({"lab_veth"}), _tools_xdp_tools),
+    Check("tools.ethtool", "ethtool installed", frozenset(), _tools_ethtool),
+    Check("cpu.governor", "CPU governor is performance", frozenset(), _cpu_governor),
+    Check("cpu.boost", "Turbo/boost state", frozenset(), _cpu_boost),
+    Check("cpu.smt", "SMT state", frozenset(), _cpu_smt),
+    Check("host.virtualization", "Bare metal or VM", frozenset(), _host_virtualization),
+    Check("bpf.stats", "BPF run-time stats", frozenset(), _bpf_stats),
 )
-"""Every check, in report order. T1.2 adds the rest of CLI_SPEC § 3.1."""
+"""Every check, in the order of the CLI_SPEC § 3.1 table."""
 
 
 # --- text output ---------------------------------------------------------------------------------

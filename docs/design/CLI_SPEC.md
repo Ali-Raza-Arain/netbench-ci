@@ -94,9 +94,16 @@ How a status is decided (T1.1):
 - A check that crashes is reported as `warn` ("check could not run …"), never as a doctor crash.
 - `--backend` accepts `bpf_test_run` and `lab_veth`.
 
-Status: framework, text and `--json` output, `--backend` and `--strict` are implemented (T1.1),
-with the checks `platform.linux`, `python.version` and presence-only `tools.bpftool`,
-`tools.clang`, `tools.ip`. The other checks and tool versions come in T1.2.
+- Values that cannot be read (missing permission, I/O error) give `warn` with the reason. A
+  feature the host does not expose (no cpufreq, no boost or SMT file) gives `skip`.
+- Tool versions come from `bpftool -j version`, `clang --version`, `ip -V` and
+  `xdp-loader --version`, each with a 5 s timeout. A tool that is present but whose version cannot
+  be read gives `warn`.
+- `cpu.boost`, `cpu.smt` and `bpf.stats` only report a state (`ok`); `cpu.governor` warns unless
+  every online CPU uses `performance`.
+- Remediations are Ubuntu commands; distro detection is F-38.
+
+Status: implemented, every check in the table (T1.1 framework, T1.2 checks).
 
 Note: running `doctor` as non-root reports `privileges.capabilities` as `fail` only when
 `--backend` names a backend that needs privileges. Without `--backend` it is `warn`.

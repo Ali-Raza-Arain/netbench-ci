@@ -98,7 +98,9 @@ for the owner.
   document to stdout, with logs on stderr (moved from T0.7). `--json` output validates against
   `netbench schema doctor` (after T1.7, add the assertion then).
 
-### [ ] T1.2 Filesystem readers and doctor checks
+### [x] T1.2 Filesystem readers and doctor checks
+- Done 2026-10-30: `fsread.py` (`Unavailable` kinds), all 16 CLI_SPEC checks, four fake roots,
+  captured bpftool/iproute2 output and marked-synthetic clang/xdp-tools output.
 - **Depends:** T1.1, T0.6 · **Covers:** FR-DIAG-002, FR-DIAG-006
 - **Files:** `fsread.py`, `doctor.py`, `tests/fixtures/fs/*`
 - **Do:** implement every check in [CLI_SPEC § 3.1](../design/CLI_SPEC.md#31-netbench-doctor).

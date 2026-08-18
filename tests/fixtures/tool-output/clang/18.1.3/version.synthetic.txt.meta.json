@@ -1,0 +1,11 @@
+{
+  "tool": "clang",
+  "tool_version": "18.1.3",
+  "argv": [
+    "clang",
+    "--version"
+  ],
+  "date": "2026-10-30",
+  "returncode": 0,
+  "how": "SYNTHETIC: written by hand, the tool was not installed on the capture host. Replace with captured output when available."
+}

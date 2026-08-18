@@ -1,8 +1,9 @@
-# Covers: FR-DIAG-001, FR-DIAG-003, FR-DIAG-004, FR-DIAG-005, FR-CLI-002
+# Covers: FR-DIAG-001, FR-DIAG-002, FR-DIAG-003, FR-DIAG-004, FR-DIAG-005, FR-DIAG-006, FR-CLI-002
 """Doctor framework: statuses, required vs informational checks, exit codes, JSON and text."""
 
 import json
 import re
+import shutil
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -23,13 +24,35 @@ from netbench_ci.doctor import (
 )
 
 CLI_SPEC = Path(__file__).parents[2] / "docs" / "design" / "CLI_SPEC.md"
-ALL_TOOLS = ("bpftool", "clang", "ip")
+FIXTURES = Path(__file__).parents[1] / "fixtures"
+FS = FIXTURES / "fs"
+TOOL_OUTPUT = FIXTURES / "tool-output"
+XDP_TOOLS = ("xdp-loader", "xdp-bench", "xdp-trafficgen")
+ALL_TOOLS = ("bpftool", "clang", "ip", "ethtool", *XDP_TOOLS)
+NO_CLANG = tuple(tool for tool in ALL_TOOLS if tool != "clang")
+VERSION_PROBES = {
+    ("bpftool", "-j", "version"): "bpftool/7.7.0/version.json.txt",
+    ("clang", "--version"): "clang/18.1.3/version.synthetic.txt",
+    ("ip", "-V"): "iproute2/6.1.0/ip-V.txt",
+    ("xdp-loader", "--version"): "xdp-tools/1.4.2/xdp-loader-version.synthetic.txt",
+}
+
+
+def canned_runner(*, without: tuple[str, ...] = ()) -> FakeRunner:
+    """Version probes answered with captured (or clearly marked synthetic) tool output."""
+    runner = FakeRunner()
+    for argv, fixture in VERSION_PROBES.items():
+        if argv[0] not in without:
+            runner.add(argv, stdout=(TOOL_OUTPUT / fixture).read_text(encoding="utf-8"))
+    return runner
 
 
 def make_ctx(
     system: str = "Linux",
     python: tuple[int, int, int] = (3, 12, 3),
     tools: Iterable[str] = ALL_TOOLS,
+    root: Path = FS / "ubuntu2404-root",
+    procs: FakeRunner | None = None,
 ) -> CheckContext:
     present = set(tools)
     return CheckContext(
@@ -38,9 +61,14 @@ def make_ctx(
         machine="x86_64",
         python_version=python,
         which=lambda name: f"/usr/sbin/{name}" if name in present else None,
-        root=Path("/nonexistent-fake-root"),
-        procs=FakeRunner(),
+        root=root,
+        procs=canned_runner() if procs is None else procs,
     )
+
+
+def copy_root(tmp_path: Path, case: str = "ubuntu2404-root") -> Path:
+    """A writable copy of a fake root, for one-off variations."""
+    return Path(shutil.copytree(FS / case, tmp_path / case))
 
 
 def by_id(report: doctor.DoctorReport) -> dict[str, CheckResult]:
@@ -159,15 +187,19 @@ def test_check_ids_are_unique_and_backends_are_known() -> None:
 
 
 @pytest.mark.skipif(not CLI_SPEC.exists(), reason="docs/ is not shipped in the sdist")
-def test_check_ids_come_from_the_cli_spec_table() -> None:
+def test_checks_match_the_cli_spec_table_in_order() -> None:
     text = CLI_SPEC.read_text(encoding="utf-8")
     section = text[text.index("### 3.1") : text.index("### 3.2")]
-    spec_ids = set(re.findall(r"^\| `([a-z_]+\.[a-z_]+)` \|", section, re.MULTILINE))
-    assert {check.id for check in CHECKS} <= spec_ids
+    rows = re.findall(r"^\| `([a-z_]+\.[a-z_]+)` \|[^|]*\| ([^|]+) \|", section, re.MULTILINE)
+    assert [check.id for check in CHECKS] == [check_id for check_id, _ in rows]
+    for check, (_, required_for) in zip(CHECKS, rows, strict=True):
+        words = {word.strip() for word in required_for.split(",")}
+        expected = words & {"all", *KNOWN_BACKENDS}
+        assert check.required_for == expected, check.id
 
 
 def test_json_report_follows_the_schema() -> None:
-    report = run_checks(make_ctx(tools=("bpftool", "ip")), backend="bpf_test_run")
+    report = run_checks(make_ctx(tools=NO_CLANG), backend="bpf_test_run")
 
     document = json.loads(report.to_json())
 
@@ -198,7 +230,7 @@ def test_json_report_follows_the_schema() -> None:
 
 
 def test_text_report() -> None:
-    report = run_checks(make_ctx(tools=("bpftool", "ip")), backend="bpf_test_run")
+    report = run_checks(make_ctx(tools=NO_CLANG), backend="bpf_test_run")
 
     text = render_text(report, color=False)
 
@@ -271,8 +303,160 @@ def test_cli_unknown_backend_is_a_usage_error(capsys: pytest.CaptureFixture[str]
     assert "invalid choice" in capsys.readouterr().err
 
 
-def test_doctor_is_read_only_and_needs_no_root(fake_host: list[CheckContext]) -> None:
-    # The framework checks run no commands; T1.2 adds version probes through procs only.
-    run_checks(fake_host[0])
-    assert isinstance(fake_host[0].procs, FakeRunner)
-    assert fake_host[0].procs.calls == []
+def test_doctor_only_runs_version_probes_with_a_5_s_timeout() -> None:
+    ctx = make_ctx()
+    run_checks(ctx)
+
+    assert isinstance(ctx.procs, FakeRunner)
+    assert {call.args for call in ctx.procs.calls} == set(VERSION_PROBES)
+    assert {call.timeout for call in ctx.procs.calls} == {5}
+
+
+# --- T1.2: fake roots (acceptance) -----------------------------------------------------------
+
+# check id -> (status without --backend, status with --backend bpf_test_run); others must be ok.
+EXPECTED: dict[str, tuple[dict[str, tuple[str, str]], int, int]] = {
+    "ubuntu2404-root": ({}, 0, 0),
+    "ubuntu2404-nonroot": (
+        {"privileges.capabilities": ("warn", "fail"), "cpu.governor": ("warn", "warn")},
+        0,
+        3,
+    ),
+    "vm-no-cpufreq": (
+        {
+            "host.virtualization": ("warn", "warn"),
+            "cpu.governor": ("skip", "skip"),
+            "cpu.boost": ("skip", "skip"),
+        },
+        0,
+        0,
+    ),
+    "jit-off": ({"bpf.jit": ("warn", "fail")}, 0, 3),
+}
+
+
+@pytest.mark.parametrize("case", sorted(EXPECTED))
+def test_fake_roots_give_the_expected_statuses(case: str) -> None:
+    special, exit_plain, exit_backend = EXPECTED[case]
+    plain = by_id(run_checks(make_ctx(root=FS / case)))
+    backend = by_id(run_checks(make_ctx(root=FS / case), backend="bpf_test_run"))
+
+    for check_id in plain:
+        expected = special.get(check_id, ("ok", "ok"))
+        assert (plain[check_id].status, backend[check_id].status) == expected, check_id
+    assert run_checks(make_ctx(root=FS / case)).exit_code == exit_plain
+    assert run_checks(make_ctx(root=FS / case), backend="bpf_test_run").exit_code == exit_backend
+
+
+def test_details_name_versions_and_values() -> None:
+    checks = by_id(run_checks(make_ctx()))
+
+    assert checks["kernel.version"].detail == "6.8.0-45-generic"
+    assert checks["privileges.capabilities"].detail == "root (CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON)"
+    assert checks["bpf.fs"].detail == "bpffs mounted at /sys/fs/bpf"
+    assert checks["bpf.jit"].detail == "bpf_jit_enable=1"
+    assert checks["tools.bpftool"].detail == "7.7.0 (libbpf 1.7) at /usr/sbin/bpftool"
+    assert checks["tools.clang"].detail == "18.1.3 at /usr/sbin/clang"
+    assert checks["tools.ip"].detail == "iproute2 6.1.0 (libbpf 1.3.0) at /usr/sbin/ip"
+    assert checks["tools.xdp_tools"].detail == "1.4.2 (xdp-loader, xdp-bench, xdp-trafficgen)"
+    assert checks["tools.ethtool"].detail == "/usr/sbin/ethtool"
+    assert checks["cpu.governor"].detail == "performance on 4/4 CPUs"
+    assert checks["cpu.boost"].detail == "turbo off (intel_pstate no_turbo=1)"
+    assert checks["cpu.smt"].detail == "SMT active"
+    assert (
+        checks["host.virtualization"].detail == "no hypervisor detected (Dell Inc. PowerEdge R650)"
+    )
+    assert checks["bpf.stats"].detail == "disabled (bpf_stats_enabled=0)"
+
+
+def test_vendor_is_not_repeated_when_the_product_name_contains_it(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+    (root / "sys/class/dmi/id/sys_vendor").write_text("ACME\n")
+    (root / "sys/class/dmi/id/product_name").write_text("ACME Server 1\n")
+
+    check = by_id(run_checks(make_ctx(root=root)))["host.virtualization"]
+    assert check.detail == "no hypervisor detected (ACME Server 1)"
+
+
+def test_nonroot_capabilities_detail_and_remediation() -> None:
+    caps = by_id(run_checks(make_ctx(root=FS / "ubuntu2404-nonroot"), backend="bpf_test_run"))[
+        "privileges.capabilities"
+    ]
+    assert caps.detail == "missing CAP_BPF, CAP_NET_ADMIN (not root)"
+    assert caps.remediation is not None
+    assert "sudo netbench run" in caps.remediation
+
+
+def test_unreadable_value_is_a_warning_with_a_reason_never_a_crash(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+    jit = root / "proc/sys/net/core/bpf_jit_enable"
+    jit.unlink()
+    jit.mkdir()  # reading a directory fails with an OSError, whoever runs the test
+
+    for backend in (None, "bpf_test_run"):
+        check = by_id(run_checks(make_ctx(root=root), backend=backend))["bpf.jit"]
+        assert check.status == "warn"
+        assert "cannot read" in check.detail
+
+
+def test_bpffs_not_mounted_fails_for_bpf_test_run(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+    mounts = root / "proc/mounts"
+    mounts.write_text(
+        "".join(line for line in mounts.read_text().splitlines(True) if " bpf " not in line)
+    )
+
+    check = by_id(run_checks(make_ctx(root=root), backend="bpf_test_run"))["bpf.fs"]
+    assert check.status == "fail"
+    assert check.remediation == "sudo mount -t bpf bpf /sys/fs/bpf"
+
+
+def test_old_kernel_is_a_warning(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+    (root / "proc/sys/kernel/osrelease").write_text("5.10.0-28-amd64\n")
+
+    check = by_id(run_checks(make_ctx(root=root)))["kernel.version"]
+    assert check.status == "warn"
+    assert "older than 5.15" in check.detail
+
+
+def test_mixed_governors_are_counted(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+    for cpu in (2, 3):
+        (root / f"sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_governor").write_text(
+            "powersave\n"
+        )
+
+    check = by_id(run_checks(make_ctx(root=root)))["cpu.governor"]
+    assert check.status == "warn"
+    assert check.detail == "not performance: powersave on 2/4 CPUs"
+
+
+@pytest.mark.parametrize("timed_out", [False, True])
+def test_tool_present_but_version_unreadable_is_a_warning(timed_out: bool) -> None:
+    runner = canned_runner(without=("bpftool",))
+    if timed_out:
+        runner.add_timeout(["bpftool", "-j", "version"])
+    else:
+        runner.add(["bpftool", "-j", "version"], returncode=1, stderr="Error: oops\n")
+
+    check = by_id(run_checks(make_ctx(procs=runner)))["tools.bpftool"]
+    assert check.status == "warn"
+    assert "version not detected" in check.detail
+
+
+def test_missing_xdp_tools_are_listed() -> None:
+    check = by_id(
+        run_checks(
+            make_ctx(tools=("bpftool", "clang", "ip", "ethtool", "xdp-loader")), backend="lab_veth"
+        )
+    )["tools.xdp_tools"]
+    assert check.status == "fail"
+    assert check.detail == "missing: xdp-bench, xdp-trafficgen"
+    assert check.remediation == "sudo apt install xdp-tools"
+
+
+def test_doctor_on_the_real_host_never_crashes() -> None:
+    # Smoke test on the machine running the tests: read-only probes only, results vary.
+    report = run_checks(CheckContext.from_host())
+    assert {check.id for check in report.checks} == {check.id for check in CHECKS}

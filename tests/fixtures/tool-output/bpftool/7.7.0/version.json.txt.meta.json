@@ -1,0 +1,14 @@
+{
+  "tool": "bpftool",
+  "tool_version": "7.7.0",
+  "argv": [
+    "bpftool",
+    "-j",
+    "version"
+  ],
+  "kernel": "7.0.0-42-generic",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "date": "2026-10-30",
+  "how": "captured on the owner's host by running the command without root",
+  "returncode": 0
+}

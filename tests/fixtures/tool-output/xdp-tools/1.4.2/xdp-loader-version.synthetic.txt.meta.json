@@ -1,0 +1,11 @@
+{
+  "tool": "xdp-tools",
+  "tool_version": "1.4.2",
+  "argv": [
+    "xdp-loader",
+    "--version"
+  ],
+  "date": "2026-10-30",
+  "returncode": 0,
+  "how": "SYNTHETIC: written by hand, the tool was not installed on the capture host. Replace with captured output when available. The exact format is unverified (T5.0)."
+}

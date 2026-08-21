@@ -2,7 +2,8 @@
 
 Every reader takes ``root`` (default ``/``) so tests can point it at a fake tree under
 ``tests/fixtures/fs/``. A reader never raises for a missing or unreadable file and never guesses:
-it returns ``Unavailable`` with a kind and a reason (FR-DIAG-002).
+it returns ``Unavailable`` with a kind and a reason (FR-DIAG-002). Reasons name the logical path
+(``/proc/...``), not the fake root, so they read the same on every machine.
 """
 
 import re
@@ -42,17 +43,32 @@ class Mount:
     options: tuple[str, ...]
 
 
+def _logical(path: str) -> str:
+    return "/" + path.lstrip("/")
+
+
 def read_text(path: str, root: Path = ROOT) -> str | Unavailable:
     """Read a whole file below ``root``. ``path`` may start with ``/``."""
-    full = root / path.lstrip("/")
     try:
-        return full.read_text(encoding="utf-8", errors="replace")
+        return (root / path.lstrip("/")).read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
-        return Unavailable("missing", f"not present: {full}")
+        return Unavailable("missing", f"not present: {_logical(path)}")
     except PermissionError:
-        return Unavailable("denied", f"permission denied: {full}")
+        return Unavailable("denied", f"permission denied: {_logical(path)}")
     except OSError as err:
-        return Unavailable("error", f"cannot read {full}: {err.strerror or err}")
+        return Unavailable("error", f"cannot read {_logical(path)}: {err.strerror or err}")
+
+
+def list_dir(path: str, root: Path = ROOT) -> list[str] | Unavailable:
+    """Sorted entry names of a directory below ``root``."""
+    try:
+        return sorted(entry.name for entry in (root / path.lstrip("/")).iterdir())
+    except FileNotFoundError:
+        return Unavailable("missing", f"not present: {_logical(path)}")
+    except PermissionError:
+        return Unavailable("denied", f"permission denied: {_logical(path)}")
+    except OSError as err:
+        return Unavailable("error", f"cannot list {_logical(path)}: {err.strerror or err}")
 
 
 def read_int(path: str, root: Path = ROOT) -> int | Unavailable:
@@ -63,9 +79,7 @@ def read_int(path: str, root: Path = ROOT) -> int | Unavailable:
     try:
         return int(text.strip())
     except ValueError:
-        return Unavailable(
-            "invalid", f"not an integer in {root / path.lstrip('/')}: {text.strip()!r}"
-        )
+        return Unavailable("invalid", f"not an integer in {_logical(path)}: {text.strip()!r}")
 
 
 def parse_cpu_list(text: str) -> list[int]:
@@ -87,6 +101,20 @@ def parse_cpu_list(text: str) -> list[int]:
     return cpus
 
 
+def format_cpu_list(cpus: list[int]) -> str:
+    """Inverse of ``parse_cpu_list``: ``[0, 1, 2, 5]`` → ``"0-2,5"``."""
+    ordered = sorted(set(cpus))
+    parts: list[str] = []
+    start = 0
+    for i, cpu in enumerate(ordered):
+        if i + 1 < len(ordered) and ordered[i + 1] == cpu + 1:
+            continue
+        first = ordered[start]
+        parts.append(str(first) if first == cpu else f"{first}-{cpu}")
+        start = i + 1
+    return ",".join(parts)
+
+
 def read_cpu_list(path: str, root: Path = ROOT) -> list[int] | Unavailable:
     """Read a file in kernel CPU-list format, such as ``/sys/devices/system/cpu/online``."""
     text = read_text(path, root)
@@ -95,7 +123,7 @@ def read_cpu_list(path: str, root: Path = ROOT) -> list[int] | Unavailable:
     try:
         return parse_cpu_list(text)
     except ValueError as err:
-        return Unavailable("invalid", f"{err} in {root / path.lstrip('/')}")
+        return Unavailable("invalid", f"{err} in {_logical(path)}")
 
 
 def _status_field(name: str, root: Path) -> str | Unavailable:
@@ -106,7 +134,7 @@ def _status_field(name: str, root: Path) -> str | Unavailable:
         key, _, value = line.partition(":")
         if key == name:
             return value.strip()
-    return Unavailable("invalid", f"no {name} line in {root / 'proc/self/status'}")
+    return Unavailable("invalid", f"no {name} line in /proc/self/status")
 
 
 def read_effective_uid(root: Path = ROOT) -> int | Unavailable:

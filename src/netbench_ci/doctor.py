@@ -5,7 +5,6 @@ Checks never change the host and never need root (FR-DIAG-003). A check returns 
 informational check into a warning, and computes the exit code (FR-DIAG-004, FR-DIAG-005).
 """
 
-import json
 import logging
 import platform
 import re
@@ -19,7 +18,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from netbench_ci import __version__, fsread
+from netbench_ci import __version__, fsread, toolversions
 from netbench_ci.exit_codes import ExitCode
 from netbench_ci.fsread import Unavailable
 from netbench_ci.procs import ProcessRunner, SubprocessRunner
@@ -198,7 +197,6 @@ def _run_one(check: Check, ctx: CheckContext, backend: str | None) -> CheckResul
 
 # --- checks ------------------------------------------------------------------------------------
 
-VERSION_TIMEOUT_S = 5
 MIN_KERNEL = (5, 15)
 HOST_PREP = "BENCHMARK_METHODOLOGY.md § 7"
 
@@ -309,49 +307,7 @@ def _bpf_jit(ctx: CheckContext) -> Finding:
 
 
 def _probe(ctx: CheckContext, argv: list[str]) -> str | None:
-    """Run a version command; return its stdout, or None if it failed or timed out."""
-    result = ctx.procs.run(argv, timeout=VERSION_TIMEOUT_S)
-    if result.timed_out or result.returncode != 0:
-        logger.debug("version probe %s failed: rc=%s", argv, result.returncode)
-        return None
-    return result.stdout
-
-
-def parse_bpftool_version(output: str) -> tuple[str, str | None] | None:
-    """``(version, libbpf_version)`` from ``bpftool -j version`` (JSON or the text form)."""
-    try:
-        data = json.loads(output)
-    except ValueError:
-        data = None
-    if isinstance(data, dict) and isinstance(data.get("version"), str):
-        libbpf = data.get("libbpf_version")
-        return data["version"], libbpf if isinstance(libbpf, str) else None
-    match = re.search(r"bpftool v?(\d+(?:\.\d+)+)", output)
-    if not match:
-        return None
-    libbpf_match = re.search(r"libbpf v?(\d+(?:\.\d+)+)", output)
-    return match.group(1), libbpf_match.group(1) if libbpf_match else None
-
-
-def parse_clang_version(output: str) -> str | None:
-    """Version from ``clang --version``."""
-    match = re.search(r"clang version (\d+(?:\.\d+)+)", output)
-    return match.group(1) if match else None
-
-
-def parse_iproute2_version(output: str) -> tuple[str, str | None] | None:
-    """``(version, libbpf_version)`` from ``ip -V``, e.g. ``iproute2-6.1.0, libbpf 1.3.0``."""
-    match = re.search(r"iproute2-([^\s,]+)", output)
-    if not match:
-        return None
-    libbpf = re.search(r"libbpf (\d+(?:\.\d+)+)", output)
-    return match.group(1), libbpf.group(1) if libbpf else None
-
-
-def parse_xdp_tools_version(output: str) -> str | None:
-    """Version from ``xdp-loader --version``. The format is not verified yet (T5.0)."""
-    match = re.search(r"version v?(\d+(?:\.\d+)+)", output)
-    return match.group(1) if match else None
+    return toolversions.probe(ctx.procs, argv)
 
 
 def _version_unknown(path: str) -> Finding:
@@ -372,7 +328,7 @@ def _tools_bpftool(ctx: CheckContext) -> Finding:
             "(or: sudo apt install bpftool)",
         )
     output = _probe(ctx, ["bpftool", "-j", "version"])
-    parsed = parse_bpftool_version(output) if output is not None else None
+    parsed = toolversions.parse_bpftool_version(output) if output is not None else None
     if parsed is None:
         return _version_unknown(path)
     version, libbpf = parsed
@@ -389,7 +345,7 @@ def _tools_clang(ctx: CheckContext) -> Finding:
             "sudo apt install clang llvm libbpf-dev",
         )
     output = _probe(ctx, ["clang", "--version"])
-    version = parse_clang_version(output) if output is not None else None
+    version = toolversions.parse_clang_version(output) if output is not None else None
     return Finding("ok", f"{version} at {path}") if version else _version_unknown(path)
 
 
@@ -398,7 +354,7 @@ def _tools_ip(ctx: CheckContext) -> Finding:
     if not path:
         return Finding("fail", "ip (iproute2) not found on PATH", "sudo apt install iproute2")
     output = _probe(ctx, ["ip", "-V"])
-    parsed = parse_iproute2_version(output) if output is not None else None
+    parsed = toolversions.parse_iproute2_version(output) if output is not None else None
     if parsed is None:
         return _version_unknown(path)
     version, libbpf = parsed
@@ -414,7 +370,7 @@ def _tools_xdp_tools(ctx: CheckContext) -> Finding:
     if missing:
         return Finding("fail", f"missing: {', '.join(missing)}", "sudo apt install xdp-tools")
     output = _probe(ctx, ["xdp-loader", "--version"])
-    version = parse_xdp_tools_version(output) if output is not None else None
+    version = toolversions.parse_xdp_tools_version(output) if output is not None else None
     if version is None:
         return _version_unknown(str(ctx.which("xdp-loader")))
     return Finding("ok", f"{version} ({', '.join(_XDP_TOOLS)})")

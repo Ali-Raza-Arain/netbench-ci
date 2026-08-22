@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from helpers.fake_runner import FakeRunner
+from helpers.tool_output import ALL_TOOLS, VERSION_PROBES, canned_runner
 from pydantic import ValidationError
 
 from netbench_ci import __version__, cli, doctor
@@ -24,27 +25,8 @@ from netbench_ci.doctor import (
 )
 
 CLI_SPEC = Path(__file__).parents[2] / "docs" / "design" / "CLI_SPEC.md"
-FIXTURES = Path(__file__).parents[1] / "fixtures"
-FS = FIXTURES / "fs"
-TOOL_OUTPUT = FIXTURES / "tool-output"
-XDP_TOOLS = ("xdp-loader", "xdp-bench", "xdp-trafficgen")
-ALL_TOOLS = ("bpftool", "clang", "ip", "ethtool", *XDP_TOOLS)
+FS = Path(__file__).parents[1] / "fixtures" / "fs"
 NO_CLANG = tuple(tool for tool in ALL_TOOLS if tool != "clang")
-VERSION_PROBES = {
-    ("bpftool", "-j", "version"): "bpftool/7.7.0/version.json.txt",
-    ("clang", "--version"): "clang/18.1.3/version.synthetic.txt",
-    ("ip", "-V"): "iproute2/6.1.0/ip-V.txt",
-    ("xdp-loader", "--version"): "xdp-tools/1.4.2/xdp-loader-version.synthetic.txt",
-}
-
-
-def canned_runner(*, without: tuple[str, ...] = ()) -> FakeRunner:
-    """Version probes answered with captured (or clearly marked synthetic) tool output."""
-    runner = FakeRunner()
-    for argv, fixture in VERSION_PROBES.items():
-        if argv[0] not in without:
-            runner.add(argv, stdout=(TOOL_OUTPUT / fixture).read_text(encoding="utf-8"))
-    return runner
 
 
 def make_ctx(

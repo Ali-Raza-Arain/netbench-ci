@@ -14,6 +14,8 @@ from netbench_ci.fsread import (
     CAP_SYS_ADMIN,
     Mount,
     Unavailable,
+    format_cpu_list,
+    list_dir,
     parse_cpu_list,
     read_cap_eff,
     read_cpuinfo_flags,
@@ -39,7 +41,7 @@ def test_read_text_with_or_without_leading_slash() -> None:
 
 def test_missing_file_is_unavailable_not_an_exception() -> None:
     result = read_text("proc/no/such/file", ROOT)
-    assert result == Unavailable("missing", f"not present: {ROOT}/proc/no/such/file")
+    assert result == Unavailable("missing", "not present: /proc/no/such/file")
 
 
 def test_directory_instead_of_file_is_an_error(tmp_path: Path) -> None:
@@ -63,7 +65,7 @@ def test_permission_denied_is_unavailable(tmp_path: Path) -> None:
 def test_read_int() -> None:
     assert read_int("proc/sys/net/core/bpf_jit_enable", ROOT) == 1
     assert read_int("proc/sys/kernel/osrelease", ROOT) == Unavailable(
-        "invalid", f"not an integer in {ROOT}/proc/sys/kernel/osrelease: '6.8.0-45-generic'"
+        "invalid", "not an integer in /proc/sys/kernel/osrelease: '6.8.0-45-generic'"
     )
 
 
@@ -73,6 +75,23 @@ def test_read_int() -> None:
 )
 def test_parse_cpu_list(text: str, cpus: list[int]) -> None:
     assert parse_cpu_list(text) == cpus
+
+
+@pytest.mark.parametrize(
+    ("cpus", "text"),
+    [([0], "0"), ([0, 1, 2, 3], "0-3"), ([0, 1, 4, 6, 7], "0-1,4,6-7"), ([3, 1, 2], "1-3")],
+)
+def test_format_cpu_list_round_trips(cpus: list[int], text: str) -> None:
+    assert format_cpu_list(cpus) == text
+    assert parse_cpu_list(text) == sorted(cpus)
+
+
+def test_list_dir(tmp_path: Path) -> None:
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d/b").write_text("")
+    (tmp_path / "d/a").write_text("")
+    assert list_dir("d", tmp_path) == ["a", "b"]
+    assert list_dir("nope", tmp_path) == Unavailable("missing", "not present: /nope")
 
 
 @pytest.mark.parametrize("text", ["", "a", "3-1", "1,,2", "-1"])

@@ -1,0 +1,70 @@
+{
+  "os": {
+    "name": "Linux",
+    "distro_id": "ubuntu",
+    "distro_version": "24.04",
+    "pretty_name": "Ubuntu 24.04.1 LTS"
+  },
+  "kernel": {
+    "release": "6.8.0-45-generic",
+    "version": "#45-Ubuntu SMP PREEMPT_DYNAMIC",
+    "cmdline": "BOOT_IMAGE=/vmlinuz-6.8.0-45-generic root=UUID=00000000-0000-0000-0000-000000000000 ro quiet splash"
+  },
+  "arch": "x86_64",
+  "cpu": {
+    "model": "Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz",
+    "logical_count": 4,
+    "online": "0-3",
+    "smt_active": true,
+    "governors": {
+      "powersave": "0-3"
+    },
+    "boost": "enabled",
+    "freq_mhz": 1200,
+    "affinity": [
+      1
+    ]
+  },
+  "numa": {
+    "nodes": "0"
+  },
+  "memory": {
+    "total_bytes": 67104260096
+  },
+  "virtualization": "none",
+  "bpf": {
+    "jit_enable": 1,
+    "jit_harden": null,
+    "stats_enabled": 0,
+    "unprivileged_disabled": 2
+  },
+  "security": {
+    "mitigations": {
+      "mds": "Not affected",
+      "meltdown": "Not affected",
+      "spectre_v1": "Mitigation",
+      "spectre_v2": "Mitigation"
+    }
+  },
+  "load_avg": [
+    0.12,
+    0.3,
+    0.25
+  ],
+  "tools": {
+    "bpftool": "7.7.0",
+    "libbpf": "1.7",
+    "clang": "18.1.3",
+    "iproute2": "6.1.0",
+    "xdp_tools": "1.4.2"
+  },
+  "python": {
+    "version": "3.12.3",
+    "implementation": "CPython"
+  },
+  "hostname": null,
+  "collection_errors": {
+    "bpf.jit_harden": "not present: /proc/sys/net/core/bpf_jit_harden"
+  },
+  "end": null
+}

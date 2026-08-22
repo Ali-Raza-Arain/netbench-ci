@@ -7,6 +7,6 @@ machine. Pass a case directory as `root=` to any reader.
 | Case | What is special |
 |---|---|
 | `ubuntu2404-root` | root, full capabilities, bpffs mounted, JIT on, `performance` governor, turbo off, bare metal |
-| `ubuntu2404-nonroot` | uid 1000, no capabilities, `powersave` governor, turbo on |
-| `vm-no-cpufreq` | QEMU VM (`hypervisor` flag), no cpufreq and no boost files, SMT inactive |
+| `ubuntu2404-nonroot` | uid 1000, no capabilities, `powersave` governor, turbo on, no `bpf_jit_harden` (on a real host that file is permission-denied for non-root) |
+| `vm-no-cpufreq` | KVM guest (`hypervisor` flag, `kvm-clock`, QEMU DMI), no cpufreq and no boost files, SMT inactive |
 | `jit-off` | like `ubuntu2404-root` but `bpf_jit_enable=0` |

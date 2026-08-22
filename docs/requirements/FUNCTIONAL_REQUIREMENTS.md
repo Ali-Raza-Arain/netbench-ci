@@ -114,7 +114,8 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
 - **FR-ENV-003** The system MUST NOT record environment variables, credentials, or the full
   process list. Hostname MUST be recorded only with `--record-hostname`.
 - **FR-ENV-004** Volatile fields (CPU governor, load average, CPU frequency) MUST be captured at
-  run start and end. Changes MUST produce a warning.
+  run start and end. Changes MUST produce a warning. Frequency and load average change a little
+  on every run, so they warn only above the thresholds in RESULT_SCHEMA § 2.1.
 
 ## Results
 

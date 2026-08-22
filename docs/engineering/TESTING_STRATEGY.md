@@ -47,6 +47,7 @@ tests/fixtures/
 │   │   ├── prog-run.error-*.txt
 │   │   └── prog-loadall.verifier-error.txt
 │   └── xdp-tools/<version>/...      (M5)
+├── environment/                    # golden environment snapshots, one per fs/<case>
 ├── scenarios/
 │   ├── valid/*.yaml
 │   └── invalid/*.yaml  (+ expected error list *.errors.txt)

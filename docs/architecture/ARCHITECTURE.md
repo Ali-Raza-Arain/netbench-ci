@@ -45,6 +45,7 @@ netbench-ci/
 │   ├── exit_codes.py             # ExitCode IntEnum
 │   ├── errors.py                 # NetbenchError hierarchy (each carries an exit code + hint)
 │   ├── procs.py                  # ONLY subprocess entry point: run(args, timeout, ...) -> ProcResult
+│   ├── toolversions.py           # version probes + parsers (bpftool, clang, iproute2, xdp-tools)
 │   ├── logsetup.py               # console/file log handlers, colors, run_id in log lines
 │   ├── fsread.py                 # safe readers for /proc and /sys with injectable root
 │   ├── doctor.py                 # Check model, check registry, run_checks()
@@ -63,7 +64,7 @@ netbench-ci/
 │   │   └── lab_veth.py           # M5: netns/veth + traffic generator
 │   ├── collectors/               # M5: system counters (procfs/sysfs deltas)
 │   ├── results/
-│   │   ├── models.py             # Result, BaselineEnvelope, Comparison (Pydantic v1 schema)
+│   │   ├── models.py             # Environment (T1.3), Result, BaselineEnvelope, Comparison (Pydantic v1 schema)
 │   │   └── io.py                 # atomic save, load+validate, version handling, JSON Schema export
 │   ├── compare/
 │   │   ├── compatibility.py      # field severity table, allow-mismatch

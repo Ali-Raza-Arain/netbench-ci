@@ -110,7 +110,9 @@ for the owner.
 - **Acceptance:** fake roots `ubuntu2404-root`, `ubuntu2404-nonroot`, `vm-no-cpufreq`, `jit-off`
   each produce the expected statuses. Unreadable files → `warn` with a reason, never a crash.
 
-### [ ] T1.3 Environment snapshot
+### [x] T1.3 Environment snapshot
+- Done 2026-10-30: `environment.py` (`collect`, `finish`, `volatile_changes`), `Environment` model
+  in `results/models.py`, `toolversions.py`, golden snapshots per fake root, `--update-golden`.
 - **Depends:** T1.2 · **Covers:** FR-ENV-001..004, NFR-SEC-004
 - **Files:** `environment.py`, tests
 - **Do:** collect every field in [RESULT_SCHEMA § 2.1](../design/RESULT_SCHEMA.md#21-environment),

@@ -38,6 +38,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - `netbench doctor` now checks the kernel version, capabilities (from `CapEff`), bpffs, the BPF
   JIT, tool versions (bpftool, libbpf, clang, iproute2, xdp-tools, ethtool), CPU governor,
   turbo/boost, SMT, virtualization and BPF stats. Unreadable values are warnings with a reason.
+- Internal: environment snapshot for results (kernel, CPU, governors, boost, frequency, NUMA,
+  memory, virtualization, BPF sysctls, CPU mitigations, load, tool versions). Every missing value
+  is `null` with a reason; environment variables are never recorded.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

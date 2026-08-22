@@ -39,7 +39,7 @@ in `stats.py` and `compare/` must implement exactly this. Change this document f
    (A B C, A B C, …) so slow drift spreads evenly across cases.
 6. Functional checks (`expect_action`) on every sample, warm-up included.
 7. Tear down. Snapshot volatile environment fields (end). Warn on changes (for example, governor
-   or frequency changed during the run).
+   or frequency changed during the run; thresholds in RESULT_SCHEMA § 2.1).
 8. Compute per-metric summaries (§ 4.1). Write the result.
 
 Defaults: 3 warm-up, 10 samples, repeat 1,000,000 for micro mode. With fewer than 5 samples,

@@ -148,23 +148,38 @@ Collected at run start. Fields marked *(v)* are volatile and also collected at t
 | `cpu.logical_count`, `cpu.online` | `os.cpu_count()`, `/sys/devices/system/cpu/online` | `16`, `0-15` |
 | `cpu.smt_active` | `/sys/devices/system/cpu/smt/active` | `true` |
 | `cpu.governors` *(v)* | `/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor` (summarized: `{governor: [cpus]}`) | `{"performance": "0-15"}` |
-| `cpu.boost` | `/sys/devices/system/cpu/cpufreq/boost` or `intel_pstate/no_turbo` | `enabled` |
+| `cpu.boost` | `/sys/devices/system/cpu/cpufreq/boost` or `intel_pstate/no_turbo` | `enabled` \| `disabled` |
 | `cpu.freq_mhz` *(v)* | `scaling_cur_freq` of the pinned CPU | `4650` |
 | `cpu.affinity` | effective affinity of the measurement | `[2]` |
 | `numa.nodes` | `/sys/devices/system/node/online` | `0` |
 | `memory.total_bytes` | `/proc/meminfo` | `33554432000` |
-| `virtualization` | `/proc/cpuinfo` `hypervisor` flag, `/sys/class/dmi/id/sys_vendor`, `/sys/hypervisor/type` | `kvm` \| `none` \| `unknown` |
+| `virtualization` | `/proc/cpuinfo` `hypervisor` flag, `/sys/hypervisor/type`, clocksource `kvm-clock`, `/sys/class/dmi/id/sys_vendor` | `none` \| `kvm` \| `qemu` \| `vmware` \| `oracle` \| `microsoft` \| `xen` \| `amazon` \| `google` \| `unknown` |
 | `bpf.jit_enable` | `/proc/sys/net/core/bpf_jit_enable` | `1` |
 | `bpf.jit_harden` | `/proc/sys/net/core/bpf_jit_harden` | `0` |
 | `bpf.stats_enabled` | `/proc/sys/kernel/bpf_stats_enabled` | `0` |
 | `bpf.unprivileged_disabled` | `/proc/sys/kernel/unprivileged_bpf_disabled` | `2` |
-| `security.mitigations` | `/sys/devices/system/cpu/vulnerabilities/*` (map name → first word) | `{"spectre_v2": "Mitigation"}` |
+| `security.mitigations` | `/sys/devices/system/cpu/vulnerabilities/*` (map name → text before the first `:`) | `{"spectre_v2": "Mitigation", "meltdown": "Not affected"}` |
 | `load_avg` *(v)* | `os.getloadavg()` | `[0.12, 0.30, 0.25]` |
-| `tools` | version probes | `{"bpftool": "7.4.0", "libbpf": "1.4", "clang": "18.1.3", "iproute2": "6.1.0"}` |
+| `tools` | version probes (5 s timeout each) | `{"bpftool": "7.4.0", "libbpf": "1.4", "clang": "18.1.3", "iproute2": "6.1.0", "xdp_tools": "1.4.2"}` |
 | `python.version`, `python.implementation` | `platform` | `3.12.3`, `CPython` |
 | `hostname` | only with `--record-hostname` | `null` |
-| `collection_errors` | map path → reason | `{"cpu.freq_mhz": "cpufreq not present (VM)"}` |
-| `end` | volatile fields at run end | `{ "cpu.governors": …, "load_avg": … }` |
+| `collection_errors` | map path → reason. End-snapshot errors use the prefix `end.` | `{"cpu.freq_mhz": "cpufreq not present (VM)"}` |
+| `end` | volatile fields at run end (`null` until the run ends) | `{ "cpu.governors": …, "cpu.freq_mhz": …, "load_avg": … }` |
+
+Every `null` field has a `collection_errors` entry, except `hostname` (recorded only with
+`--record-hostname`) and `end` before the run ends. The model rejects a `null` without a reason.
+Unexpected values in `virtualization`: `unknown` means a hypervisor was detected but not
+identified.
+
+**Volatile changes (FR-ENV-004).** After the end snapshot, these produce `warnings` entries:
+
+| Code | When |
+|---|---|
+| `cpu_governor_changed` | the governor map differs at all |
+| `cpu_freq_changed` | `cpu.freq_mhz` changed by more than 10 % (thermal throttling) |
+| `load_avg_increased` | the 1-minute load average rose by 1.0 or more |
+
+Smaller frequency and load movements happen on every run and are not reported.
 
 ## Hashes
 

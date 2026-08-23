@@ -30,7 +30,8 @@ STATUSES: tuple[Status, ...] = ("ok", "warn", "fail", "skip")
 ALL = "all"
 """``required_for`` value of a check that every backend needs."""
 KNOWN_BACKENDS = ("bpf_test_run", "lab_veth")
-"""Backends ``--backend`` accepts. T1.4 replaces this with the adapter registry."""
+"""Backends the check table knows (CLI_SPEC § 3.1), including planned ones. Which backends
+``--backend`` accepts is decided by the adapter registry, not here."""
 SCHEMA_VERSION = "1.0"
 
 
@@ -151,7 +152,7 @@ def run_checks(
     fails, or, with ``strict``, when any check warns.
     """
     results = tuple(
-        _run_one(check, ctx, backend) for check in (CHECKS if checks is None else checks)
+        evaluate(check, ctx, backend) for check in (CHECKS if checks is None else checks)
     )
     counts = Counter(result.status for result in results)
     failed = counts["fail"] > 0 or (strict and counts["warn"] > 0)
@@ -165,7 +166,13 @@ def run_checks(
     )
 
 
-def _run_one(check: Check, ctx: CheckContext, backend: str | None) -> CheckResult:
+def checks_for(backend: str, checks: Sequence[Check] | None = None) -> tuple[Check, ...]:
+    """The checks that ``backend`` requires specifically (not the ones every backend needs)."""
+    return tuple(c for c in (CHECKS if checks is None else checks) if backend in c.required_for)
+
+
+def evaluate(check: Check, ctx: CheckContext, backend: str | None) -> CheckResult:
+    """Run one check and decide its final status for ``backend`` (see ``run_checks``)."""
     required = ALL in check.required_for or backend in check.required_for
     if check.linux_only and ctx.system != "Linux":
         finding = Finding("skip", f"not checked on {ctx.system}", "run netbench doctor on Linux")

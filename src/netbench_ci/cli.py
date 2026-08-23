@@ -33,9 +33,6 @@ examples:
   netbench doctor --json
 """
 
-# Keep in sync with doctor.KNOWN_BACKENDS (doctor is imported lazily to keep startup fast).
-BACKENDS = ("bpf_test_run", "lab_veth")
-
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the ``netbench`` parser with one subparser per command."""
@@ -58,8 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     doctor.add_argument(
         "--backend",
-        choices=BACKENDS,
-        help="treat this backend's requirements as required (default: only the basics)",
+        metavar="NAME",
+        help="treat this backend's requirements as required, e.g. bpf_test_run "
+        "(default: only the basics)",
     )
     doctor.add_argument("--strict", action="store_true", help="count warnings as failures")
     doctor.add_argument("--json", action="store_true", help="print the report as JSON")
@@ -182,8 +180,11 @@ def _write_crash_log(err: BaseException) -> Path | None:
 
 def _doctor(args: argparse.Namespace) -> int:
     """Run the read-only host checks and print the report as text or JSON."""
-    from netbench_ci import doctor  # lazy import: pydantic is slow to import
+    from netbench_ci import doctor  # lazy imports: pydantic is slow to import
+    from netbench_ci.adapters import registry
 
+    if args.backend is not None:
+        registry.get_adapter(args.backend)  # InputError listing the names if unknown
     report = doctor.run_checks(
         doctor.CheckContext.from_host(), backend=args.backend, strict=args.strict
     )

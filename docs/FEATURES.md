@@ -23,8 +23,8 @@ that lands the feature.
 | F-08 | Sample XDP programs + build | M2 | Planned | — | `make -C bpf` builds pass/drop/parse-drop/parse-drop-slow |
 | F-09 | Packet templates (Ethernet/IPv4/IPv6/UDP/TCP) | M2 | Planned | FR-RUN-012 | Correct headers and checksums. Size padding. Pure Python |
 | F-10 | Resource tracker + signal-safe cleanup | M2 | Planned | FR-SAFE-004..006 | LIFO, idempotent, runs on SIGINT/SIGTERM, reports failures |
-| F-11 | Adapter interface + registry | M2 | Planned | FR-EXT-* | Core never parses tool output |
-| F-12 | `bpf_test_run` adapter | M2 | Planned | FR-RUN-* | Loads the object into a run-owned bpffs dir, runs samples, parses JSON, cleans up |
+| F-11 | Adapter interface + registry | M2 | Implemented (T1.4) | FR-EXT-* | Core never parses tool output |
+| F-12 | `bpf_test_run` adapter | M2 | Partial (T1.4: info, probe, tool versions; runs in T2.6) | FR-RUN-* | Loads the object into a run-owned bpffs dir, runs samples, parses JSON, cleans up |
 | F-13 | `run` with dry-run, warm-up, samples, CPU pinning, timeouts | M2 | Planned | FR-RUN-*, FR-SAFE-001 | Dry-run lists every host-changing action. Warm-up excluded |
 | F-14 | Functional expectations (expected XDP return code) | M2 | Planned | FR-RUN-009 | Mismatch → run `failed`, exit 4. Numbers are not compared |
 | F-15 | Statistics (median, IQR, CV, MAD, seeded bootstrap CI) | M3 | Planned | FR-CMP-005, FR-CMP-010 | Deterministic. Stdlib only |

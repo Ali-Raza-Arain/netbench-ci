@@ -92,7 +92,8 @@ How a status is decided (T1.1):
   some backend needs it (FR-DIAG-004).
 - Checks that only make sense on Linux are `skip` on other systems.
 - A check that crashes is reported as `warn` ("check could not run …"), never as a doctor crash.
-- `--backend` accepts `bpf_test_run` and `lab_veth`.
+- `--backend` accepts the registered backends: `bpf_test_run` now, `lab_veth` from M5. An unknown
+  name exits 2 with `error: unknown backend '…'` and the list of names (FR-EXT-003).
 
 - Values that cannot be read (missing permission, I/O error) give `warn` with the reason. A
   feature the host does not expose (no cpufreq, no boost or SMT file) gives `skip`.

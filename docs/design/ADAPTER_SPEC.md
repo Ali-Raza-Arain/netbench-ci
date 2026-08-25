@@ -1,6 +1,10 @@
 # Adapter Specification
 
 Status: Draft v1. Code: `netbench_ci/adapters/base.py`, `registry.py`, `bpf_test_run.py`.
+Implemented (T1.4): the § 1 contract, the § 2 registry, and `bpf_test_run` `info`, `probe` and
+`tool_versions`. `plan`, `setup` and `run_sample` come in T2.6. In code, `Direction` is a
+`StrEnum`, and the scenario and tracker parameters are typed `object` until the scenario model
+(T1.5) and the resource tracker (T2.4) exist.
 
 An adapter turns a validated scenario into measured values for one backend. It owns everything
 backend-specific: commands, output parsing, resources. It does **not** compute statistics or
@@ -154,7 +158,12 @@ without attaching to any interface.
 2. bpffs mounted at `/sys/fs/bpf`: a line in `/proc/mounts` with fstype `bpf` and that mount
    point. **Required**, because otherwise `bpftool` may try to mount bpffs itself, which changes
    the host.
-3. `/proc/sys/net/core/bpf_jit_enable` = 1, else `warn` (results not meaningful).
+3. `/proc/sys/net/core/bpf_jit_enable` = 1 (2 also counts as on), else `fail`: the numbers would
+   measure the interpreter. (Changed from `warn` in T1.4 to match CLI_SPEC § 3.1.)
+
+`probe()` evaluates exactly the doctor checks whose `required_for` names this backend, as
+required (`doctor.checks_for` + `doctor.evaluate`), so `doctor --backend` and the run preflight
+always agree.
 4. Capabilities from `/proc/self/status` `CapEff`.
 
 ### Plan
@@ -214,7 +223,8 @@ Outline only; finalize with an ADR after the M5 spike.
 ## 5. Fake adapter (tests)
 
 `tests/helpers/fake_adapter.py` implements the contract with scripted values and injectable
-failures (`fail_in="setup"|"sample:3"|"teardown"`, `raise_signal_at=...`). It is used for runner
+failures (`fail_in="setup"|"sample:3"|"teardown"`) and a simulated Ctrl-C
+(`interrupt_at="sample:2"` raises `KeyboardInterrupt`). It records every call. It is used for runner
 lifecycle, cleanup and exit-code tests without root.
 
 ## 6. Parser versioning

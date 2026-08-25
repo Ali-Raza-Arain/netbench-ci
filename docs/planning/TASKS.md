@@ -119,7 +119,9 @@ for the owner.
   plus `collection_errors`, plus `snapshot_volatile()` for the end snapshot. Hostname only when asked.
 - **Acceptance:** golden snapshot per fake root. A canary env var never appears in output.
 
-### [ ] T1.4 Adapter contract and registry (info + probe only)
+### [x] T1.4 Adapter contract and registry (info + probe only)
+- Done 2026-10-30: `adapters/{base,registry,bpf_test_run}.py`, `FakeAdapter`, `doctor --backend`
+  validated by the registry, layering tests. ADAPTER_SPEC probe JIT rule aligned with CLI_SPEC.
 - **Depends:** T0.6 · **Covers:** FR-EXT-001..003
 - **Files:** `adapters/base.py`, `adapters/registry.py`, `adapters/bpf_test_run.py` (info + probe
   only), `tests/helpers/fake_adapter.py`

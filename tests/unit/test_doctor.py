@@ -276,13 +276,9 @@ def test_cli_backend_and_strict_options(
     assert json.loads(capsys.readouterr().out)["backend"] == "bpf_test_run"
 
 
-def test_cli_backend_choices_match_the_doctor() -> None:
-    assert cli.BACKENDS == KNOWN_BACKENDS
-
-
-def test_cli_unknown_backend_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_unknown_backend_is_an_input_error(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["doctor", "--backend", "nope"]) == 2
-    assert "invalid choice" in capsys.readouterr().err
+    assert "error: unknown backend 'nope'" in capsys.readouterr().err
 
 
 def test_doctor_only_runs_version_probes_with_a_5_s_timeout() -> None:

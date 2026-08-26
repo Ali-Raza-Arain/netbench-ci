@@ -21,7 +21,7 @@ that lands the feature.
 | F-06 | Scenario YAML v1 + `validate` | M1 | Planned | FR-CFG-* | Unknown keys rejected. Field-path errors. Hashes computed |
 | F-07 | Result models v1 + JSON Schema export | M1 | Planned | FR-RES-* | `netbench schema result` outputs JSON Schema. Fixtures validate |
 | F-08 | Sample XDP programs + build | M2 | Planned | — | `make -C bpf` builds pass/drop/parse-drop/parse-drop-slow |
-| F-09 | Packet templates (Ethernet/IPv4/IPv6/UDP/TCP) | M2 | Planned | FR-RUN-012 | Correct headers and checksums. Size padding. Pure Python |
+| F-09 | Packet templates (Ethernet/IPv4/IPv6/UDP/TCP) | M2 | Implemented (T2.3) | FR-RUN-012 | Correct headers and checksums. Size padding. Pure Python |
 | F-10 | Resource tracker + signal-safe cleanup | M2 | Planned | FR-SAFE-004..006 | LIFO, idempotent, runs on SIGINT/SIGTERM, reports failures |
 | F-11 | Adapter interface + registry | M2 | Implemented (T1.4) | FR-EXT-* | Core never parses tool output |
 | F-12 | `bpf_test_run` adapter | M2 | Partial (T1.4: info, probe, tool versions; runs in T2.6) | FR-RUN-* | Loads the object into a run-owned bpffs dir, runs samples, parses JSON, cleans up |

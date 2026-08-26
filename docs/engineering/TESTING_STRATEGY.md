@@ -48,6 +48,7 @@ tests/fixtures/
 │   │   └── prog-loadall.verifier-error.txt
 │   └── xdp-tools/<version>/...      (M5)
 ├── environment/                    # golden environment snapshots, one per fs/<case>
+├── packets/vectors.json            # known-good frames generated with scapy (dev-time only, not a dependency)
 ├── scenarios/
 │   ├── valid/*.yaml
 │   └── invalid/*.yaml  (+ expected error list *.errors.txt)

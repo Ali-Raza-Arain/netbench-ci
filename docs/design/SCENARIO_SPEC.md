@@ -109,6 +109,12 @@ Exactly one of `template` or `file`.
 `ttl: 64` (hop limit for IPv6), `tcp_flags: S` (TCP only), `payload_byte: 0x00`. IP version must
 match the template. Checksums (IPv4 header, UDP, TCP) are always computed correctly.
 
+Fixed header values, so the same scenario always gives the same bytes (`packets.py`, T2.3):
+IPv4 TOS 0, ID 0, no flags (DF clear), fragment offset 0. IPv6 traffic class 0, flow label 0.
+TCP seq 0, ack 0, no options, window 65535, urgent pointer 0; `tcp_flags` is a string of the
+letters `F S R P A U E C` (for example `SA`). A UDP checksum that computes to 0 is sent as
+`0xFFFF` (RFC 768). The payload is `size` minus the headers, filled with `payload_byte`.
+
 ### `run`
 
 | Field | Type | Default | Rules |

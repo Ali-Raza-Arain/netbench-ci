@@ -45,6 +45,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   is `null` with a reason; environment variables are never recorded.
 - Internal: adapter contract and backend registry; the `bpf_test_run` adapter reports its metrics,
   requirements and tool versions (measuring comes later).
+- Internal: packet templates `ipv4_udp`, `ipv6_udp`, `ipv4_tcp`, `ipv6_tcp` with correct checksums,
+  plus raw frame files (14-1514 bytes).
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

@@ -181,7 +181,9 @@ for the owner.
   "Verified behavior" subsection in ADAPTER_SPEC § 3 that replaces every "confirm/verify" note.
 - **Acceptance:** the adapter parsers in T2.6 are written against these files only.
 
-### [ ] T2.3 Packet templates
+### [x] T2.3 Packet templates
+- Done 2026-10-30, pulled forward before T1.5 (its hashes need packet bytes): `packets.py`, byte-exact
+  against scapy-generated vectors (`tests/fixtures/packets/vectors.json`), independent checksum check.
 - **Depends:** T1.5 · **Covers:** FR-RUN-012
 - **Files:** `packets.py`, tests
 - **Do:** add pure-Python builders for `ipv4_udp`, `ipv6_udp`, `ipv4_tcp`, `ipv6_tcp` with field

@@ -1,0 +1,89 @@
+{
+  "generator": "scapy 2.8.0",
+  "date": "2026-10-30",
+  "note": "Generated in a scratch venv; scapy is not a project dependency.",
+  "vectors": [
+    {
+      "template": "ipv4_udp",
+      "size": 64,
+      "fields": {},
+      "hex": "02000000000202000000000108004500003200000000401166b90a0000010a00000230390009001ebb6d00000000000000000000000000000000000000000000"
+    },
+    {
+      "template": "ipv4_udp",
+      "size": 64,
+      "fields": {
+        "dst_port": 53
+      },
+      "hex": "02000000000202000000000108004500003200000000401166b90a0000010a00000230390035001ebb4100000000000000000000000000000000000000000000"
+    },
+    {
+      "template": "ipv4_udp",
+      "size": 42,
+      "fields": {},
+      "hex": "02000000000202000000000108004500001c00000000401166cf0a0000010a000002303900090008bb99"
+    },
+    {
+      "template": "ipv4_udp",
+      "size": 1514,
+      "fields": {
+        "payload_byte": 255
+      },
+      "hex": "0200000000020200000000010800450005dc000000004011610f0a0000010a0000023039000905c8b019ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "template": "ipv6_udp",
+      "size": 80,
+      "fields": {
+        "payload_byte": 171
+      },
+      "hex": "02000000000202000000000186dd60000000001a1140fd000000000000000000000000000001fd00000000000000000000000000000230390009001acc6aabababababababababababababababababab"
+    },
+    {
+      "template": "ipv6_udp",
+      "size": 62,
+      "fields": {
+        "src_ip": "2001:db8::10",
+        "dst_ip": "2001:db8::20",
+        "ttl": 1
+      },
+      "hex": "02000000000202000000000186dd600000000008110120010db800000000000000000000001020010db800000000000000000000002030390009000873fa"
+    },
+    {
+      "template": "ipv4_tcp",
+      "size": 64,
+      "fields": {
+        "tcp_flags": "SA",
+        "src_ip": "192.0.2.1",
+        "dst_ip": "198.51.100.7",
+        "src_mac": "aa:bb:cc:dd:ee:01",
+        "dst_mac": "aa:bb:cc:dd:ee:02",
+        "src_port": 443,
+        "dst_port": 51000,
+        "ttl": 32
+      },
+      "hex": "aabbccddee02aabbccddee01080045000032000000002006ae8ac0000201c633640701bbc73800000000000000005012fffffa98000000000000000000000000"
+    },
+    {
+      "template": "ipv4_tcp",
+      "size": 54,
+      "fields": {},
+      "hex": "02000000000202000000000108004500002800000000400666ce0a0000010a0000023039000900000000000000005002ffff6b9e0000"
+    },
+    {
+      "template": "ipv6_tcp",
+      "size": 74,
+      "fields": {},
+      "hex": "02000000000202000000000186dd6000000000140640fd000000000000000000000000000001fd0000000000000000000000000000023039000900000000000000005002ffff859c0000"
+    },
+    {
+      "template": "ipv6_tcp",
+      "size": 128,
+      "fields": {
+        "tcp_flags": "FPA",
+        "payload_byte": 90
+      },
+      "hex": "02000000000202000000000186dd60000000004a0640fd000000000000000000000000000001fd0000000000000000000000000000023039000900000000000000005019fffffdc700005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+    }
+  ]
+}

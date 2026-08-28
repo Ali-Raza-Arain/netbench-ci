@@ -22,6 +22,7 @@ from netbench_ci.procs import ProcessRunner
 
 if TYPE_CHECKING:
     from netbench_ci.doctor import CheckResult
+    from netbench_ci.scenario import LoadedScenario
 
 NAME = "bpf_test_run"
 
@@ -76,16 +77,16 @@ class BpfTestRunAdapter(Adapter):
         bpftool, libbpf = parsed if parsed else (None, None)
         return {"bpftool": bpftool, "libbpf": libbpf}
 
-    def plan(self, scenario: object, run_id: str) -> RunPlan:
+    def plan(self, scenario: "LoadedScenario", run_id: str) -> RunPlan:
         """Not implemented yet."""
         raise NotImplementedError("bpf_test_run planning comes in T2.6")
 
-    def setup(self, scenario: object, ctx: RunContext) -> None:
+    def setup(self, scenario: "LoadedScenario", ctx: RunContext) -> None:
         """Not implemented yet."""
         raise NotImplementedError("bpf_test_run setup comes in T2.6")
 
     def run_sample(
-        self, scenario: object, ctx: RunContext, index: int, phase: str, case: str
+        self, scenario: "LoadedScenario", ctx: RunContext, index: int, phase: str, case: str
     ) -> SampleOutcome:
         """Not implemented yet."""
         raise NotImplementedError("bpf_test_run samples come in T2.6")

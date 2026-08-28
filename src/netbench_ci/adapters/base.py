@@ -15,6 +15,7 @@ from netbench_ci.procs import ProcessRunner
 
 if TYPE_CHECKING:
     from netbench_ci.doctor import CheckResult
+    from netbench_ci.scenario import LoadedScenario
 
 ValueStatus = Literal["available", "unsupported", "unavailable", "invalid", "error"]
 
@@ -105,10 +106,7 @@ class SampleOutcome:
 
 
 class Adapter(ABC):
-    """Base class of every backend. ``info`` is declared on the class.
-
-    The scenario parameters are typed ``object`` until the scenario model lands (T1.5).
-    """
+    """Base class of every backend. ``info`` is declared on the class."""
 
     info: ClassVar[AdapterInfo]
 
@@ -121,16 +119,16 @@ class Adapter(ABC):
         """Versions of tools this backend uses (recorded in result.backend.tools)."""
 
     @abstractmethod
-    def plan(self, scenario: object, run_id: str) -> RunPlan:
+    def plan(self, scenario: "LoadedScenario", run_id: str) -> RunPlan:
         """Pure: describe every action. No side effects. Used by --dry-run."""
 
     @abstractmethod
-    def setup(self, scenario: object, ctx: RunContext) -> None:
+    def setup(self, scenario: "LoadedScenario", ctx: RunContext) -> None:
         """Create resources. Register each with ctx.tracker immediately after creating it."""
 
     @abstractmethod
     def run_sample(
-        self, scenario: object, ctx: RunContext, index: int, phase: str, case: str
+        self, scenario: "LoadedScenario", ctx: RunContext, index: int, phase: str, case: str
     ) -> SampleOutcome:
         """Execute one sample for one case. Must respect run.sample_timeout_s."""
 

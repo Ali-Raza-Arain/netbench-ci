@@ -153,3 +153,29 @@ class ResultWarning(_Section):
 
     code: str
     message: str
+
+
+class ValidationIssue(_Section):
+    """One problem in ``netbench validate --json`` output."""
+
+    path: str
+    problem: str
+    hint: str | None
+
+
+class ValidationReport(_Section):
+    """``netbench validate --json`` (kind ``netbench.validation``)."""
+
+    kind: Literal["netbench.validation"] = "netbench.validation"
+    schema_version: str = "1.0"
+    file: str
+    valid: bool
+    config_sha256: str | None
+    comparability_sha256: str | None
+    normalized: dict[str, Any] | None  # Any: the normalized scenario as JSON (SCENARIO_SPEC § 3)
+    warnings: list[str]
+    errors: list[ValidationIssue]
+
+    def to_json(self) -> str:
+        """Serialize in field order with 2-space indentation (RESULT_SCHEMA § 1)."""
+        return self.model_dump_json(indent=2)

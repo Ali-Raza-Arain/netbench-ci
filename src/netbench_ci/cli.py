@@ -9,11 +9,15 @@ import tempfile
 import traceback
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from netbench_ci import __version__
-from netbench_ci.errors import NetbenchError
+from netbench_ci.errors import InputError, NetbenchError
 from netbench_ci.exit_codes import ExitCode
 from netbench_ci.logsetup import LEVELS, configure_logging, use_color
+
+if TYPE_CHECKING:
+    from netbench_ci.scenario import LoadedScenario
 
 Handler = Callable[[argparse.Namespace], int]
 
@@ -31,6 +35,13 @@ examples:
   netbench doctor
   netbench doctor --backend bpf_test_run --strict
   netbench doctor --json
+"""
+
+
+VALIDATE_EPILOG = """\
+examples:
+  netbench validate my-scenario.yaml
+  netbench validate my-scenario.yaml --json
 """
 
 
@@ -63,6 +74,19 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--json", action="store_true", help="print the report as JSON")
     _add_global_options(doctor, suppress_defaults=True)
     doctor.set_defaults(handler=_doctor)
+
+    validate = commands.add_parser(
+        "validate",
+        help="check a scenario file without running anything",
+        description="Load, validate and normalize a scenario. Runs nothing and writes nothing. "
+        "Exit 0 when valid, 2 when not (every error is listed).",
+        epilog=VALIDATE_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    validate.add_argument("scenario", metavar="SCENARIO", help="path of a scenario YAML file")
+    validate.add_argument("--json", action="store_true", help="print the result as JSON")
+    _add_global_options(validate, suppress_defaults=True)
+    validate.set_defaults(handler=_validate)
     return parser
 
 
@@ -195,6 +219,75 @@ def _doctor(args: argparse.Namespace) -> int:
             doctor.render_text(report, color=use_color(sys.stdout, disabled=args.no_color)), end=""
         )
     return report.exit_code
+
+
+def _validate(args: argparse.Namespace) -> int:
+    """Validate a scenario file; print a summary and both hashes, or every error."""
+    from netbench_ci.adapters import registry  # lazy imports: pydantic is slow to import
+    from netbench_ci.results.models import ValidationIssue, ValidationReport
+    from netbench_ci.scenario import ScenarioError, load_scenario
+
+    source: str = args.scenario
+    if source.startswith("builtin:"):
+        raise InputError(
+            "built-in scenarios are not available yet", hint="pass the path of a scenario file"
+        )
+    backends = {name: registry.get_adapter(name).info for name in registry.available()}
+    try:
+        loaded = load_scenario(Path(source), backends=backends, source=source)
+    except ScenarioError as err:
+        if not args.json:
+            raise
+        errors = [ValidationIssue(path=i.path, problem=i.problem, hint=i.hint) for i in err.issues]
+        report = ValidationReport(
+            file=source,
+            valid=False,
+            config_sha256=None,
+            comparability_sha256=None,
+            normalized=None,
+            warnings=[],
+            errors=errors,
+        )
+        print(report.to_json())
+        return err.exit_code
+
+    for warning in loaded.warnings:
+        logger.warning(warning)
+    if args.json:
+        report = ValidationReport(
+            file=source,
+            valid=True,
+            config_sha256=loaded.config_sha256,
+            comparability_sha256=loaded.comparability_sha256,
+            normalized=loaded.normalized.model_dump(mode="json"),
+            warnings=list(loaded.warnings),
+            errors=[],
+        )
+        print(report.to_json())
+    else:
+        print(_validation_text(loaded), end="")
+    return ExitCode.OK
+
+
+def _validation_text(loaded: "LoadedScenario") -> str:
+    n = loaded.normalized
+    lines = [f"{loaded.source}: valid", f"  name:      {n.name}", f"  backend:   {n.backend}"]
+    if n.program is not None:
+        lines.append(f"  program:   {n.program.name} ({n.program.type}) in {n.program.object}")
+    packets = ", ".join(
+        f"{p.name} ({p.size} B{', ' + p.expect_action if p.expect_action else ''})"
+        for p in n.packets
+    )
+    lines.append(f"  packets:   {packets}")
+    cpu = f", cpu {n.run.cpu}" if n.run.cpu is not None else ""
+    lines.append(
+        f"  run:       {n.run.warmup_samples} warm-up + {n.run.samples} samples, "
+        f"repeat {n.run.repeat}, order {n.run.order}{cpu}"
+    )
+    lines.append(f"  metrics:   {', '.join(n.metrics)}")
+    lines.append(f"  config_sha256:        {loaded.config_sha256}")
+    lines.append(f"  comparability_sha256: {loaded.comparability_sha256}")
+    return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":

@@ -1,0 +1,2 @@
+<fixtures>/invalid/yaml-syntax.yaml: 1 error
+  YAML: line 5, column 18: mapping values are not allowed here

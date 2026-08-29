@@ -1,0 +1,6 @@
+<fixtures>/invalid/program.yaml: 3 errors
+  program.name: '1bad-name' is not a valid name
+      hint: a C identifier (letters, digits, '_'; not starting with a digit), at most 64
+  program.object: '../objects/not_elf.o' is not an ELF object
+      hint: build BPF objects with clang -target bpf (make -C bpf)
+  program.type: 'tc' is not one of xdp

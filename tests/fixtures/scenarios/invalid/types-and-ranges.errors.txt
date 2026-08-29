@@ -1,0 +1,13 @@
+<fixtures>/invalid/types-and-ranges.yaml: 10 errors
+  name: 'Types And Ranges' is not a valid name
+      hint: lowercase letters, digits, '.', '_' and '-', starting with a letter or digit, at most 64
+  noise.max_cv_pct: 0 must be greater than 0
+  noise.min_samples: 1 is less than the minimum of 2
+  run.cpu: -1 is less than the minimum of 0
+  run.order: 'random' is not one of round_robin, sequential
+  run.repeat: 4294967296 is more than the maximum of 4294967295
+  run.sample_timeout_s: 0.5 is less than the minimum of 1
+  run.samples: '10' is not an integer
+      hint: remove the quotes to write a number
+  run.warmup_samples: 101 is more than the maximum of 100
+  safety.allow_live_interface: 'yes please' is not true or false

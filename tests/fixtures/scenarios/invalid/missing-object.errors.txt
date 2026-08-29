@@ -1,0 +1,2 @@
+<fixtures>/invalid/missing-object.yaml: 1 error
+  program.object: '../objects/missing.bpf.o' not found (looked at <fixtures>/objects/missing.bpf.o)

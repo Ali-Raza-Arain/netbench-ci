@@ -1,0 +1,53 @@
+schema_version: 1
+name: micro-xdp-parse-drop
+description: Parse Ethernet/IPv4/UDP and drop UDP to port 9.
+backend: bpf_test_run
+
+program:
+  object: ../objects/xdp_dummy.bpf.o   # relative to THIS file
+  name: xdp_parse_drop                 # BPF program (function) name inside the object
+  type: xdp                            # only "xdp" in v1
+
+packets:
+  - name: udp-64
+    template: ipv4_udp
+    size: 64
+    fields:
+      dst_port: 9
+    expect_action: XDP_DROP
+  - name: udp-1500
+    template: ipv4_udp
+    size: 1500
+    fields:
+      dst_port: 9
+    expect_action: XDP_DROP
+  - name: udp-other-port
+    template: ipv4_udp
+    size: 64
+    fields:
+      dst_port: 53
+    expect_action: XDP_PASS
+
+run:
+  warmup_samples: 3
+  samples: 10
+  repeat: 1000000
+  sample_timeout_s: 30
+  cpu: 2
+  order: round_robin
+
+metrics:
+  - prog_ns_per_packet
+
+thresholds:
+  default:
+    regression_pct: 5.0
+    regression_abs: 1.0
+  prog_ns_per_packet:
+    regression_pct: 5.0
+    regression_abs: 1.0
+    improvement_pct: 5.0
+
+noise:
+  max_cv_pct: 5.0
+  min_samples: 5

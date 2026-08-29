@@ -1,0 +1,2 @@
+<fixtures>/invalid/unsafe-tag.yaml: 1 error
+  YAML: line 2, column 7: could not determine a constructor for the tag 'tag:yaml.org,2002:python/object/apply:os.system'

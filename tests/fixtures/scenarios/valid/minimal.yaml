@@ -1,0 +1,9 @@
+schema_version: 1
+name: minimal
+backend: bpf_test_run
+program:
+  object: ../objects/xdp_dummy.bpf.o
+  name: xdp_pass
+packets:
+  - name: udp-64
+    template: ipv4_udp

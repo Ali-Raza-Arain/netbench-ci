@@ -1,0 +1,19 @@
+schema_version: 1
+name: metrics-and-thresholds
+backend: bpf_test_run
+program:
+  object: ../objects/xdp_dummy.bpf.o
+  name: xdp_pass
+packets:
+  - name: udp-64
+    template: ipv4_udp
+metrics:
+  - prog_ns_per_packet
+  - cycles_per_packet
+thresholds:
+  prog_mpps_single_core:
+    regression_pct: 5.0
+  prog_ns_per_packet:
+    regression_pct: -1
+    regression_abs: -0.5
+    improvement_pct: 0

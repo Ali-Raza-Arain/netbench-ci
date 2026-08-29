@@ -1,0 +1,8 @@
+<fixtures>/invalid/version-backend-lab.yaml: 4 errors
+  backend: 'lab_veth' is not a registered backend
+      hint: available backends: bpf_test_run
+  lab: unknown key
+      hint: lab mode is planned for M5; v1 scenarios use backend bpf_test_run
+  schema_version: 2 is not supported; this NetBench reads version 1
+  traffic: unknown key
+      hint: lab mode is planned for M5; v1 scenarios use backend bpf_test_run

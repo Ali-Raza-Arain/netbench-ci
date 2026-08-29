@@ -1,0 +1,8 @@
+<fixtures>/invalid/metrics-and-thresholds.yaml: 5 errors
+  metrics[1]: 'cycles_per_packet' is not a metric of backend bpf_test_run
+      hint: metrics of bpf_test_run: prog_ns_per_packet, prog_mpps_single_core, xdp_action
+  thresholds.prog_mpps_single_core: is neither 'default' nor a selected metric
+      hint: selected metrics: prog_ns_per_packet
+  thresholds.prog_ns_per_packet.improvement_pct: 0 must be greater than 0
+  thresholds.prog_ns_per_packet.regression_abs: -0.5 is less than the minimum of 0
+  thresholds.prog_ns_per_packet.regression_pct: -1 must be greater than 0

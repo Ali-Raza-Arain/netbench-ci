@@ -1,0 +1,5 @@
+schema_version: 1
+name: yaml-syntax
+run:
+  samples: 10
+   warmup_samples: 3

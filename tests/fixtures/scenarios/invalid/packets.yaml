@@ -1,0 +1,28 @@
+schema_version: 1
+name: packets
+backend: bpf_test_run
+program:
+  object: ../objects/xdp_dummy.bpf.o
+  name: xdp_pass
+packets:
+  - name: dup
+    template: ipv4_udp
+    size: 40
+    fields:
+      dst_port: 70000
+      src_ip: "fd00::1"
+      dst_mac: 10:20:30:40:50:59
+      tcp_flags: S
+      vlan: 5
+  - name: dup
+    template: ipv4_udp
+    file: ../packets/udp-64.bin
+  - name: neither
+    expect_action: XDP_FORWARD
+  - name: missing-file
+    file: ../packets/nope.bin
+    size: 64
+  - name: Bad_Name
+    template: ipv6_tcp
+    fields:
+      tcp_flags: SX

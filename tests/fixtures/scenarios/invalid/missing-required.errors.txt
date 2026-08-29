@@ -1,0 +1,3 @@
+<fixtures>/invalid/missing-required.yaml: 2 errors
+  backend: required field is missing
+  schema_version: required field is missing

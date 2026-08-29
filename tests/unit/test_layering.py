@@ -53,5 +53,16 @@ def test_adapters_never_import_stats_compare_or_report() -> None:
     assert offenders("netbench_ci.adapters", forbidden) == []
 
 
+def test_scenario_imports_only_packets_and_errors() -> None:
+    imported = {n for n in imports_of(SRC / "scenario.py") if n.startswith("netbench_ci")}
+    allowed = {
+        "netbench_ci",
+        "netbench_ci.packets",
+        "netbench_ci.errors",
+        "netbench_ci.errors.InputError",
+    }
+    assert imported <= allowed
+
+
 def test_results_models_import_no_other_netbench_module() -> None:
     assert offenders("netbench_ci.results.models", ("netbench_ci",)) == []

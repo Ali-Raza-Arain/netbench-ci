@@ -1,0 +1,13 @@
+schema_version: 1
+name: many-errors
+backend: bpf_test_run
+program:
+  object: ../objects/xdp_dummy.bpf.o
+  name: xdp_pass
+packets:
+  - name: udp-64
+    template: ipv4-udp
+run:
+  samples: 0
+  repeats: 5
+colour: blue

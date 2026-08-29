@@ -1,0 +1,2 @@
+<fixtures>/invalid/not-a-mapping.yaml: 1 error
+  a scenario must be a mapping of keys, not a list

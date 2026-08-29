@@ -1,0 +1,21 @@
+schema_version: 1
+name: Types And Ranges
+backend: bpf_test_run
+program:
+  object: ../objects/xdp_dummy.bpf.o
+  name: xdp_pass
+packets:
+  - name: udp-64
+    template: ipv4_udp
+run:
+  warmup_samples: 101
+  samples: "10"
+  repeat: 4294967296
+  sample_timeout_s: 0.5
+  cpu: -1
+  order: random
+noise:
+  max_cv_pct: 0
+  min_samples: 1
+safety:
+  allow_live_interface: "yes please"

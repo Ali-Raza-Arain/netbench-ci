@@ -1,0 +1,2 @@
+<fixtures>/invalid/duplicate-key.yaml: 1 error
+  YAML: line 6, column 3: duplicate key 'samples'

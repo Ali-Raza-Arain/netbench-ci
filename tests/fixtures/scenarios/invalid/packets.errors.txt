@@ -1,0 +1,19 @@
+<fixtures>/invalid/packets.yaml: 15 errors
+  packets[0].fields.dst_mac: 8041827059 is not a MAC address (aa:bb:cc:dd:ee:ff)
+      hint: quote MAC addresses in YAML ("aa:bb:cc:dd:ee:ff"); unquoted digits and colons are read as a number
+  packets[0].fields.dst_port: 70000 is not a port number (0-65535)
+  packets[0].fields.src_ip: 'fd00::1' is not an IPv4 address (template ipv4_udp)
+  packets[0].fields.tcp_flags: allowed for TCP templates only
+  packets[0].fields.vlan: unknown field; allowed: src_mac, dst_mac, src_ip, dst_ip, src_port, dst_port, ttl, tcp_flags, payload_byte
+  packets[0].size: 40 is smaller than the ipv4_udp headers (42 bytes)
+  packets[1]: has both template and file; use exactly one
+  packets[1].name: duplicate name 'dup' (also packets[0])
+  packets[2]: needs a template or a file
+  packets[2].expect_action: 'XDP_FORWARD' is not one of XDP_ABORTED, XDP_DROP, XDP_PASS, XDP_TX, XDP_REDIRECT
+  packets[3].file: '../packets/nope.bin' not found (looked at <fixtures>/packets/nope.bin)
+  packets[3].size: allowed only with a template; a file packet uses its bytes
+  packets[4].fields.tcp_flags: 'SX' must be letters from FSRPAUEC, e.g. 'SA'
+  packets[4].name: 'Bad_Name' is not a valid name
+      hint: lowercase letters, digits, '.', '_' and '-', starting with a letter or digit, at most 32
+  packets[4].size: the default size 64 is smaller than the ipv6_tcp headers (74 bytes)
+      hint: set size to at least 74

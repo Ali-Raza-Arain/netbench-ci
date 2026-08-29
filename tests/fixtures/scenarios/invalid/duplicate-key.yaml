@@ -1,0 +1,6 @@
+schema_version: 1
+name: duplicate-key
+backend: bpf_test_run
+run:
+  samples: 10
+  samples: 20

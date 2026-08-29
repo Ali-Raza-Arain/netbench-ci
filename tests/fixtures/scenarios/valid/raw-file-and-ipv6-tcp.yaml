@@ -1,0 +1,22 @@
+schema_version: 1
+name: raw-file-and-ipv6-tcp
+backend: bpf_test_run
+program:
+  object: ../objects/xdp_dummy.bpf.o
+  name: xdp_parse_drop
+packets:
+  - name: from-file
+    file: ../packets/udp-64.bin
+    expect_action: XDP_DROP
+  - name: syn-ack-v6
+    template: ipv6_tcp
+    size: 96
+    fields:
+      src_ip: "2001:db8::1"
+      dst_ip: "2001:db8::2"
+      src_mac: "aa:bb:cc:dd:ee:01"
+      tcp_flags: SA
+      payload_byte: 0xab
+run:
+  samples: 20
+  order: sequential

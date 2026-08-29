@@ -1,0 +1,10 @@
+schema_version: 2
+name: version-backend-lab
+backend: lab_veth
+program:
+  object: ../objects/xdp_dummy.bpf.o
+  name: xdp_drop
+lab:
+  topology: veth_pair
+traffic:
+  generator: xdp_trafficgen

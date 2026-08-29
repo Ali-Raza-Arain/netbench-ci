@@ -200,7 +200,11 @@ encoded as UTF-8, then SHA-256 in hex.
   }
   ```
   It deliberately **excludes** the program object content and path (that is what changes between
-  baseline and candidate), thresholds, noise settings, sample counts and labels.
+  baseline and candidate), thresholds, noise settings, sample counts and labels. `program` is
+  omitted when a scenario has none. A template packet and a file with the same bytes and name are
+  comparable.
+- Both hashes are pinned by golden files (`tests/fixtures/scenarios/valid/*.hashes.json`) and are
+  identical on Python 3.11–3.13.
 
 ## 3. Baseline envelope (`kind: netbench.baseline`)
 

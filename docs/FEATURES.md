@@ -18,7 +18,7 @@ that lands the feature.
 | F-03 | Safe subprocess layer | M0 | Implemented (T0.6) | NFR-SEC-005 | Argument lists only, timeouts, captured output, no shell |
 | F-04 | Exit-code module and error hierarchy | M0 | Implemented (T0.5) | FR-CI-001 | Every code in CLI_SPEC is reachable and tested |
 | F-05 | Environment snapshot | M1 | Implemented (T1.3; recorded in results from M2) | FR-ENV-* | Kernel, CPU, governor, JIT, virtualization, tool versions. Unavailable fields have reasons |
-| F-06 | Scenario YAML v1 + `validate` | M1 | Planned | FR-CFG-* | Unknown keys rejected. Field-path errors. Hashes computed |
+| F-06 | Scenario YAML v1 + `validate` | M1 | Partial (T1.5: model, loader, normalization, hashes; `validate` command in T1.6) | FR-CFG-* | Unknown keys rejected. Field-path errors. Hashes computed |
 | F-07 | Result models v1 + JSON Schema export | M1 | Planned | FR-RES-* | `netbench schema result` outputs JSON Schema. Fixtures validate |
 | F-08 | Sample XDP programs + build | M2 | Planned | — | `make -C bpf` builds pass/drop/parse-drop/parse-drop-slow |
 | F-09 | Packet templates (Ethernet/IPv4/IPv6/UDP/TCP) | M2 | Implemented (T2.3) | FR-RUN-012 | Correct headers and checksums. Size padding. Pure Python |

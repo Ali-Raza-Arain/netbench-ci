@@ -166,10 +166,11 @@ Rules:
 ```
 cli ──► runner, compare, report, doctor, results.io, scenario
 runner ──► adapters.base/registry, resources, safety, environment, stats, results.models, scenario
-adapters/* ──► adapters.base, procs, fsread, toolversions, packets, resources, doctor (probe reuses its checks)
+adapters/* ──► adapters.base, procs, fsread, toolversions, packets, resources, doctor (probe reuses its checks), scenario (types)
 compare ──► stats, results.models
 report ──► results.models
-stats, results.models, scenario ──► (stdlib, pydantic, yaml only)
+stats, results.models ──► (stdlib, pydantic only)
+scenario ──► packets, errors (+ stdlib, pydantic, yaml); backend metric lists are passed in
 ```
 
 - Nothing imports `cli`. `doctor` never imports `adapters` (that would be a cycle).

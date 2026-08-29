@@ -1,7 +1,11 @@
 # Scenario Specification (YAML, schema_version 1)
 
-Status: Draft v1. Implemented with Pydantic v2 models in `netbench_ci/scenario.py` using
-`model_config = ConfigDict(extra="forbid", frozen=True)`.
+Status: Draft v1. Implemented (T1.5) with Pydantic v2 models in `netbench_ci/scenario.py` using
+`model_config = ConfigDict(extra="forbid", frozen=True, strict=True)`: loading, validation,
+normalization and hashes. The `netbench validate` command is T1.6; `builtin:<name>` is T2.10.
+
+Types are strict: `samples: "10"` and `ttl: true` are errors, not converted. An integer is fine
+where a number is expected (`regression_pct: 5` is `5.0`).
 
 A scenario fully describes **what** to measure and **how**. Together with the recorded
 environment, it is what makes a result reproducible.
@@ -115,6 +119,10 @@ TCP seq 0, ack 0, no options, window 65535, urgent pointer 0; `tcp_flags` is a s
 letters `F S R P A U E C` (for example `SA`). A UDP checksum that computes to 0 is sent as
 `0xFFFF` (RFC 768). The payload is `size` minus the headers, filled with `payload_byte`.
 
+The default `size` of 64 is below the minimum of `ipv6_tcp` (74), so IPv6/TCP packets must set
+`size`; the error message says so. Quote MAC addresses in YAML: an unquoted value made only of
+digits and colons (`10:20:30:40:50:59`) is read by YAML 1.1 as a number.
+
 ### `run`
 
 | Field | Type | Default | Rules |
@@ -162,11 +170,31 @@ direction, plus the noise and CI conditions in BENCHMARK_METHODOLOGY § 4.
 6. Produce the normalized scenario (stored in the result) and the two hashes
    ([RESULT_SCHEMA.md § Hashes](RESULT_SCHEMA.md#hashes)).
 
+Details of the normalized scenario:
+- Paths (`program.object`, `packets[].file`) stay **as written** (relative to the scenario file),
+  so `config_sha256` does not depend on where the files are checked out. The resolved paths are
+  used to run, never stored here.
+- Template packets get their `size` and every `fields` default. File packets get `size` = the
+  file's length and empty `fields`.
+- `metrics` defaults to the backend's measured, non-derived, non-informational metrics
+  (`bpf_test_run`: `prog_ns_per_packet`).
+- `thresholds` always has a `default` entry; a missing one is filled with the defaults.
+- If `run.samples` is below `noise.min_samples`, loading succeeds with a warning.
+
 ## 4. Validation errors
 
-All errors are collected (Pydantic aggregates them) and printed with:
-`<field.path>: <problem>` and an optional `hint:` line. Exit code 2. Never execute anything
-when validation fails.
+All errors are collected and printed with `<field.path>: <problem>` and an optional `hint:`
+line, sorted by path, one per path. Exit code 2. Never execute anything when validation fails.
+
+Two passes always both run, so one mistake never hides another: the models check structure,
+types, ranges and unknown keys; then semantic checks look at the backend, metrics, threshold
+keys, `template`/`file`, packet fields, referenced files (existence, ELF magic, frame length) and
+duplicate packet names.
+
+Before that, the file itself must be at most 1 MiB, UTF-8, valid YAML, a mapping, and free of
+**duplicate keys** (plain YAML silently keeps the last one). YAML tags that would create Python
+objects (`!!python/...`) are refused by the safe loader. Problems with the file as a whole are
+listed without a path, for example `YAML: line 5, column 18: mapping values are not allowed here`.
 
 ## 5. Lab mode (M5, draft, subject to an ADR)
 

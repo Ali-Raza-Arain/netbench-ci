@@ -129,7 +129,10 @@ for the owner.
   `BpfTestRunAdapter.info` and `probe()` reuse doctor checks. Wire `doctor --backend bpf_test_run`.
 - **Acceptance:** unknown backend → `InputError` listing names. FakeAdapter is usable in tests.
 
-### [ ] T1.5 Scenario model, loader, normalization, hashes
+### [x] T1.5 Scenario model, loader, normalization, hashes
+- Done 2026-10-30: `scenario.py` (strict models, safe loader without duplicate keys, two
+  validation passes, `ScenarioError`, normalization, `compute_hashes`), valid/invalid fixtures with
+  golden errors and hashes. Uses `packets.py` (T2.3, done first).
 - **Depends:** T1.4 · **Covers:** FR-CFG-001..005, FR-CFG-007..009
 - **Files:** `scenario.py`, `tests/fixtures/scenarios/{valid,invalid}/`
 - **Do:** implement [SCENARIO_SPEC](../design/SCENARIO_SPEC.md) v1 exactly: `extra="forbid"`,

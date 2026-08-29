@@ -3,8 +3,8 @@
 Status: Draft v1. Code: `netbench_ci/adapters/base.py`, `registry.py`, `bpf_test_run.py`.
 Implemented (T1.4): the § 1 contract, the § 2 registry, and `bpf_test_run` `info`, `probe` and
 `tool_versions`. `plan`, `setup` and `run_sample` come in T2.6. In code, `Direction` is a
-`StrEnum`, and the scenario and tracker parameters are typed `object` until the scenario model
-(T1.5) and the resource tracker (T2.4) exist.
+`StrEnum`, the scenario parameter is `LoadedScenario` (T1.5), and the tracker is typed `object`
+until the resource tracker (T2.4) exists.
 
 An adapter turns a validated scenario into measured values for one backend. It owns everything
 backend-specific: commands, output parsing, resources. It does **not** compute statistics or

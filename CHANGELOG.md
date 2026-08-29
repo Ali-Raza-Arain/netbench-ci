@@ -47,6 +47,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   requirements and tool versions (measuring comes later).
 - Internal: packet templates `ipv4_udp`, `ipv6_udp`, `ipv4_tcp`, `ipv6_tcp` with correct checksums,
   plus raw frame files (14-1514 bytes).
+- Internal: scenario loader (YAML, `schema_version: 1`) that reports every error at once with its
+  field path and a hint, rejects unknown and duplicate keys, applies CLI overrides, and computes
+  `config_sha256` and `comparability_sha256`.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

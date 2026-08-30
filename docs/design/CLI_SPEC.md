@@ -1,8 +1,8 @@
 # CLI Specification
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
-bare `netbench` → help and exit 2 (T0.3), and `doctor` (v0.1.0 basic text only). Everything
-else is planned.
+bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2) and
+`validate` (T1.6). Everything else is planned.
 
 ## 1. Conventions
 
@@ -113,15 +113,36 @@ Note: running `doctor` as non-root reports `privileges.capabilities` as `fail` o
 ```
 netbench validate SCENARIO [--json]
 ```
-Loads, validates and normalizes a scenario with no side effects. Prints the normalized scenario
-summary and both hashes. Exit 0 when valid, 2 when invalid, listing **all** errors:
+Loads, validates and normalizes a scenario with no side effects: it starts no process and
+writes no file. Prints the normalized scenario summary and both hashes. Exit 0 when valid, 2 when
+invalid, listing **all** errors on stderr, sorted by path:
 
 ```
-scenarios/bad.yaml: 2 errors
+error: scenarios/bad.yaml: 2 errors
+  packets[0].template: 'ipv4-udp' is not one of ipv4_udp, ipv6_udp, ipv4_tcp, ipv6_tcp
   run.samples: 0 is less than the minimum of 1
       hint: use at least 5 samples if you want regression verdicts (noise.min_samples)
-  packets[0].template: 'ipv4-udp' is not one of ipv4_udp, ipv6_udp, ipv4_tcp, ipv6_tcp
 ```
+
+A valid scenario (stdout):
+
+```
+scenarios/micro-xdp-parse-drop.yaml: valid
+  name:      micro-xdp-parse-drop
+  backend:   bpf_test_run
+  program:   xdp_parse_drop (xdp) in ../bpf/build/xdp_parse_drop.bpf.o
+  packets:   udp-64 (64 B, XDP_DROP), udp-1500 (1500 B, XDP_DROP), udp-other-port (64 B, XDP_PASS)
+  run:       3 warm-up + 10 samples, repeat 1000000, order round_robin, cpu 2
+  metrics:   prog_ns_per_packet
+  config_sha256:        …64 hex…
+  comparability_sha256: …64 hex…
+```
+
+Warnings (for example `run.samples` below `noise.min_samples`) go to stderr as `warning: …`.
+With `--json`, stdout holds one `netbench.validation` document
+([RESULT_SCHEMA § Validation report](RESULT_SCHEMA.md#validation-report)) for a valid **and** an
+invalid scenario; an invalid one carries the errors and still exits 2. `builtin:<name>` is not
+available until T2.10 and exits 2.
 
 ### 3.3 `netbench run`
 ```

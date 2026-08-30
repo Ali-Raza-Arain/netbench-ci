@@ -145,7 +145,9 @@ for the owner.
   identical across key reordering and comments. They change when packets or `repeat` change. They
   do **not** change when thresholds or the object path change (comparability hash).
 
-### [ ] T1.6 `netbench validate`
+### [x] T1.6 `netbench validate`
+- Done 2026-10-30: text summary + hashes, every error on stderr (exit 2), `--json`
+  `netbench.validation` document (errors included when invalid), no process and no file (tested).
 - **Depends:** T1.5 · **Covers:** FR-CFG-006, FR-CLI-002
 - **Acceptance:** exit 0 or 2. `--json` prints the normalized scenario and hashes. No side effects
   (a FakeRunner records zero calls).

@@ -295,6 +295,30 @@ encoded as UTF-8, then SHA-256 in hex.
 be 3 while `summary.fail` is 0 (warnings counted as failures). A check with any status other than
 `ok` always has a `remediation`.
 
+## Validation report
+
+`netbench validate --json` (CLI_SPEC § 3.2):
+
+```json
+{
+  "kind": "netbench.validation",
+  "schema_version": "1.0",
+  "file": "scenarios/bad.yaml",
+  "valid": false,
+  "config_sha256": null,
+  "comparability_sha256": null,
+  "normalized": null,
+  "warnings": [],
+  "errors": [
+    { "path": "run.samples", "problem": "0 is less than the minimum of 1",
+      "hint": "use at least 5 samples if you want regression verdicts (noise.min_samples)" }
+  ]
+}
+```
+
+When `valid` is `true`, `errors` is empty and `normalized` holds the full normalized scenario
+(SCENARIO_SPEC § 3) with both hashes set. `file` is the scenario as named on the command line.
+
 ## 5. Versioning policy
 
 - `schema_version` = `MAJOR.MINOR`. All document kinds share the version line.

@@ -21,7 +21,7 @@ from netbench_ci.errors import HostEnvironmentError
 from netbench_ci.procs import ProcessRunner
 
 if TYPE_CHECKING:
-    from netbench_ci.doctor import CheckResult
+    from netbench_ci.results.models import CheckResult
     from netbench_ci.scenario import LoadedScenario
 
 NAME = "bpf_test_run"

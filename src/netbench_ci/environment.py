@@ -12,7 +12,7 @@ import socket
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import NamedTuple, TypeVar
+from typing import Literal, NamedTuple, TypeVar
 
 from netbench_ci import fsread, toolversions
 from netbench_ci.fsread import Unavailable
@@ -278,7 +278,7 @@ def _governors(c: _Collector, path: str) -> dict[str, str] | None:
     return {g: fsread.format_cpu_list(cpus) for g, cpus in sorted(by_governor.items())}
 
 
-def _boost(c: _Collector) -> str | None:
+def _boost(c: _Collector) -> Literal["enabled", "disabled"] | None:
     root = c.src.root
     no_turbo = fsread.read_int("sys/devices/system/cpu/intel_pstate/no_turbo", root)
     if not isinstance(no_turbo, Unavailable):

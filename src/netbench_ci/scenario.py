@@ -12,7 +12,7 @@ Everything here is read-only. A scenario is fully validated before anything else
 4. A valid scenario is normalized (defaults filled, packet bytes built, sha256 of every packet
    and of the program object) and hashed (FR-CFG-007, RESULT_SCHEMA § Hashes).
 
-This module imports only ``packets`` and ``errors`` from NetBench. Backend metric lists are passed
+This module imports only ``packets`` and ``issues`` from NetBench. Backend metric lists are passed
 in, so it never imports ``adapters`` (ARCHITECTURE § 6).
 """
 
@@ -20,7 +20,7 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -28,7 +28,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from netbench_ci import packets
-from netbench_ci.errors import InputError
+from netbench_ci.issues import DocumentError, Issue, dedupe_sorted, issue_from_pydantic
 
 MAX_FILE_BYTES = 1024 * 1024
 SCHEMA_VERSION = 1
@@ -175,28 +175,8 @@ class Overrides:
     cpu: int | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class Issue:
-    """One validation problem. An empty ``path`` means the file as a whole."""
-
-    path: str
-    problem: str
-    hint: str | None = None
-
-
-class ScenarioError(InputError):
+class ScenarioError(DocumentError):
     """The scenario is invalid. The message lists every issue (CLI_SPEC § 3.2 layout)."""
-
-    def __init__(self, source: str, issues: Sequence[Issue]) -> None:
-        """Render ``issues`` for ``source`` (the path as given, or ``builtin:<name>``)."""
-        self.issues = tuple(issues)
-        count = len(self.issues)
-        lines = [f"{source}: {count} error{'' if count == 1 else 's'}"]
-        for issue in self.issues:
-            lines.append(f"  {issue.path}: {issue.problem}" if issue.path else f"  {issue.problem}")
-            if issue.hint:
-                lines.append(f"      hint: {issue.hint}")
-        super().__init__("\n".join(lines))
 
 
 @dataclass(frozen=True)
@@ -244,7 +224,7 @@ def load_scenario(
         doc["run"] = {**(run if isinstance(run, dict) else {}), **run_overrides}
     issues = _structural_issues(doc) + _semantic_issues(doc, path.parent, backends)
     if issues:
-        raise ScenarioError(source, _dedupe_sorted(issues))
+        raise ScenarioError(source, dedupe_sorted(issues))
     scenario = Scenario.model_validate(doc)
     return _normalize(scenario, path, backends[scenario.backend], overrides, source)
 
@@ -309,13 +289,6 @@ def _read_document(path: Path, source: str) -> dict[str, Any]:
 # --- pass 1: structure --------------------------------------------------------------------------
 
 
-def _format_path(loc: Sequence[int | str]) -> str:
-    path = ""
-    for part in loc:
-        path += f"[{part}]" if isinstance(part, int) else (f".{part}" if path else str(part))
-    return path
-
-
 def _section_keys(loc: Sequence[int | str]) -> list[str]:
     """Allowed keys of the mapping that contains ``loc`` (for "unknown key" hints)."""
     parent = [part for part in loc[:-1] if not isinstance(part, int)]
@@ -335,16 +308,6 @@ def _section_keys(loc: Sequence[int | str]) -> list[str]:
     return list(model.model_fields) if model else []
 
 
-_TYPE_NAMES = {
-    "int_type": "an integer",
-    "float_type": "a number",
-    "string_type": "a string",
-    "bool_type": "true or false",
-    "dict_type": "a mapping",
-    "model_type": "a mapping",
-    "model_attributes_type": "a mapping",
-    "list_type": "a list",
-}
 _SLUG = "lowercase letters, digits, '.', '_' and '-', starting with a letter or digit"
 _NAME_RULES = {
     "name": f"{_SLUG}, at most 64",
@@ -353,60 +316,25 @@ _NAME_RULES = {
 }
 
 
-def _number(value: object) -> str:
-    """``5.0`` → ``5`` for messages; other values unchanged."""
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    return str(value)
-
-
 def _issue_from_pydantic(error: Mapping[str, Any]) -> Issue:
-    loc = error["loc"]
-    path = _format_path(loc)
+    """The generic translation, plus the hints only a scenario author needs."""
+    issue = issue_from_pydantic(error)
     kind = error["type"]
-    value = error.get("input")
-    ctx = error.get("ctx") or {}
-    hint = None
-    if kind == "missing":
-        problem = "required field is missing"
-    elif kind == "extra_forbidden":
-        problem = "unknown key"
-        if path in PLANNED_KEYS:
+    if kind == "extra_forbidden":
+        if issue.path in PLANNED_KEYS:
             hint = "lab mode is planned for M5; v1 scenarios use backend bpf_test_run"
         else:
-            hint = f"allowed keys: {', '.join(_section_keys(loc))}"
-    elif kind in _TYPE_NAMES:
-        problem = f"{value!r} is not {_TYPE_NAMES[kind]}"
-        if isinstance(value, str) and re.fullmatch(r"-?\d+(\.\d+)?", value):
-            hint = "remove the quotes to write a number"
-    elif kind == "greater_than_equal":
-        problem = f"{value!r} is less than the minimum of {_number(ctx['ge'])}"
-    elif kind == "greater_than":
-        problem = f"{value!r} must be greater than {_number(ctx['gt'])}"
-    elif kind == "less_than_equal":
-        problem = f"{value!r} is more than the maximum of {_number(ctx['le'])}"
-    elif kind == "literal_error":
-        expected = str(ctx.get("expected", "")).replace("'", "").replace(" or ", ", ")
-        problem = f"{value!r} is not one of {expected}"
-    elif kind == "string_pattern_mismatch":
-        rule_key = re.sub(r"\[\d+\]", "", path)
-        problem = f"{value!r} is not a valid name"
-        hint = _NAME_RULES.get(rule_key)
-    elif kind == "string_too_long":
-        problem = f"is longer than {ctx['max_length']} characters"
-    elif kind == "string_too_short":
-        problem = "must not be empty"
-    elif kind == "too_short":
-        problem = (
-            f"needs at least {ctx['min_length']} entr{'y' if ctx['min_length'] == 1 else 'ies'}"
+            hint = f"allowed keys: {', '.join(_section_keys(error['loc']))}"
+        return replace(issue, hint=hint)
+    if kind == "string_pattern_mismatch":
+        rule = _NAME_RULES.get(re.sub(r"\[\d+\]", "", issue.path))
+        return replace(issue, problem=f"{error['input']!r} is not a valid name", hint=rule)
+    if issue.path == "run.samples" and kind == "greater_than_equal":
+        return replace(
+            issue,
+            hint="use at least 5 samples if you want regression verdicts (noise.min_samples)",
         )
-    elif kind == "too_long":
-        problem = f"has more than {ctx['max_length']} entries"
-    else:
-        problem = str(error["msg"])
-    if path == "run.samples" and kind == "greater_than_equal":
-        hint = "use at least 5 samples if you want regression verdicts (noise.min_samples)"
-    return Issue(path, problem, hint)
+    return issue
 
 
 def _structural_issues(doc: Mapping[str, Any]) -> list[Issue]:
@@ -595,18 +523,6 @@ def _template_issues(prefix: str, packet: Mapping[str, Any]) -> list[Issue]:
             )
         issues.append(Issue(f"{prefix}.{error.field}", problem, hint))
     return issues
-
-
-def _path_sort_key(issue: Issue) -> list[object]:
-    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", issue.path)]
-
-
-def _dedupe_sorted(issues: list[Issue]) -> list[Issue]:
-    """One issue per path (the first one, so structure beats meaning), in path order."""
-    unique: dict[str, Issue] = {}
-    for issue in issues:
-        unique.setdefault(issue.path, issue)
-    return sorted(unique.values(), key=_path_sort_key)
 
 
 # --- normalization and hashes -------------------------------------------------------------------

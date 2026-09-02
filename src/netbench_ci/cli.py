@@ -1,6 +1,7 @@
 """Command-line entry point for ``netbench``."""
 
 import argparse
+import json
 import logging
 import os
 import platform
@@ -43,6 +44,14 @@ examples:
   netbench validate my-scenario.yaml
   netbench validate my-scenario.yaml --json
 """
+
+SCHEMA_EPILOG = """\
+examples:
+  netbench schema result
+  netbench schema scenario > scenario.schema.json
+"""
+SCHEMA_KINDS = ("result", "baseline", "comparison", "scenario", "doctor", "validation")
+JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -87,6 +96,18 @@ def build_parser() -> argparse.ArgumentParser:
     validate.add_argument("--json", action="store_true", help="print the result as JSON")
     _add_global_options(validate, suppress_defaults=True)
     validate.set_defaults(handler=_validate)
+
+    schema = commands.add_parser(
+        "schema",
+        help="print the JSON Schema of a NetBench document or of a scenario file",
+        description="Print a JSON Schema generated from the models. Runs nothing and writes "
+        "nothing. The schema checks the shape; netbench also enforces rules that span fields.",
+        epilog=SCHEMA_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    schema.add_argument("kind", choices=SCHEMA_KINDS, help="which schema to print")
+    _add_global_options(schema, suppress_defaults=True)
+    schema.set_defaults(handler=_schema)
     return parser
 
 
@@ -288,6 +309,20 @@ def _validation_text(loaded: "LoadedScenario") -> str:
     lines.append(f"  config_sha256:        {loaded.config_sha256}")
     lines.append(f"  comparability_sha256: {loaded.comparability_sha256}")
     return "\n".join(lines) + "\n"
+
+
+def _schema(args: argparse.Namespace) -> int:
+    """Print the JSON Schema of a document (what NetBench writes) or a scenario (what you write)."""
+    if args.kind == "scenario":
+        from netbench_ci.scenario import Scenario  # lazy imports: pydantic is slow to import
+
+        schema = Scenario.model_json_schema()
+    else:
+        from netbench_ci.results.models import DOCUMENT_MODELS
+
+        schema = DOCUMENT_MODELS[f"netbench.{args.kind}"].model_json_schema(mode="serialization")
+    print(json.dumps({"$schema": JSON_SCHEMA_DIALECT, **schema}, indent=2, ensure_ascii=False))
+    return ExitCode.OK
 
 
 if __name__ == "__main__":

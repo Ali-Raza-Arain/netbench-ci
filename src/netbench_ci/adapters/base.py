@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, ClassVar, Literal
 from netbench_ci.procs import ProcessRunner
 
 if TYPE_CHECKING:
-    from netbench_ci.doctor import CheckResult
+    from netbench_ci.results.models import CheckResult
     from netbench_ci.scenario import LoadedScenario
 
 ValueStatus = Literal["available", "unsupported", "unavailable", "invalid", "error"]

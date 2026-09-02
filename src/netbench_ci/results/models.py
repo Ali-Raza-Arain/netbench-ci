@@ -1,16 +1,114 @@
 """Pydantic models of the documents in RESULT_SCHEMA.
 
-This module imports only the standard library and pydantic (ARCHITECTURE § 6). T1.3 adds the
-environment section; T1.7 adds the result, baseline, comparison and doctor documents.
+This module imports only the standard library and pydantic (ARCHITECTURE § 6). A corrupt or
+hand-edited file fails here: the models check types strictly and enforce the rules that span
+fields, for example that a metric which is not ``available`` carries no numbers (FR-RUN-006).
 """
 
-from typing import Any, Literal, Self
+import math
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainValidator,
+    StringConstraints,
+    ValidationInfo,
+    WithJsonSchema,
+    model_validator,
+)
+
+SCHEMA_VERSION = "1.0"
+IGNORE_UNKNOWN_FIELDS = "ignore_unknown_fields"
+"""Validation context key: drop unknown keys instead of rejecting them (a newer minor version)."""
+
+Status = Literal["ok", "warn", "fail", "skip"]
+Direction = Literal["lower_is_better", "higher_is_better", "informational"]
+SchemaVersion = Annotated[str, StringConstraints(pattern=r"^\d+\.\d+$")]
+Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+RunId = Annotated[
+    str,
+    StringConstraints(
+        pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    ),
+]
+Labels = dict[
+    Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")],
+    Annotated[str, StringConstraints(max_length=256)],
+]
+
+
+def _real_instant(value: str) -> str:
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%fZ")
+    except ValueError as err:
+        raise ValueError(f"{value!r} is not a real date and time") from err
+    return value
+
+
+Timestamp = Annotated[
+    str,
+    StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"),
+    AfterValidator(_real_instant),
+]
+"""UTC, RFC 3339 with ``Z``, millisecond precision (RESULT_SCHEMA § 1)."""
+
+
+def format_timestamp(moment: datetime) -> str:
+    """Format an aware datetime as a ``Timestamp``.
+
+    Raises:
+        ValueError: ``moment`` has no timezone, so the instant is unknown.
+    """
+    if moment.tzinfo is None:
+        raise ValueError("a timestamp needs a timezone")
+    utc = moment.astimezone(UTC)
+    return f"{utc:%Y-%m-%dT%H:%M:%S}.{utc.microsecond // 1000:03d}Z"
+
+
+def _metric_value(value: object) -> float | str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+        raise ValueError(f"{value!r} is not a number or a string")
+    return float(value)
+
+
+MetricValue = Annotated[
+    float | str,
+    PlainValidator(_metric_value),
+    WithJsonSchema({"anyOf": [{"type": "number"}, {"type": "string"}]}),
+]
 
 
 class _Section(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+    # strict: "3" is not an int. allow_inf_nan: pydantic would write NaN as null, a fake "missing".
+    # The schema export lists fields with defaults as required, because we always write them.
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        populate_by_name=True,
+        strict=True,
+        allow_inf_nan=False,
+        json_schema_serialization_defaults_required=True,
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_unknown_keys_of_a_newer_minor(cls, data: Any, info: ValidationInfo) -> Any:
+        # Any: raw input of the model. Only results.io asks for this (FR-RES-005).
+        if isinstance(data, dict) and info.context and info.context.get(IGNORE_UNKNOWN_FIELDS):
+            known = set(cls.model_fields)
+            known |= {field.alias for field in cls.model_fields.values() if field.alias}
+            return {key: value for key, value in data.items() if key in known}
+        return data
+
+    def to_json(self) -> str:
+        """Serialize in field order with 2-space indentation and raw UTF-8 (RESULT_SCHEMA § 1)."""
+        return self.model_dump_json(indent=2, by_alias=True)
 
 
 class OsInfo(_Section):
@@ -143,16 +241,19 @@ class Environment(_Section):
             raise ValueError(f"null without a collection_errors reason: {', '.join(missing)}")
         return self
 
-    def to_json(self) -> str:
-        """Serialize in field order with 2-space indentation (RESULT_SCHEMA § 1)."""
-        return self.model_dump_json(indent=2, by_alias=True)
-
 
 class ResultWarning(_Section):
     """An entry of ``result.warnings``."""
 
     code: str
     message: str
+
+
+class ToolInfo(_Section):
+    """The program that wrote a document."""
+
+    name: Literal["netbench-ci"] = "netbench-ci"
+    version: str
 
 
 class ValidationIssue(_Section):
@@ -164,18 +265,431 @@ class ValidationIssue(_Section):
 
 
 class ValidationReport(_Section):
-    """``netbench validate --json`` (kind ``netbench.validation``)."""
+    """``netbench validate --json`` (RESULT_SCHEMA § Validation report)."""
 
     kind: Literal["netbench.validation"] = "netbench.validation"
-    schema_version: str = "1.0"
+    schema_version: SchemaVersion = SCHEMA_VERSION
     file: str
     valid: bool
-    config_sha256: str | None
-    comparability_sha256: str | None
+    config_sha256: Sha256 | None
+    comparability_sha256: Sha256 | None
     normalized: dict[str, Any] | None  # Any: the normalized scenario as JSON (SCENARIO_SPEC § 3)
     warnings: list[str]
     errors: list[ValidationIssue]
 
-    def to_json(self) -> str:
-        """Serialize in field order with 2-space indentation (RESULT_SCHEMA § 1)."""
-        return self.model_dump_json(indent=2)
+
+class CheckResult(_Section):
+    """One line of the doctor report. Anything but ``ok`` needs a remediation (FR-DIAG-001)."""
+
+    id: str
+    title: str
+    status: Status
+    required: bool
+    detail: str
+    remediation: str | None
+
+    @model_validator(mode="after")
+    def _remediation_unless_ok(self) -> Self:
+        if self.status != "ok" and not self.remediation:
+            raise ValueError(f"check {self.id}: status {self.status} needs a remediation")
+        return self
+
+
+class DoctorSummary(_Section):
+    """How many checks ended in each status."""
+
+    ok: int
+    warn: int
+    fail: int
+    skip: int
+
+
+class DoctorReport(_Section):
+    """``netbench doctor --json`` (RESULT_SCHEMA § Doctor report)."""
+
+    kind: Literal["netbench.doctor"] = "netbench.doctor"
+    schema_version: SchemaVersion = SCHEMA_VERSION
+    tool: ToolInfo
+    backend: str | None
+    strict: bool
+    checks: list[CheckResult]
+    summary: DoctorSummary
+    exit_code: int
+
+
+# --- result -------------------------------------------------------------------------------------
+
+
+class RunError(_Section):
+    """Why a run failed or was interrupted."""
+
+    type: str
+    message: str
+    hint: str | None
+
+
+class RunOverrides(_Section):
+    """CLI overrides of ``run`` (FR-CFG-009); ``null`` when not given."""
+
+    samples: int | None
+    warmup_samples: int | None
+    repeat: int | None
+    cpu: int | None
+
+
+class RunInfo(_Section):
+    """``result.run``. Exit code 6 with ``success``: measured fine, but cleanup failed."""
+
+    id: RunId
+    started_at: Timestamp
+    finished_at: Timestamp
+    status: Literal["success", "failed", "interrupted"]
+    exit_code: int
+    error: RunError | None
+    overrides: RunOverrides
+    argv_redacted: list[str]
+
+    @model_validator(mode="after")
+    def _status_rules(self) -> Self:
+        if self.status == "success":
+            if self.error is not None:
+                raise ValueError("a successful run has no error")
+            if self.exit_code not in (0, 6):
+                raise ValueError(f"a successful run cannot have exit code {self.exit_code}")
+        else:
+            if self.error is None:
+                raise ValueError(f"a {self.status} run needs an error")
+            if self.exit_code == 0:
+                raise ValueError(f"a {self.status} run has a non-zero exit code")
+        return self
+
+
+class ResultScenario(_Section):
+    """``result.scenario``: identity and hashes (RESULT_SCHEMA § Hashes)."""
+
+    name: str
+    file: str
+    config_sha256: Sha256
+    comparability_sha256: Sha256
+    normalized: dict[str, Any]  # Any: the normalized scenario as JSON (SCENARIO_SPEC § 3)
+
+
+class ResultProgram(_Section):
+    """``result.program``."""
+
+    name: str
+    type: str
+    object_path: str
+    object_sha256: Sha256
+
+
+class ResultBackend(_Section):
+    """``result.backend``."""
+
+    name: str
+    adapter_version: str
+    tools: dict[str, str | None]
+
+
+class CaseCheck(_Section):
+    """A functional check of one case (``expect_action``)."""
+
+    id: str
+    expected: str | None
+    observed: list[str]
+    status: Literal["pass", "fail", "skip"]
+
+
+class MetricSummary(_Section):
+    """Per-metric statistics (BENCHMARK_METHODOLOGY § 4.1). ``cv_pct`` is null if the mean is 0."""
+
+    n: int = Field(ge=1)
+    median: float
+    mean: float
+    stdev: float
+    min: float
+    max: float
+    q1: float
+    q3: float
+    iqr: float
+    mad: float
+    cv_pct: float | None
+    outliers: list[int]
+
+
+class Metric(_Section):
+    """One metric of one case. Text metrics (unit ``action``) have values but no summary."""
+
+    name: str
+    unit: str
+    direction: Direction
+    derived: bool
+    method: str
+    status: Literal["available", "unsupported", "unavailable", "invalid", "error"]
+    reason: str | None
+    warmup_values: list[MetricValue]
+    values: list[MetricValue]
+    summary: MetricSummary | None
+
+    @model_validator(mode="after")
+    def _status_rules(self) -> Self:
+        if self.status != "available":
+            if self.values or self.warmup_values or self.summary is not None:
+                raise ValueError(f"status {self.status} must not carry numbers")
+            if not self.reason:
+                raise ValueError(f"status {self.status} needs a reason")
+            return self
+        if self.reason is not None:
+            raise ValueError("an available metric has no reason")
+        if not self.values:
+            raise ValueError("an available metric needs values")
+        kinds = {isinstance(value, str) for value in (*self.values, *self.warmup_values)}
+        if len(kinds) > 1:
+            raise ValueError("a metric that mixes numbers and text is invalid")
+        if kinds == {True}:
+            if self.summary is not None:
+                raise ValueError("a text metric has no summary")
+            return self
+        if self.summary is None:
+            raise ValueError("a numeric metric needs a summary")
+        if self.summary.n != len(self.values):
+            raise ValueError(
+                f"summary.n is {self.summary.n} but there are {len(self.values)} values"
+            )
+        for index in self.summary.outliers:
+            if not 0 <= index < len(self.values):
+                raise ValueError(f"outlier index {index} is out of range")
+        return self
+
+
+class Case(_Section):
+    """One packet of the scenario, with its checks and metrics."""
+
+    name: str
+    packet_sha256: Sha256
+    packet_size: int
+    checks: list[CaseCheck]
+    metrics: list[Metric]
+
+
+class RawOutput(_Section):
+    """Where a sample's raw output is kept (FR-RUN-004), relative to the working data directory."""
+
+    stdout: str
+    stderr: str
+
+
+class Sample(_Section):
+    """One sample of one case (FR-RUN-013). A failed sample says why."""
+
+    index: int = Field(ge=0)
+    phase: Literal["warmup", "measure"]
+    case: str
+    started_at: Timestamp
+    elapsed_s: float = Field(ge=0)
+    status: Literal["ok", "error"]
+    error: str | None
+    raw: RawOutput
+
+    @model_validator(mode="after")
+    def _error_rules(self) -> Self:
+        if self.status == "error" and not self.error:
+            raise ValueError("a failed sample needs an error")
+        if self.status == "ok" and self.error is not None:
+            raise ValueError("an ok sample has no error")
+        return self
+
+
+class ResourceOutcome(_Section):
+    """What cleanup did to one resource."""
+
+    kind: str
+    id: str
+    status: Literal["removed", "restored", "failed", "already_gone"]
+    error: str | None
+    manual_hint: str | None
+
+    @model_validator(mode="after")
+    def _failure_says_why(self) -> Self:
+        if self.status == "failed" and not self.error:
+            raise ValueError("a failed resource needs an error")
+        return self
+
+
+class CleanupReport(_Section):
+    """``result.cleanup``. It can never hide a failed resource."""
+
+    status: Literal["ok", "failed", "not_needed"]
+    resources: list[ResourceOutcome]
+
+    @model_validator(mode="after")
+    def _status_rules(self) -> Self:
+        if self.status == "not_needed" and self.resources:
+            raise ValueError("status not_needed has no resources")
+        any_failed = any(resource.status == "failed" for resource in self.resources)
+        if any_failed != (self.status == "failed"):
+            raise ValueError(f"status {self.status} does not match its resources")
+        return self
+
+
+class Result(_Section):
+    """``kind: netbench.result`` (RESULT_SCHEMA § 2)."""
+
+    kind: Literal["netbench.result"] = "netbench.result"
+    schema_version: SchemaVersion = SCHEMA_VERSION
+    tool: ToolInfo
+    run: RunInfo
+    labels: Labels
+    scenario: ResultScenario
+    program: ResultProgram | None
+    backend: ResultBackend
+    environment: Environment
+    cases: list[Case]
+    samples: list[Sample]
+    warnings: list[ResultWarning]
+    cleanup: CleanupReport
+
+    @model_validator(mode="after")
+    def _success_rules(self) -> Self:
+        if self.run.status != "success":
+            return self
+        if not self.cases:
+            raise ValueError("a successful run has at least one case")
+        if any(check.status == "fail" for case in self.cases for check in case.checks):
+            raise ValueError("a successful run cannot have a failed check")
+        return self
+
+
+class BaselineEnvelope(_Section):
+    """``kind: netbench.baseline`` (RESULT_SCHEMA § 3): a successful result, unchanged."""
+
+    kind: Literal["netbench.baseline"] = "netbench.baseline"
+    schema_version: SchemaVersion = SCHEMA_VERSION
+    name: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
+    saved_at: Timestamp
+    saved_by_tool_version: str
+    source_path: str
+    result: Result
+
+    @model_validator(mode="after")
+    def _only_success(self) -> Self:
+        if self.result.run.status != "success":
+            raise ValueError("a baseline holds only a successful result")
+        return self
+
+
+# --- comparison ---------------------------------------------------------------------------------
+
+
+class ComparisonSide(_Section):
+    """Which result one side of a comparison is."""
+
+    ref: str
+    run_id: RunId
+    labels: Labels
+    program_sha256: Sha256
+
+
+class ThresholdPolicy(_Section):
+    """One threshold used by a comparison (SCENARIO_SPEC § 2 ``thresholds``)."""
+
+    regression_pct: float = Field(gt=0)
+    regression_abs: float = Field(ge=0)
+    improvement_pct: float | None = Field(gt=0)
+
+
+class NoisePolicy(_Section):
+    """Noise settings used by a comparison."""
+
+    max_cv_pct: float = Field(gt=0)
+    min_samples: int = Field(ge=2)
+
+
+class BootstrapPolicy(_Section):
+    """Bootstrap settings used by a comparison (BENCHMARK_METHODOLOGY § 4.3)."""
+
+    resamples: int = Field(ge=1)
+    seed: int
+    confidence: float = Field(gt=0, lt=1)
+
+
+class ComparisonPolicy(_Section):
+    """Everything that decided the verdicts."""
+
+    thresholds: dict[str, ThresholdPolicy]
+    noise: NoisePolicy
+    allow_mismatch: list[str]
+    allow_inconclusive: bool
+    bootstrap: BootstrapPolicy
+
+
+class Mismatch(_Section):
+    """One field that differs between baseline and current."""
+
+    field: str
+    baseline: Any  # Any: the compared field's JSON value, or null when missing on that side
+    current: Any  # Any: as above
+    severity: Literal["blocking", "strict", "warn", "info"]
+    allowed: bool
+
+
+class Compatibility(_Section):
+    """Result of the compatibility rules (BENCHMARK_METHODOLOGY § 5)."""
+
+    status: Literal["compatible", "compatible_with_warnings", "incompatible"]
+    mismatches: list[Mismatch]
+
+
+class MetricSide(_Section):
+    """The statistics of one side of a metric comparison."""
+
+    n: int
+    median: float
+    cv_pct: float | None
+
+
+class MetricComparison(_Section):
+    """One metric of one case. Sides and deltas are null when they do not exist."""
+
+    case: str
+    name: str
+    unit: str
+    direction: Direction
+    gating: bool
+    baseline: MetricSide | None
+    current: MetricSide | None
+    abs_delta: float | None
+    rel_delta_pct: float | None
+    rel_delta_ci95_pct: list[float] | None = Field(min_length=2, max_length=2)
+    threshold: ThresholdPolicy | None
+    verdict: Literal["pass", "regression", "improvement", "inconclusive", "error", "info"]
+    reasons: list[str]
+
+
+class Comparison(_Section):
+    """``kind: netbench.comparison`` (RESULT_SCHEMA § 4)."""
+
+    kind: Literal["netbench.comparison"] = "netbench.comparison"
+    schema_version: SchemaVersion = SCHEMA_VERSION
+    tool: ToolInfo
+    created_at: Timestamp
+    baseline: ComparisonSide
+    current: ComparisonSide
+    policy: ComparisonPolicy
+    compatibility: Compatibility
+    metrics: list[MetricComparison]
+    verdict: Literal["error", "regression", "inconclusive", "improvement", "pass"]
+    exit_code: int
+    warnings: list[ResultWarning]
+
+
+Document = Result | BaselineEnvelope | Comparison | DoctorReport | ValidationReport
+
+DOCUMENT_MODELS: dict[str, type[Document]] = {
+    "netbench.result": Result,
+    "netbench.baseline": BaselineEnvelope,
+    "netbench.comparison": Comparison,
+    "netbench.doctor": DoctorReport,
+    "netbench.validation": ValidationReport,
+}
+"""Every document kind NetBench writes, by its ``kind`` value."""

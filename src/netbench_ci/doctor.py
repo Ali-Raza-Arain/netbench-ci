@@ -14,25 +14,22 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, Self
-
-from pydantic import BaseModel, ConfigDict, model_validator
+from typing import Self
 
 from netbench_ci import __version__, fsread, toolversions
 from netbench_ci.exit_codes import ExitCode
 from netbench_ci.fsread import Unavailable
 from netbench_ci.procs import ProcessRunner, SubprocessRunner
+from netbench_ci.results.models import CheckResult, DoctorReport, DoctorSummary, Status, ToolInfo
 
 logger = logging.getLogger(__name__)
 
-Status = Literal["ok", "warn", "fail", "skip"]
 STATUSES: tuple[Status, ...] = ("ok", "warn", "fail", "skip")
 ALL = "all"
 """``required_for`` value of a check that every backend needs."""
 KNOWN_BACKENDS = ("bpf_test_run", "lab_veth")
 """Backends the check table knows (CLI_SPEC § 3.1), including planned ones. Which backends
 ``--backend`` accepts is decided by the adapter registry, not here."""
-SCHEMA_VERSION = "1.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,64 +77,6 @@ class Check:
     linux_only: bool = True
 
 
-class CheckResult(BaseModel):
-    """One line of the doctor report."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    id: str
-    title: str
-    status: Status
-    required: bool
-    detail: str
-    remediation: str | None
-
-    @model_validator(mode="after")
-    def _remediation_unless_ok(self) -> Self:
-        if self.status != "ok" and not self.remediation:
-            raise ValueError(f"check {self.id}: status {self.status} needs a remediation")
-        return self
-
-
-class ToolInfo(BaseModel):
-    """The program that wrote a document."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    name: Literal["netbench-ci"] = "netbench-ci"
-    version: str
-
-
-class Summary(BaseModel):
-    """How many checks ended in each status."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    ok: int
-    warn: int
-    fail: int
-    skip: int
-
-
-class DoctorReport(BaseModel):
-    """``netbench doctor --json`` (RESULT_SCHEMA § Doctor report)."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    kind: Literal["netbench.doctor"] = "netbench.doctor"
-    schema_version: str = SCHEMA_VERSION
-    tool: ToolInfo
-    backend: str | None
-    strict: bool
-    checks: tuple[CheckResult, ...]
-    summary: Summary
-    exit_code: int
-
-    def to_json(self) -> str:
-        """Serialize in model field order with 2-space indentation (RESULT_SCHEMA § 1)."""
-        return self.model_dump_json(indent=2)
-
-
 def run_checks(
     ctx: CheckContext,
     *,
@@ -151,9 +90,7 @@ def run_checks(
     check that is not required is reported as ``warn``. The exit code is 3 when any check
     fails, or, with ``strict``, when any check warns.
     """
-    results = tuple(
-        evaluate(check, ctx, backend) for check in (CHECKS if checks is None else checks)
-    )
+    results = [evaluate(check, ctx, backend) for check in (CHECKS if checks is None else checks)]
     counts = Counter(result.status for result in results)
     failed = counts["fail"] > 0 or (strict and counts["warn"] > 0)
     return DoctorReport(
@@ -161,7 +98,7 @@ def run_checks(
         backend=backend,
         strict=strict,
         checks=results,
-        summary=Summary(**{status: counts[status] for status in STATUSES}),
+        summary=DoctorSummary(**{status: counts[status] for status in STATUSES}),
         exit_code=int(ExitCode.ENVIRONMENT if failed else ExitCode.OK),
     )
 

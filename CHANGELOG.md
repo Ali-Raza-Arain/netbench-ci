@@ -15,6 +15,7 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   deselected by default and skipped unless opted in and running as root.
 - `python -m netbench_ci` behaves exactly like `netbench`.
 - `netbench --help` and `netbench doctor --help` show usage examples.
+- `netbench schema result|baseline|comparison|scenario|doctor|validation`: prints the JSON Schema.
 - `netbench validate SCENARIO [--json]`: checks a scenario file without running anything,
   lists every error with its field path and a hint (exit 2), or prints a summary and both hashes.
 - Project CI workflow (`.github/workflows/ci.yml`): lint, types and tests on Python 3.11–3.13,
@@ -52,6 +53,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Internal: scenario loader (YAML, `schema_version: 1`) that reports every error at once with its
   field path and a hint, rejects unknown and duplicate keys, applies CLI overrides, and computes
   `config_sha256` and `comparability_sha256`.
+- Internal: versioned document models (result, baseline, comparison) that refuse inconsistent files,
+  for example a failed metric that carries numbers; loading that refuses an unknown major version;
+  atomic saving, so a crash never leaves a partial file.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

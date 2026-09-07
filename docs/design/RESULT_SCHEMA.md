@@ -1,8 +1,9 @@
 # Result, Baseline and Comparison Schema (v1)
 
-Status: Draft v1. Source of truth once implemented: the Pydantic models in
-`netbench_ci/results/models.py`. `netbench schema …` exports JSON Schema from them. This document
-and the models must agree. Fixtures for every document kind live in `tests/fixtures/results/`.
+Status: Draft v1, implemented (T1.7). Source of truth: the Pydantic models in
+`netbench_ci/results/models.py`; `results/io.py` loads and saves them. `netbench schema …` exports
+JSON Schema from them, and golden files pin that output. This document and the models must agree.
+Fixtures for every document kind live in `tests/fixtures/results/`.
 
 ## 1. Design rules
 
@@ -96,6 +97,7 @@ and the models must agree. Fixtures for every document kind live in `tests/fixtu
       "index": 0, "phase": "warmup", "case": "udp-64",
       "started_at": "2026-11-15T10:15:01.000Z", "elapsed_s": 0.031,
       "status": "ok",
+      "error": null,
       "raw": { "stdout": "runs/1a2b…/samples/0000-warmup-udp-64.stdout", "stderr": "runs/1a2b…/samples/0000-warmup-udp-64.stderr" }
     }
   ],
@@ -115,7 +117,8 @@ All values above are illustrative, not benchmark claims.
 
 Field notes:
 - `run.status`: `success` | `failed` | `interrupted`. `failed`/`interrupted` carry
-  `error: {type, message, hint}`.
+  `error: {type, message, hint}` and a non-zero `exit_code`. `success` has no `error` and exit code 0,
+  or 6 when it measured fine but cleanup failed. A `success` has at least one case and no failed check.
 - `run.argv_redacted`: label values are kept. Anything that looks like a token (matches
   `(?i)(token|secret|password|key)=`) is replaced with `***`.
 - `scenario.file`: the scenario path as given on the command line, or `builtin:<name>`. For a
@@ -124,11 +127,18 @@ Field notes:
 - `cases[]`: one per packet. Metrics are per case. Micro mode always has ≥ 1 case. Lab mode has
   one case named `default`.
 - `metrics[].status`: `available` | `unsupported` | `unavailable` | `invalid` | `error`. If not
-  `available`: `values: []`, `summary: null`, and `reason` is required.
+  `available`: `values: []`, `warmup_values: []`, `summary: null`, and `reason` is required. If
+  `available`: `reason` is `null`, `values` is not empty, and `summary.n` equals its length.
+- `metrics[].values`: numbers, or text for a metric such as `xdp_action` (unit `action`, values like
+  `XDP_DROP`), never a mix. A text metric has `summary: null`. NaN and infinity are never valid.
 - `summary.outliers`: indices into `values` beyond Tukey fences (1.5×IQR). Reported only, never removed.
 - `checks[].status`: `pass` | `fail` | `skip`. Any `fail` → `run.status = failed`, exit 4.
+- `samples[].status`: `ok` | `error`. An `error` sample has the reason in `error`; an `ok` one has `null`.
 - `cleanup.status`: `ok` | `failed` | `not_needed`. `resources[].status`: `removed` | `restored` |
-  `failed` | `already_gone`.
+  `failed` | `already_gone`. `cleanup.status` is `failed` exactly when a resource failed, so it can
+  never hide one, and a failed resource has an `error`. `not_needed` has no resources.
+- Formats: `run.id` is a UUIDv4, hashes are 64 lowercase hex digits, label keys match
+  `^[a-z][a-z0-9_.-]{0,63}$` and label values are at most 256 characters (FR-RUN-011).
 
 ### 2.1 environment
 
@@ -220,6 +230,8 @@ encoded as UTF-8, then SHA-256 in hex.
 }
 ```
 
+`name` matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`. A baseline holds only a `success` result.
+
 ## 4. Comparison (`kind: netbench.comparison`)
 
 ```json
@@ -272,6 +284,9 @@ encoded as UTF-8, then SHA-256 in hex.
 - `metrics[].verdict`: `pass` | `regression` | `improvement` | `inconclusive` | `error` | `info`
   (`info` for non-gating metrics).
 - `verdict` (overall): precedence `error` > `regression` > `inconclusive` > `improvement` > `pass`.
+- `metrics[]`: `baseline` or `current` is `null` when the metric is missing on that side.
+  `rel_delta_pct` is `null` when the baseline median is 0. `rel_delta_ci95_pct` is `null` when no
+  interval exists. `threshold` is `null` for a non-gating metric.
 
 ## Doctor report
 
@@ -330,3 +345,24 @@ When `valid` is `true`, `errors` is empty and `normalized` holds the full normal
 - Keep at least one fixture per supported version. When v2 arrives, add an explicit `migrate_v1`
   path; never guess.
 - The schema is frozen at `1.0` when 0.2.0 ships.
+
+## 6. Loading and saving
+
+Loading (`results/io.py`) validates the whole document and lists every problem with its field path
+(exit 2, same layout as CLI_SPEC § 3.2). Besides the models, it refuses:
+
+- files over 64 MiB, before parsing (SECURITY_MODEL T7),
+- anything that is not UTF-8 JSON, a JSON value that is not an object, duplicate keys, `NaN` and
+  `Infinity`, and JSON nested too deeply,
+- a `kind` that is missing, unknown or not the one the command expects, and a `schema_version` that
+  is missing, not `MAJOR.MINOR`, or of another major. A baseline's nested `result` is checked too.
+
+Types are strict: `"exit_code": "0"` is an error, not converted. An unknown field is an error, except
+in a newer minor version, where it is dropped with a warning.
+
+Saving is atomic (NFR-REL-005): a temporary file in the same directory (created exclusively, mode from
+the umask), fsync, rename over the target, fsync of the directory. A crash leaves the old file or the
+new one, never a partial one; at worst a hidden `.<name>.<random>.tmp` file remains. A write that fails
+exits 3. The default path is `<workdir>/results/<scenario>-<yyyymmddThhmmssZ>-<run_id8>.json`.
+
+`netbench schema` describes the shape. Rules that span fields (above) are enforced only on load.

@@ -44,6 +44,7 @@ netbench-ci/
 │   ├── cli.py                    # argparse; main(argv) -> int; only place mapping errors→exit codes
 │   ├── exit_codes.py             # ExitCode IntEnum
 │   ├── errors.py                 # NetbenchError hierarchy (each carries an exit code + hint)
+│   ├── issues.py                 # Issue, DocumentError: field-path errors for every file NetBench reads
 │   ├── procs.py                  # ONLY subprocess entry point: run(args, timeout, ...) -> ProcResult
 │   ├── toolversions.py           # version probes + parsers (bpftool, clang, iproute2, xdp-tools)
 │   ├── logsetup.py               # console/file log handlers, colors, run_id in log lines
@@ -64,8 +65,8 @@ netbench-ci/
 │   │   └── lab_veth.py           # M5: netns/veth + traffic generator
 │   ├── collectors/               # M5: system counters (procfs/sysfs deltas)
 │   ├── results/
-│   │   ├── models.py             # Environment (T1.3), Result, BaselineEnvelope, Comparison (Pydantic v1 schema)
-│   │   └── io.py                 # atomic save, load+validate, version handling, JSON Schema export
+│   │   ├── models.py             # Result, BaselineEnvelope, Comparison, DoctorReport, ValidationReport, Environment
+│   │   └── io.py                 # atomic save, load+validate, version handling, default result path
 │   ├── compare/
 │   │   ├── compatibility.py      # field severity table, allow-mismatch
 │   │   └── regression.py         # per-metric verdicts, overall verdict
@@ -170,7 +171,10 @@ adapters/* ──► adapters.base, procs, fsread, toolversions, packets, resour
 compare ──► stats, results.models
 report ──► results.models
 stats, results.models ──► (stdlib, pydantic only)
-scenario ──► packets, errors (+ stdlib, pydantic, yaml); backend metric lists are passed in
+results.io ──► results.models, issues, errors
+doctor, environment ──► results.models (plus fsread, toolversions, procs)
+scenario ──► packets, issues (+ stdlib, pydantic, yaml); backend metric lists are passed in
+issues ──► errors
 ```
 
 - Nothing imports `cli`. `doctor` never imports `adapters` (that would be a cycle).

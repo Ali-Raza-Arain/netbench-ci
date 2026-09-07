@@ -53,9 +53,15 @@ tests/fixtures/
 │   ├── valid/*.yaml
 │   └── invalid/*.yaml  (+ expected error list *.errors.txt)
 └── results/
-    ├── result-v1-success.json
+    ├── result-v1-success.json        # these *-v1 files come from tests/helpers/result_fixtures.py
     ├── result-v1-failed.json
+    ├── result-v1-interrupted.json
+    ├── result-v1-newer-minor.json    # schema 1.9 with unknown fields: loads with a warning
     ├── baseline-v1.json
+    ├── comparison-v1.json
+    ├── doctor-v1.json
+    ├── validation-v1.json
+    ├── schema/<kind>.json            # golden `netbench schema <kind>` output
     ├── pairs/<verdict-case>/{baseline,current,expected-comparison}.json
     └── result-v2-unknown-major.json
 ```

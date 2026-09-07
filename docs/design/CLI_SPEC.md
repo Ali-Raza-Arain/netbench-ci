@@ -1,8 +1,8 @@
 # CLI Specification
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
-bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2) and
-`validate` (T1.6). Everything else is planned.
+bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
+`validate` (T1.6) and `schema` (T1.7). Everything else is planned.
 
 ## 1. Conventions
 
@@ -228,9 +228,13 @@ FILE can be a result, baseline or comparison JSON. Rendering only, no recomputat
 
 ### 3.7 `netbench schema`
 ```
-netbench schema result|baseline|comparison|scenario|doctor
+netbench schema result|baseline|comparison|scenario|doctor|validation
 ```
-Prints the JSON Schema generated from the Pydantic models.
+Prints the JSON Schema (draft 2020-12) generated from the Pydantic models. It starts no process and
+writes no file; an unknown kind exits 2. For a document NetBench writes, every field is required,
+because every field is always written. For `scenario` (what you write), only `schema_version`, `name`
+and `backend` are required. The schema describes the shape; rules that span fields are enforced when
+NetBench loads a file (RESULT_SCHEMA § 6).
 
 ### 3.8 `netbench ab` *(Should, M4)*
 ```

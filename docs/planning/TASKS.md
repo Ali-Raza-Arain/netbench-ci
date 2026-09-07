@@ -152,7 +152,10 @@ for the owner.
 - **Acceptance:** exit 0 or 2. `--json` prints the normalized scenario and hashes. No side effects
   (a FakeRunner records zero calls).
 
-### [ ] T1.7 Result models, I/O and `netbench schema`
+### [x] T1.7 Result models, I/O and `netbench schema`
+- Done 2026-11-02: every document model with its cross-field rules, `results/io.py` (version policy,
+  hostile-file checks, atomic save), `issues.py`, `netbench schema` with golden output. The T1.1
+  assertion (`doctor --json` validates against `netbench schema doctor`) is in `test_schema_cli.py`.
 - **Depends:** T1.3, T1.5 · **Covers:** FR-RES-001..006, NFR-REL-005
 - **Files:** `results/models.py`, `results/io.py`, `tests/fixtures/results/`
 - **Do:** add the models for result, baseline envelope, comparison and doctor report per

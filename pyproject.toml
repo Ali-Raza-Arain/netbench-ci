@@ -34,7 +34,7 @@ netbench = "netbench_ci.cli:main"
 
 [tool.hatch.build.targets.sdist]
 # Explicit list so local, untracked files (agent config, editor files) never end up in the sdist.
-include = ["/src", "/tests", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = ["/src", "/tests", "/bpf", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [tool.ruff]
 line-length = 100

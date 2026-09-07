@@ -1,0 +1,1453 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "BpfInfo": {
+      "additionalProperties": false,
+      "description": "``environment.bpf``: BPF sysctls.",
+      "properties": {
+        "jit_enable": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Jit Enable"
+        },
+        "jit_harden": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Jit Harden"
+        },
+        "stats_enabled": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stats Enabled"
+        },
+        "unprivileged_disabled": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unprivileged Disabled"
+        }
+      },
+      "required": [
+        "jit_enable",
+        "jit_harden",
+        "stats_enabled",
+        "unprivileged_disabled"
+      ],
+      "title": "BpfInfo",
+      "type": "object"
+    },
+    "Case": {
+      "additionalProperties": false,
+      "description": "One packet of the scenario, with its checks and metrics.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "packet_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Packet Sha256",
+          "type": "string"
+        },
+        "packet_size": {
+          "title": "Packet Size",
+          "type": "integer"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CaseCheck"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/Metric"
+          },
+          "title": "Metrics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "packet_sha256",
+        "packet_size",
+        "checks",
+        "metrics"
+      ],
+      "title": "Case",
+      "type": "object"
+    },
+    "CaseCheck": {
+      "additionalProperties": false,
+      "description": "A functional check of one case (``expect_action``).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected"
+        },
+        "observed": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Observed",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "skip"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "expected",
+        "observed",
+        "status"
+      ],
+      "title": "CaseCheck",
+      "type": "object"
+    },
+    "CleanupReport": {
+      "additionalProperties": false,
+      "description": "``result.cleanup``. It can never hide a failed resource.",
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "failed",
+            "not_needed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "resources": {
+          "items": {
+            "$ref": "#/$defs/ResourceOutcome"
+          },
+          "title": "Resources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "resources"
+      ],
+      "title": "CleanupReport",
+      "type": "object"
+    },
+    "CpuInfo": {
+      "additionalProperties": false,
+      "description": "``environment.cpu``. ``governors`` maps a governor to a CPU list, e.g. ``\"0-15\"``.",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model"
+        },
+        "logical_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Logical Count"
+        },
+        "online": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Online"
+        },
+        "smt_active": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Smt Active"
+        },
+        "governors": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Governors"
+        },
+        "boost": {
+          "anyOf": [
+            {
+              "enum": [
+                "enabled",
+                "disabled"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Boost"
+        },
+        "freq_mhz": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Freq Mhz"
+        },
+        "affinity": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Affinity"
+        }
+      },
+      "required": [
+        "model",
+        "logical_count",
+        "online",
+        "smt_active",
+        "governors",
+        "boost",
+        "freq_mhz",
+        "affinity"
+      ],
+      "title": "CpuInfo",
+      "type": "object"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "description": "``result.environment`` (RESULT_SCHEMA § 2.1).\n\nEvery ``null`` field must have a ``collection_errors`` entry with the reason (FR-ENV-002),\nexcept ``hostname`` (only recorded on request) and ``end`` (set when the run finishes).",
+      "properties": {
+        "os": {
+          "$ref": "#/$defs/OsInfo"
+        },
+        "kernel": {
+          "$ref": "#/$defs/KernelInfo"
+        },
+        "arch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Arch"
+        },
+        "cpu": {
+          "$ref": "#/$defs/CpuInfo"
+        },
+        "numa": {
+          "$ref": "#/$defs/NumaInfo"
+        },
+        "memory": {
+          "$ref": "#/$defs/MemoryInfo"
+        },
+        "virtualization": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Virtualization"
+        },
+        "bpf": {
+          "$ref": "#/$defs/BpfInfo"
+        },
+        "security": {
+          "$ref": "#/$defs/SecurityInfo"
+        },
+        "load_avg": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Load Avg"
+        },
+        "tools": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Tools",
+          "type": "object"
+        },
+        "python": {
+          "$ref": "#/$defs/PythonInfo"
+        },
+        "hostname": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Hostname"
+        },
+        "collection_errors": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Collection Errors",
+          "type": "object"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VolatileSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "os",
+        "kernel",
+        "arch",
+        "cpu",
+        "numa",
+        "memory",
+        "virtualization",
+        "bpf",
+        "security",
+        "load_avg",
+        "tools",
+        "python",
+        "hostname",
+        "collection_errors",
+        "end"
+      ],
+      "title": "Environment",
+      "type": "object"
+    },
+    "KernelInfo": {
+      "additionalProperties": false,
+      "description": "``environment.kernel``.",
+      "properties": {
+        "release": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Release"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        },
+        "cmdline": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cmdline"
+        }
+      },
+      "required": [
+        "release",
+        "version",
+        "cmdline"
+      ],
+      "title": "KernelInfo",
+      "type": "object"
+    },
+    "MemoryInfo": {
+      "additionalProperties": false,
+      "description": "``environment.memory``.",
+      "properties": {
+        "total_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Total Bytes"
+        }
+      },
+      "required": [
+        "total_bytes"
+      ],
+      "title": "MemoryInfo",
+      "type": "object"
+    },
+    "Metric": {
+      "additionalProperties": false,
+      "description": "One metric of one case. Text metrics (unit ``action``) have values but no summary.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "lower_is_better",
+            "higher_is_better",
+            "informational"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "derived": {
+          "title": "Derived",
+          "type": "boolean"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "available",
+            "unsupported",
+            "unavailable",
+            "invalid",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "warmup_values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Warmup Values",
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Values",
+          "type": "array"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "unit",
+        "direction",
+        "derived",
+        "method",
+        "status",
+        "reason",
+        "warmup_values",
+        "values",
+        "summary"
+      ],
+      "title": "Metric",
+      "type": "object"
+    },
+    "MetricSummary": {
+      "additionalProperties": false,
+      "description": "Per-metric statistics (BENCHMARK_METHODOLOGY § 4.1). ``cv_pct`` is null if the mean is 0.",
+      "properties": {
+        "n": {
+          "minimum": 1,
+          "title": "N",
+          "type": "integer"
+        },
+        "median": {
+          "title": "Median",
+          "type": "number"
+        },
+        "mean": {
+          "title": "Mean",
+          "type": "number"
+        },
+        "stdev": {
+          "title": "Stdev",
+          "type": "number"
+        },
+        "min": {
+          "title": "Min",
+          "type": "number"
+        },
+        "max": {
+          "title": "Max",
+          "type": "number"
+        },
+        "q1": {
+          "title": "Q1",
+          "type": "number"
+        },
+        "q3": {
+          "title": "Q3",
+          "type": "number"
+        },
+        "iqr": {
+          "title": "Iqr",
+          "type": "number"
+        },
+        "mad": {
+          "title": "Mad",
+          "type": "number"
+        },
+        "cv_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cv Pct"
+        },
+        "outliers": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Outliers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "n",
+        "median",
+        "mean",
+        "stdev",
+        "min",
+        "max",
+        "q1",
+        "q3",
+        "iqr",
+        "mad",
+        "cv_pct",
+        "outliers"
+      ],
+      "title": "MetricSummary",
+      "type": "object"
+    },
+    "NumaInfo": {
+      "additionalProperties": false,
+      "description": "``environment.numa``.",
+      "properties": {
+        "nodes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Nodes"
+        }
+      },
+      "required": [
+        "nodes"
+      ],
+      "title": "NumaInfo",
+      "type": "object"
+    },
+    "OsInfo": {
+      "additionalProperties": false,
+      "description": "``environment.os``.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "distro_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Distro Id"
+        },
+        "distro_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Distro Version"
+        },
+        "pretty_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pretty Name"
+        }
+      },
+      "required": [
+        "name",
+        "distro_id",
+        "distro_version",
+        "pretty_name"
+      ],
+      "title": "OsInfo",
+      "type": "object"
+    },
+    "PythonInfo": {
+      "additionalProperties": false,
+      "description": "``environment.python``.",
+      "properties": {
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        },
+        "implementation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Implementation"
+        }
+      },
+      "required": [
+        "version",
+        "implementation"
+      ],
+      "title": "PythonInfo",
+      "type": "object"
+    },
+    "RawOutput": {
+      "additionalProperties": false,
+      "description": "Where a sample's raw output is kept (FR-RUN-004), relative to the working data directory.",
+      "properties": {
+        "stdout": {
+          "title": "Stdout",
+          "type": "string"
+        },
+        "stderr": {
+          "title": "Stderr",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stdout",
+        "stderr"
+      ],
+      "title": "RawOutput",
+      "type": "object"
+    },
+    "ResourceOutcome": {
+      "additionalProperties": false,
+      "description": "What cleanup did to one resource.",
+      "properties": {
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "removed",
+            "restored",
+            "failed",
+            "already_gone"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "manual_hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Manual Hint"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "status",
+        "error",
+        "manual_hint"
+      ],
+      "title": "ResourceOutcome",
+      "type": "object"
+    },
+    "Result": {
+      "additionalProperties": false,
+      "description": "``kind: netbench.result`` (RESULT_SCHEMA § 2).",
+      "properties": {
+        "kind": {
+          "const": "netbench.result",
+          "default": "netbench.result",
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "pattern": "^\\d+\\.\\d+$",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "tool": {
+          "$ref": "#/$defs/ToolInfo"
+        },
+        "run": {
+          "$ref": "#/$defs/RunInfo"
+        },
+        "labels": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_.-]{0,63}$": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          },
+          "title": "Labels",
+          "type": "object"
+        },
+        "scenario": {
+          "$ref": "#/$defs/ResultScenario"
+        },
+        "program": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResultProgram"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "backend": {
+          "$ref": "#/$defs/ResultBackend"
+        },
+        "environment": {
+          "$ref": "#/$defs/Environment"
+        },
+        "cases": {
+          "items": {
+            "$ref": "#/$defs/Case"
+          },
+          "title": "Cases",
+          "type": "array"
+        },
+        "samples": {
+          "items": {
+            "$ref": "#/$defs/Sample"
+          },
+          "title": "Samples",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/ResultWarning"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "cleanup": {
+          "$ref": "#/$defs/CleanupReport"
+        }
+      },
+      "required": [
+        "kind",
+        "schema_version",
+        "tool",
+        "run",
+        "labels",
+        "scenario",
+        "program",
+        "backend",
+        "environment",
+        "cases",
+        "samples",
+        "warnings",
+        "cleanup"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "ResultBackend": {
+      "additionalProperties": false,
+      "description": "``result.backend``.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "adapter_version": {
+          "title": "Adapter Version",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "adapter_version",
+        "tools"
+      ],
+      "title": "ResultBackend",
+      "type": "object"
+    },
+    "ResultProgram": {
+      "additionalProperties": false,
+      "description": "``result.program``.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "object_path": {
+          "title": "Object Path",
+          "type": "string"
+        },
+        "object_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Object Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "object_path",
+        "object_sha256"
+      ],
+      "title": "ResultProgram",
+      "type": "object"
+    },
+    "ResultScenario": {
+      "additionalProperties": false,
+      "description": "``result.scenario``: identity and hashes (RESULT_SCHEMA § Hashes).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "config_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Config Sha256",
+          "type": "string"
+        },
+        "comparability_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Comparability Sha256",
+          "type": "string"
+        },
+        "normalized": {
+          "additionalProperties": true,
+          "title": "Normalized",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "file",
+        "config_sha256",
+        "comparability_sha256",
+        "normalized"
+      ],
+      "title": "ResultScenario",
+      "type": "object"
+    },
+    "ResultWarning": {
+      "additionalProperties": false,
+      "description": "An entry of ``result.warnings``.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ResultWarning",
+      "type": "object"
+    },
+    "RunError": {
+      "additionalProperties": false,
+      "description": "Why a run failed or was interrupted.",
+      "properties": {
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Hint"
+        }
+      },
+      "required": [
+        "type",
+        "message",
+        "hint"
+      ],
+      "title": "RunError",
+      "type": "object"
+    },
+    "RunInfo": {
+      "additionalProperties": false,
+      "description": "``result.run``. Exit code 6 with ``success``: measured fine, but cleanup failed.",
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "started_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Started At",
+          "type": "string"
+        },
+        "finished_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "success",
+            "failed",
+            "interrupted"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "exit_code": {
+          "title": "Exit Code",
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "overrides": {
+          "$ref": "#/$defs/RunOverrides"
+        },
+        "argv_redacted": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Argv Redacted",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "started_at",
+        "finished_at",
+        "status",
+        "exit_code",
+        "error",
+        "overrides",
+        "argv_redacted"
+      ],
+      "title": "RunInfo",
+      "type": "object"
+    },
+    "RunOverrides": {
+      "additionalProperties": false,
+      "description": "CLI overrides of ``run`` (FR-CFG-009); ``null`` when not given.",
+      "properties": {
+        "samples": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Samples"
+        },
+        "warmup_samples": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Warmup Samples"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Repeat"
+        },
+        "cpu": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cpu"
+        }
+      },
+      "required": [
+        "samples",
+        "warmup_samples",
+        "repeat",
+        "cpu"
+      ],
+      "title": "RunOverrides",
+      "type": "object"
+    },
+    "Sample": {
+      "additionalProperties": false,
+      "description": "One sample of one case (FR-RUN-013). A failed sample says why.",
+      "properties": {
+        "index": {
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        },
+        "phase": {
+          "enum": [
+            "warmup",
+            "measure"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "case": {
+          "title": "Case",
+          "type": "string"
+        },
+        "started_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Started At",
+          "type": "string"
+        },
+        "elapsed_s": {
+          "minimum": 0,
+          "title": "Elapsed S",
+          "type": "number"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "raw": {
+          "$ref": "#/$defs/RawOutput"
+        }
+      },
+      "required": [
+        "index",
+        "phase",
+        "case",
+        "started_at",
+        "elapsed_s",
+        "status",
+        "error",
+        "raw"
+      ],
+      "title": "Sample",
+      "type": "object"
+    },
+    "SecurityInfo": {
+      "additionalProperties": false,
+      "description": "``environment.security``: vulnerability name → status before the first ``:``.",
+      "properties": {
+        "mitigations": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mitigations"
+        }
+      },
+      "required": [
+        "mitigations"
+      ],
+      "title": "SecurityInfo",
+      "type": "object"
+    },
+    "ToolInfo": {
+      "additionalProperties": false,
+      "description": "The program that wrote a document.",
+      "properties": {
+        "name": {
+          "const": "netbench-ci",
+          "default": "netbench-ci",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "ToolInfo",
+      "type": "object"
+    },
+    "VolatileSnapshot": {
+      "additionalProperties": false,
+      "description": "The fields that can change during a run, as in ``environment.end``.",
+      "properties": {
+        "cpu.governors": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cpu.Governors"
+        },
+        "cpu.freq_mhz": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cpu.Freq Mhz"
+        },
+        "load_avg": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Load Avg"
+        }
+      },
+      "required": [
+        "cpu.governors",
+        "cpu.freq_mhz",
+        "load_avg"
+      ],
+      "title": "VolatileSnapshot",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``kind: netbench.baseline`` (RESULT_SCHEMA § 3): a successful result, unchanged.",
+  "properties": {
+    "kind": {
+      "const": "netbench.baseline",
+      "default": "netbench.baseline",
+      "title": "Kind",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "pattern": "^\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "name": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Name",
+      "type": "string"
+    },
+    "saved_at": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "title": "Saved At",
+      "type": "string"
+    },
+    "saved_by_tool_version": {
+      "title": "Saved By Tool Version",
+      "type": "string"
+    },
+    "source_path": {
+      "title": "Source Path",
+      "type": "string"
+    },
+    "result": {
+      "$ref": "#/$defs/Result"
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "name",
+    "saved_at",
+    "saved_by_tool_version",
+    "source_path",
+    "result"
+  ],
+  "title": "BaselineEnvelope",
+  "type": "object"
+}

@@ -53,15 +53,31 @@ def test_adapters_never_import_stats_compare_or_report() -> None:
     assert offenders("netbench_ci.adapters", forbidden) == []
 
 
-def test_scenario_imports_only_packets_and_errors() -> None:
-    imported = {n for n in imports_of(SRC / "scenario.py") if n.startswith("netbench_ci")}
-    allowed = {
-        "netbench_ci",
-        "netbench_ci.packets",
+def internal_modules(path: Path) -> set[str]:
+    """The ``netbench_ci`` modules a file imports (``from x import y`` adds ``x``)."""
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and node.module == "netbench_ci":
+            names.update(f"netbench_ci.{alias.name}" for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("netbench_ci."):
+            names.add(str(node.module))
+    return names
+
+
+def test_scenario_imports_only_packets_and_issues() -> None:
+    assert internal_modules(SRC / "scenario.py") <= {"netbench_ci.packets", "netbench_ci.issues"}
+
+
+def test_issues_imports_only_errors() -> None:
+    assert internal_modules(SRC / "issues.py") <= {"netbench_ci.errors"}
+
+
+def test_results_io_imports_only_models_issues_and_errors() -> None:
+    assert internal_modules(SRC / "results" / "io.py") <= {
+        "netbench_ci.results.models",
+        "netbench_ci.issues",
         "netbench_ci.errors",
-        "netbench_ci.errors.InputError",
     }
-    assert imported <= allowed
 
 
 def test_results_models_import_no_other_netbench_module() -> None:

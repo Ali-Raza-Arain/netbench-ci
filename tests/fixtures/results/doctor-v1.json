@@ -1,0 +1,35 @@
+{
+  "kind": "netbench.doctor",
+  "schema_version": "1.0",
+  "tool": {
+    "name": "netbench-ci",
+    "version": "0.2.0"
+  },
+  "backend": "bpf_test_run",
+  "strict": false,
+  "checks": [
+    {
+      "id": "bpf.jit",
+      "title": "BPF JIT enabled",
+      "status": "ok",
+      "required": true,
+      "detail": "bpf_jit_enable=1",
+      "remediation": null
+    },
+    {
+      "id": "privileges.capabilities",
+      "title": "Privileges to load BPF",
+      "status": "fail",
+      "required": true,
+      "detail": "missing CAP_BPF, CAP_NET_ADMIN (not root)",
+      "remediation": "run benchmarks with: sudo netbench run …"
+    }
+  ],
+  "summary": {
+    "ok": 1,
+    "warn": 0,
+    "fail": 1,
+    "skip": 0
+  },
+  "exit_code": 3
+}

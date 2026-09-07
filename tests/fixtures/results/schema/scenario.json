@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Noise": {
+      "additionalProperties": false,
+      "description": "``noise``: when a comparison is inconclusive.",
+      "properties": {
+        "max_cv_pct": {
+          "default": 5.0,
+          "exclusiveMinimum": 0,
+          "title": "Max Cv Pct",
+          "type": "number"
+        },
+        "min_samples": {
+          "default": 5,
+          "minimum": 2,
+          "title": "Min Samples",
+          "type": "integer"
+        }
+      },
+      "title": "Noise",
+      "type": "object"
+    },
+    "Packet": {
+      "additionalProperties": false,
+      "description": "``packets[]``: exactly one of ``template`` or ``file`` (checked semantically).",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "enum": [
+                "ipv4_udp",
+                "ipv6_udp",
+                "ipv4_tcp",
+                "ipv6_tcp"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size"
+        },
+        "fields": {
+          "additionalProperties": true,
+          "title": "Fields",
+          "type": "object"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File"
+        },
+        "expect_action": {
+          "anyOf": [
+            {
+              "enum": [
+                "XDP_ABORTED",
+                "XDP_DROP",
+                "XDP_PASS",
+                "XDP_TX",
+                "XDP_REDIRECT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expect Action"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Packet",
+      "type": "object"
+    },
+    "Program": {
+      "additionalProperties": false,
+      "description": "``program``: the BPF object and the program inside it.",
+      "properties": {
+        "object": {
+          "minLength": 1,
+          "title": "Object",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "const": "xdp",
+          "default": "xdp",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "name"
+      ],
+      "title": "Program",
+      "type": "object"
+    },
+    "Run": {
+      "additionalProperties": false,
+      "description": "``run``: how samples are taken.",
+      "properties": {
+        "warmup_samples": {
+          "default": 3,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Warmup Samples",
+          "type": "integer"
+        },
+        "samples": {
+          "default": 10,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Samples",
+          "type": "integer"
+        },
+        "repeat": {
+          "default": 1000000,
+          "maximum": 4294967295,
+          "minimum": 1,
+          "title": "Repeat",
+          "type": "integer"
+        },
+        "sample_timeout_s": {
+          "default": 30.0,
+          "maximum": 3600,
+          "minimum": 1,
+          "title": "Sample Timeout S",
+          "type": "number"
+        },
+        "cpu": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cpu"
+        },
+        "order": {
+          "default": "round_robin",
+          "enum": [
+            "round_robin",
+            "sequential"
+          ],
+          "title": "Order",
+          "type": "string"
+        }
+      },
+      "title": "Run",
+      "type": "object"
+    },
+    "Safety": {
+      "additionalProperties": false,
+      "description": "``safety``.",
+      "properties": {
+        "allow_live_interface": {
+          "default": false,
+          "title": "Allow Live Interface",
+          "type": "boolean"
+        }
+      },
+      "title": "Safety",
+      "type": "object"
+    },
+    "Threshold": {
+      "additionalProperties": false,
+      "description": "One entry of ``thresholds``.",
+      "properties": {
+        "regression_pct": {
+          "default": 5.0,
+          "exclusiveMinimum": 0,
+          "title": "Regression Pct",
+          "type": "number"
+        },
+        "regression_abs": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Regression Abs",
+          "type": "number"
+        },
+        "improvement_pct": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Improvement Pct"
+        }
+      },
+      "title": "Threshold",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A scenario file as written (SCENARIO_SPEC § 2).",
+  "properties": {
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "name": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Description",
+      "type": "string"
+    },
+    "backend": {
+      "title": "Backend",
+      "type": "string"
+    },
+    "program": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Program"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "packets": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/Packet"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Packets"
+    },
+    "run": {
+      "$ref": "#/$defs/Run"
+    },
+    "metrics": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Metrics"
+    },
+    "thresholds": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/Threshold"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Thresholds"
+    },
+    "noise": {
+      "$ref": "#/$defs/Noise"
+    },
+    "safety": {
+      "$ref": "#/$defs/Safety"
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "backend"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}

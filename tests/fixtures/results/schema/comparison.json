@@ -1,0 +1,524 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "BootstrapPolicy": {
+      "additionalProperties": false,
+      "description": "Bootstrap settings used by a comparison (BENCHMARK_METHODOLOGY § 4.3).",
+      "properties": {
+        "resamples": {
+          "minimum": 1,
+          "title": "Resamples",
+          "type": "integer"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        },
+        "confidence": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "resamples",
+        "seed",
+        "confidence"
+      ],
+      "title": "BootstrapPolicy",
+      "type": "object"
+    },
+    "ComparisonPolicy": {
+      "additionalProperties": false,
+      "description": "Everything that decided the verdicts.",
+      "properties": {
+        "thresholds": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ThresholdPolicy"
+          },
+          "title": "Thresholds",
+          "type": "object"
+        },
+        "noise": {
+          "$ref": "#/$defs/NoisePolicy"
+        },
+        "allow_mismatch": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allow Mismatch",
+          "type": "array"
+        },
+        "allow_inconclusive": {
+          "title": "Allow Inconclusive",
+          "type": "boolean"
+        },
+        "bootstrap": {
+          "$ref": "#/$defs/BootstrapPolicy"
+        }
+      },
+      "required": [
+        "thresholds",
+        "noise",
+        "allow_mismatch",
+        "allow_inconclusive",
+        "bootstrap"
+      ],
+      "title": "ComparisonPolicy",
+      "type": "object"
+    },
+    "ComparisonSide": {
+      "additionalProperties": false,
+      "description": "Which result one side of a comparison is.",
+      "properties": {
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "run_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "labels": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_.-]{0,63}$": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          },
+          "title": "Labels",
+          "type": "object"
+        },
+        "program_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Program Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "run_id",
+        "labels",
+        "program_sha256"
+      ],
+      "title": "ComparisonSide",
+      "type": "object"
+    },
+    "Compatibility": {
+      "additionalProperties": false,
+      "description": "Result of the compatibility rules (BENCHMARK_METHODOLOGY § 5).",
+      "properties": {
+        "status": {
+          "enum": [
+            "compatible",
+            "compatible_with_warnings",
+            "incompatible"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "mismatches": {
+          "items": {
+            "$ref": "#/$defs/Mismatch"
+          },
+          "title": "Mismatches",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "mismatches"
+      ],
+      "title": "Compatibility",
+      "type": "object"
+    },
+    "MetricComparison": {
+      "additionalProperties": false,
+      "description": "One metric of one case. Sides and deltas are null when they do not exist.",
+      "properties": {
+        "case": {
+          "title": "Case",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "lower_is_better",
+            "higher_is_better",
+            "informational"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "gating": {
+          "title": "Gating",
+          "type": "boolean"
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "abs_delta": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Abs Delta"
+        },
+        "rel_delta_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rel Delta Pct"
+        },
+        "rel_delta_ci95_pct": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rel Delta Ci95 Pct"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ThresholdPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "regression",
+            "improvement",
+            "inconclusive",
+            "error",
+            "info"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "case",
+        "name",
+        "unit",
+        "direction",
+        "gating",
+        "baseline",
+        "current",
+        "abs_delta",
+        "rel_delta_pct",
+        "rel_delta_ci95_pct",
+        "threshold",
+        "verdict",
+        "reasons"
+      ],
+      "title": "MetricComparison",
+      "type": "object"
+    },
+    "MetricSide": {
+      "additionalProperties": false,
+      "description": "The statistics of one side of a metric comparison.",
+      "properties": {
+        "n": {
+          "title": "N",
+          "type": "integer"
+        },
+        "median": {
+          "title": "Median",
+          "type": "number"
+        },
+        "cv_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cv Pct"
+        }
+      },
+      "required": [
+        "n",
+        "median",
+        "cv_pct"
+      ],
+      "title": "MetricSide",
+      "type": "object"
+    },
+    "Mismatch": {
+      "additionalProperties": false,
+      "description": "One field that differs between baseline and current.",
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "baseline": {
+          "title": "Baseline"
+        },
+        "current": {
+          "title": "Current"
+        },
+        "severity": {
+          "enum": [
+            "blocking",
+            "strict",
+            "warn",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "allowed": {
+          "title": "Allowed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "field",
+        "baseline",
+        "current",
+        "severity",
+        "allowed"
+      ],
+      "title": "Mismatch",
+      "type": "object"
+    },
+    "NoisePolicy": {
+      "additionalProperties": false,
+      "description": "Noise settings used by a comparison.",
+      "properties": {
+        "max_cv_pct": {
+          "exclusiveMinimum": 0,
+          "title": "Max Cv Pct",
+          "type": "number"
+        },
+        "min_samples": {
+          "minimum": 2,
+          "title": "Min Samples",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_cv_pct",
+        "min_samples"
+      ],
+      "title": "NoisePolicy",
+      "type": "object"
+    },
+    "ResultWarning": {
+      "additionalProperties": false,
+      "description": "An entry of ``result.warnings``.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ResultWarning",
+      "type": "object"
+    },
+    "ThresholdPolicy": {
+      "additionalProperties": false,
+      "description": "One threshold used by a comparison (SCENARIO_SPEC § 2 ``thresholds``).",
+      "properties": {
+        "regression_pct": {
+          "exclusiveMinimum": 0,
+          "title": "Regression Pct",
+          "type": "number"
+        },
+        "regression_abs": {
+          "minimum": 0,
+          "title": "Regression Abs",
+          "type": "number"
+        },
+        "improvement_pct": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Improvement Pct"
+        }
+      },
+      "required": [
+        "regression_pct",
+        "regression_abs",
+        "improvement_pct"
+      ],
+      "title": "ThresholdPolicy",
+      "type": "object"
+    },
+    "ToolInfo": {
+      "additionalProperties": false,
+      "description": "The program that wrote a document.",
+      "properties": {
+        "name": {
+          "const": "netbench-ci",
+          "default": "netbench-ci",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "ToolInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``kind: netbench.comparison`` (RESULT_SCHEMA § 4).",
+  "properties": {
+    "kind": {
+      "const": "netbench.comparison",
+      "default": "netbench.comparison",
+      "title": "Kind",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "pattern": "^\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tool": {
+      "$ref": "#/$defs/ToolInfo"
+    },
+    "created_at": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "title": "Created At",
+      "type": "string"
+    },
+    "baseline": {
+      "$ref": "#/$defs/ComparisonSide"
+    },
+    "current": {
+      "$ref": "#/$defs/ComparisonSide"
+    },
+    "policy": {
+      "$ref": "#/$defs/ComparisonPolicy"
+    },
+    "compatibility": {
+      "$ref": "#/$defs/Compatibility"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/MetricComparison"
+      },
+      "title": "Metrics",
+      "type": "array"
+    },
+    "verdict": {
+      "enum": [
+        "error",
+        "regression",
+        "inconclusive",
+        "improvement",
+        "pass"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "exit_code": {
+      "title": "Exit Code",
+      "type": "integer"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/ResultWarning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "tool",
+    "created_at",
+    "baseline",
+    "current",
+    "policy",
+    "compatibility",
+    "metrics",
+    "verdict",
+    "exit_code",
+    "warnings"
+  ],
+  "title": "Comparison",
+  "type": "object"
+}

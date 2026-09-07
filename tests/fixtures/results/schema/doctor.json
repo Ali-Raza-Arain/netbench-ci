@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CheckResult": {
+      "additionalProperties": false,
+      "description": "One line of the doctor report. Anything but ``ok`` needs a remediation (FR-DIAG-001).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "warn",
+            "fail",
+            "skip"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "remediation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Remediation"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status",
+        "required",
+        "detail",
+        "remediation"
+      ],
+      "title": "CheckResult",
+      "type": "object"
+    },
+    "DoctorSummary": {
+      "additionalProperties": false,
+      "description": "How many checks ended in each status.",
+      "properties": {
+        "ok": {
+          "title": "Ok",
+          "type": "integer"
+        },
+        "warn": {
+          "title": "Warn",
+          "type": "integer"
+        },
+        "fail": {
+          "title": "Fail",
+          "type": "integer"
+        },
+        "skip": {
+          "title": "Skip",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ok",
+        "warn",
+        "fail",
+        "skip"
+      ],
+      "title": "DoctorSummary",
+      "type": "object"
+    },
+    "ToolInfo": {
+      "additionalProperties": false,
+      "description": "The program that wrote a document.",
+      "properties": {
+        "name": {
+          "const": "netbench-ci",
+          "default": "netbench-ci",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "ToolInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``netbench doctor --json`` (RESULT_SCHEMA § Doctor report).",
+  "properties": {
+    "kind": {
+      "const": "netbench.doctor",
+      "default": "netbench.doctor",
+      "title": "Kind",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "pattern": "^\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tool": {
+      "$ref": "#/$defs/ToolInfo"
+    },
+    "backend": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Backend"
+    },
+    "strict": {
+      "title": "Strict",
+      "type": "boolean"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/CheckResult"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "summary": {
+      "$ref": "#/$defs/DoctorSummary"
+    },
+    "exit_code": {
+      "title": "Exit Code",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "tool",
+    "backend",
+    "strict",
+    "checks",
+    "summary",
+    "exit_code"
+  ],
+  "title": "DoctorReport",
+  "type": "object"
+}

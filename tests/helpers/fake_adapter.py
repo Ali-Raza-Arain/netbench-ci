@@ -14,9 +14,9 @@ from netbench_ci.adapters.base import (
     RunPlan,
     SampleOutcome,
 )
-from netbench_ci.doctor import CheckResult
 from netbench_ci.errors import BackendError
 from netbench_ci.procs import ProcessRunner
+from netbench_ci.results.models import CheckResult
 
 
 class FakeAdapter(Adapter):

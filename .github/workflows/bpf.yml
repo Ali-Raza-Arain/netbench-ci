@@ -1,0 +1,32 @@
+# Builds the sample XDP programs (CI_INTEGRATION § A.2). Compiling loads nothing into the kernel.
+# Actions are pinned to release commit hashes; update the hash and the comment together.
+name: bpf
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  PYTHON: python
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y clang llvm libbpf-dev
+      - run: make -C bpf
+      - run: python -m pip install -U pip
+      - run: make install
+      - run: python -m pytest tests/unit/test_bpf_programs.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bpf-objects
+          path: bpf/build/*.o
+          if-no-files-found: error

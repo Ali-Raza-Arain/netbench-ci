@@ -170,14 +170,20 @@ for the owner.
 
 ### [ ] T2.1 Sample XDP programs and build
 - **Depends:** none (ADR-0008 accepted) · **Covers:** F-08
-- **Files:** `bpf/Makefile`, `bpf/*.bpf.c`, `bpf/LICENSE`, `README.md`, `.github/workflows/bpf.yml`
+- **Files:** `bpf/Makefile`, `bpf/*.bpf.c`, `bpf/xdp_parse.h`, `bpf/LICENSE`, `README.md`,
+  `.github/workflows/bpf.yml`
 - **Do:** add `xdp_pass`, `xdp_drop`, `xdp_parse_drop` (Ethernet → IPv4/IPv6 → UDP; drop when
   dst port = 9, else pass; bounds-checked) and `xdp_parse_drop_slow` (same plus deliberate,
   bounded extra work, e.g. a 64-iteration header checksum loop). Use `SEC("xdp")`,
   `SEC("license") = "Dual BSD/GPL"`, SPDX `(GPL-2.0-only OR BSD-2-Clause)` headers (ADR-0008),
   a `bpf/LICENSE` note plus a README line explaining the license split, and
   `clang -O2 -g -target bpf -I/usr/include/$(uname -m)-linux-gnu`.
+- **Parsing limits (decided in T2.1):** these return `XDP_PASS` even with UDP port 9: VLAN tags, IPv6
+  extension headers, IPv4 fragments with a non-zero offset, and truncated frames. `tot_len` and
+  `payload_len` are not consulted. These are benchmark samples, not firewalls.
 - **Acceptance:** `make -C bpf` passes locally and in CI. Objects land in `bpf/build/`.
+- Progress 2026-11-02: programs, Makefile, license note, `bpf.yml` and tests done; `make -C bpf` passes
+  locally. Open until the owner pushes and `bpf.yml` runs green. The verifier is first exercised in T2.2.
 
 ### [ ] T2.2 🔒 Spike: capture real bpftool behavior
 - **Depends:** T2.1
@@ -185,6 +191,15 @@ for the owner.
   Capture: `bpftool -j version`; `prog loadall` into a **pre-created** dir (does it work? what are
   the pin names?); `-j prog run … repeat N` output for pass and drop; errors for a missing
   program, a bad object and an unmounted bpffs (document only, do not unmount on a real host).
+  Also, because this is the first time the verifier sees them:
+  - **Load all four** sample objects and run frames from `packets.py`: IPv4 and IPv6 UDP to ports 9
+    and 53 on both parse programs must return `XDP_DROP` and `XDP_PASS`.
+  - **Load with capabilities only** (`CAP_BPF` + `CAP_NET_ADMIN`, no `CAP_PERFMON`). Prediction: the
+    two parse programs are refused, because adding a register to a packet pointer needs
+    `CAP_PERFMON`. If so, correct the `privileges.capabilities` check and its message in `doctor`
+    (it says `CAP_PERFMON` is only for stats), plus CLI_SPEC § 3.1 and ADAPTER_SPEC § 3.
+  - **Program names over 15 characters:** compare the pin name of `xdp_parse_drop_slow` with
+    `bpftool -j prog show`.
 - **Output:** fixtures + `.meta.json` under `tests/fixtures/tool-output/bpftool/<ver>/`, plus a
   "Verified behavior" subsection in ADAPTER_SPEC § 3 that replaces every "confirm/verify" note.
 - **Acceptance:** the adapter parsers in T2.6 are written against these files only.
@@ -354,7 +369,9 @@ for the owner.
 - **Do:** package built-in scenarios and objects per [ADR-0009](../adr/0009-builtin-scenarios.md):
   run `make -C bpf` before `python -m build` in both `ci.yml` and `release.yml`, mirror
   `scenarios/` and `bpf/build/` under `netbench_ci/_builtin/`, and make the build fail if an
-  object is missing. Check whether editable installs include `_builtin/` and note the answer in
+  object is missing. Ship `bpf/LICENSE` in the wheel next to the objects (BSD clause 2), and have the
+  owner decide the package license expression and whether to include the GPL-2.0 text (ADR-0008).
+  Check whether editable installs include `_builtin/` and note the answer in
   SCENARIO_SPEC § 6. Add trusted publishing to `release.yml`. Work through
   [RELEASE_CHECKLIST](../engineering/RELEASE_CHECKLIST.md) up to the publish step. The owner
   publishes and makes the repo public.

@@ -25,8 +25,10 @@ these properties:
   findings.
 
 ### A.2 `bpf.yml` (builds the sample programs)
-Installs `clang llvm libbpf-dev` and runs `make -C bpf`. Uploads `bpf/build/*.o` as an artifact
-for the smoke job.
+The file is [`.github/workflows/bpf.yml`](../../.github/workflows/bpf.yml) (T2.1). It installs
+`clang llvm libbpf-dev`, runs `make -C bpf`, runs `tests/unit/test_bpf_programs.py`, and uploads
+`bpf/build/*.o` as an artifact for the smoke job. It only compiles; nothing is loaded into the kernel.
+The rules of § A.1 apply: read-only token, no persisted credentials, pinned actions.
 
 ### A.3 `privileged-smoke.yml` (functional only, no performance gating)
 GitHub-hosted Ubuntu runners are VMs with passwordless sudo, so they can usually load BPF

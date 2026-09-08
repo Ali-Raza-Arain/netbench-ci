@@ -20,7 +20,7 @@ that lands the feature.
 | F-05 | Environment snapshot | M1 | Implemented (T1.3; recorded in results from M2) | FR-ENV-* | Kernel, CPU, governor, JIT, virtualization, tool versions. Unavailable fields have reasons |
 | F-06 | Scenario YAML v1 + `validate` | M1 | Implemented (T1.5, T1.6) | FR-CFG-* | Unknown keys rejected. Field-path errors. Hashes computed |
 | F-07 | Result models v1 + JSON Schema export | M1 | Implemented (T1.7) | FR-RES-* | `netbench schema result` outputs JSON Schema. Fixtures validate |
-| F-08 | Sample XDP programs + build | M2 | Planned | — | `make -C bpf` builds pass/drop/parse-drop/parse-drop-slow |
+| F-08 | Sample XDP programs + build | M2 | Implemented (T2.1; verifier load proven in T2.2) | — | `make -C bpf` builds pass/drop/parse-drop/parse-drop-slow |
 | F-09 | Packet templates (Ethernet/IPv4/IPv6/UDP/TCP) | M2 | Implemented (T2.3) | FR-RUN-012 | Correct headers and checksums. Size padding. Pure Python |
 | F-10 | Resource tracker + signal-safe cleanup | M2 | Planned | FR-SAFE-004..006 | LIFO, idempotent, runs on SIGINT/SIGTERM, reports failures |
 | F-11 | Adapter interface + registry | M2 | Implemented (T1.4) | FR-EXT-* | Core never parses tool output |

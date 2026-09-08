@@ -16,6 +16,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - `python -m netbench_ci` behaves exactly like `netbench`.
 - `netbench --help` and `netbench doctor --help` show usage examples.
 - `netbench schema result|baseline|comparison|scenario|doctor|validation`: prints the JSON Schema.
+- Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
+  built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.
 - `netbench validate SCENARIO [--json]`: checks a scenario file without running anything,
   lists every error with its field path and a hint (exit 2), or prints a summary and both hashes.
 - Project CI workflow (`.github/workflows/ci.yml`): lint, types and tests on Python 3.11–3.13,

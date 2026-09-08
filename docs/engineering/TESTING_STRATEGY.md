@@ -49,6 +49,7 @@ tests/fixtures/
 │   └── xdp-tools/<version>/...      (M5)
 ├── environment/                    # golden environment snapshots, one per fs/<case>
 ├── packets/vectors.json            # known-good frames generated with scapy (dev-time only, not a dependency)
+├── bpf/harness.c                   # runs bpf/xdp_parse.h as host code, so parsing is tested without root
 ├── scenarios/
 │   ├── valid/*.yaml
 │   └── invalid/*.yaml  (+ expected error list *.errors.txt)
@@ -91,7 +92,7 @@ Rules:
 | `resources` | LIFO. Idempotent. Failure recorded and continues. Exit 6 |
 | `bpf_test_run` | plan content. Parser on captured outputs. Error mapping table. Pin discovery |
 | `cli` | every command's `--help`. `--json` purity (stdout parses as JSON). Each exit code reachable |
-| privileged | loadall + prog run on `xdp_pass` / `xdp_drop`. `expect_action` mismatch → exit 4. SIGINT mid-run leaves no `/sys/fs/bpf/netbench-*` |
+| privileged | loadall + prog run on all four sample programs. `expect_action` mismatch → exit 4. SIGINT mid-run leaves no `/sys/fs/bpf/netbench-*` |
 
 ## 6. Coverage
 

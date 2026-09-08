@@ -61,4 +61,6 @@ python -m pip install -e .
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](LICENSE), except the sample XDP programs in `bpf/`, which are dual-licensed
+`GPL-2.0-only OR BSD-2-Clause` so they can use GPL-only kernel helpers (see
+[bpf/LICENSE](bpf/LICENSE)). Your own programs under test keep their own licenses.

@@ -12,7 +12,7 @@ Why the split: the kernel lets only programs that declare a GPL-compatible licen
 BPF helpers, and Apache-2.0 is not one of those licenses. The programs therefore declare
 "Dual BSD/GPL" (ADR-0008).
 
-GPL-2.0-only: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+GPL-2.0-only: the full text is in GPL-2.0-only.txt in this directory.
 
 BSD-2-Clause:
 

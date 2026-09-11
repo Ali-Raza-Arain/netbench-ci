@@ -21,8 +21,8 @@ Agents prepare them, the human approves and executes.
 - [ ] `docs/FEATURES.md` statuses are accurate.
 - [ ] CHANGELOG `[Unreleased]` moved to the new version with the date.
 - [ ] `netbench schema result` output committed or attached if the schema changed.
-- [ ] License metadata is `Apache-2.0` in `pyproject.toml`. LICENSE file present. BPF sources
-      have SPDX headers (ADR-0008).
+- [ ] License metadata is `Apache-2.0 AND (GPL-2.0-only OR BSD-2-Clause)` in `pyproject.toml` (ADR-0008). `LICENSE`, `bpf/LICENSE` and
+      `bpf/GPL-2.0-only.txt` are in the wheel. BPF sources have SPDX headers.
 - [ ] No secrets, tokens, private hostnames, IPs or lab details in the repo or its history
       (`gitleaks detect` or `trufflehog git file://.`).
 - [ ] `python -m build && python -m twine check dist/*` passes. Inspect the wheel contents

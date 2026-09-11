@@ -369,14 +369,15 @@ for the owner.
 - **Do:** package built-in scenarios and objects per [ADR-0009](../adr/0009-builtin-scenarios.md):
   run `make -C bpf` before `python -m build` in both `ci.yml` and `release.yml`, mirror
   `scenarios/` and `bpf/build/` under `netbench_ci/_builtin/`, and make the build fail if an
-  object is missing. Ship `bpf/LICENSE` in the wheel next to the objects (BSD clause 2), and have the
-  owner decide the package license expression and whether to include the GPL-2.0 text (ADR-0008).
+  object is missing. License (ADR-0008, decided): set `license = "Apache-2.0 AND (GPL-2.0-only OR BSD-2-Clause)"` and
+  `license-files = ["LICENSE", "bpf/LICENSE", "bpf/GPL-2.0-only.txt"]`.
   Check whether editable installs include `_builtin/` and note the answer in
   SCENARIO_SPEC § 6. Add trusted publishing to `release.yml`. Work through
   [RELEASE_CHECKLIST](../engineering/RELEASE_CHECKLIST.md) up to the publish step. The owner
   publishes and makes the repo public.
 - **Acceptance:** in a clean venv with only the built wheel installed,
-  `netbench validate builtin:micro-xdp-pass` exits 0 without root.
+  `netbench validate builtin:micro-xdp-pass` exits 0 without root. The wheel's `METADATA` shows the
+  ADR-0008 license expression and all three license files are in it.
 
 ---
 

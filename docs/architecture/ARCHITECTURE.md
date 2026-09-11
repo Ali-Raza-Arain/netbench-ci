@@ -77,6 +77,7 @@ netbench-ci/
 ├── bpf/                          # build/ is packaged as netbench_ci/_builtin/bpf/build/ (ADR-0009)
 │   ├── Makefile                  # clang -O2 -g -target bpf
 │   ├── LICENSE                   # (GPL-2.0-only OR BSD-2-Clause) for this directory, ADR-0008
+│   ├── GPL-2.0-only.txt          # full GPL text
 │   ├── xdp_parse.h               # parsing shared by the parse programs, also tested as host code
 │   ├── xdp_pass.bpf.c
 │   ├── xdp_drop.bpf.c

@@ -62,6 +62,11 @@ def test_the_license_split_is_explained() -> None:
     note = (BPF / "LICENSE").read_text(encoding="utf-8")
     assert "GPL-2.0-only OR BSD-2-Clause" in note
     assert "Apache-2.0" in note
+    assert "GPL-2.0-only.txt" in note  # the full text ships with the code (GPLv2 section 1)
+    gpl = (BPF / "GPL-2.0-only.txt").read_text(encoding="utf-8")
+    assert "GNU GENERAL PUBLIC LICENSE" in gpl
+    assert "Version 2, June 1991" in gpl
+    assert "END OF TERMS AND CONDITIONS" in gpl
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "bpf/LICENSE" in readme
 

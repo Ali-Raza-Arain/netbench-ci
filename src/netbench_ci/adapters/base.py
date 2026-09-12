@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Literal
 
 from netbench_ci.procs import ProcessRunner
+from netbench_ci.resources import ResourceTracker
 
 if TYPE_CHECKING:
     from netbench_ci.results.models import CheckResult
@@ -76,7 +77,7 @@ class RunContext:
 
     run_id: str
     run_dir: Path
-    tracker: object  # ResourceTracker; narrowed when resources.py lands (T2.4)
+    tracker: ResourceTracker
     procs: ProcessRunner
     fs_root: Path = Path("/")
     state: dict[str, object] = field(default_factory=dict)  # adapter-private

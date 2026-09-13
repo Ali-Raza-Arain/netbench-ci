@@ -9,11 +9,15 @@ from helpers.fake_runner import FakeRunner
 
 from netbench_ci.adapters.base import Adapter, RunContext
 from netbench_ci.errors import BackendError
+from netbench_ci.resources import ResourceTracker
 
 
 def make_ctx(tmp_path: Path) -> RunContext:
     return RunContext(
-        run_id="run-1", run_dir=tmp_path / "run-1", tracker=object(), procs=FakeRunner()
+        run_id="run-1",
+        run_dir=tmp_path / "run-1",
+        tracker=ResourceTracker("run-1"),
+        procs=FakeRunner(),
     )
 
 

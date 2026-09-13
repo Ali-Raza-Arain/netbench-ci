@@ -68,6 +68,13 @@ def test_scenario_imports_only_packets_and_issues() -> None:
     assert internal_modules(SRC / "scenario.py") <= {"netbench_ci.packets", "netbench_ci.issues"}
 
 
+def test_resources_stays_a_light_leaf() -> None:
+    # Adapters and the runner rely on it during shutdown; it must not pull in pydantic or procs.
+    path = SRC / "resources.py"
+    assert internal_modules(path) <= {"netbench_ci.errors", "netbench_ci.exit_codes"}
+    assert not {name.split(".")[0] for name in imports_of(path)} & {"pydantic", "subprocess"}
+
+
 def test_issues_imports_only_errors() -> None:
     assert internal_modules(SRC / "issues.py") <= {"netbench_ci.errors"}
 

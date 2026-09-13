@@ -58,8 +58,12 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Internal: versioned document models (result, baseline, comparison) that refuse inconsistent files,
   for example a failed metric that carries numbers; loading that refuses an unknown major version;
   atomic saving, so a crash never leaves a partial file.
+- Internal: resource tracker and signal policy. Cleanup removes the last-created resource first,
+  continues past failures, and can only touch what this run named. One SIGINT or SIGTERM stops the
+  run, a second is ignored during cleanup, and a third aborts cleanup with exit 6 and lists what to
+  remove by hand. `netbench run`, which will use it, does not exist yet.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
-- The sdist contains only `src/`, `tests/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
+- The sdist contains only `src/`, `tests/`, `bpf/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 
 ## [0.1.0] - 2026-10-29
 

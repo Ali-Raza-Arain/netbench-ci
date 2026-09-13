@@ -215,7 +215,7 @@ for the owner.
 - **Acceptance:** byte-exact tests against known-good hex vectors. Checksums verified by an
   independent implementation in the test. Size and minimum-length validation.
 
-### [ ] T2.4 Resource tracker and signals
+### [x] T2.4 Resource tracker and signals
 - **Depends:** T0.5 · **Covers:** FR-SAFE-004..006, NFR-REL-002, NFR-SEC-006
 - **Files:** `resources.py`, tests
 - **Do:** add `Resource`, `ResourceTracker` (LIFO, idempotent, never raises, returns outcomes)

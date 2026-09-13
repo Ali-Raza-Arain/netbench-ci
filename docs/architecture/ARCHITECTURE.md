@@ -164,6 +164,14 @@ Rules:
    `interrupted` (FR-RUN-010).
 4. Exit code precedence, when several apply: 130 interrupted > 6 cleanup failed > 70 internal >
    4 backend > 3 environment > 2 input > (compare-only: 1 regression > 5 inconclusive) > 0.
+   One exception: a cleanup aborted by a third signal is always 6 (FR-SAFE-005), because resources
+   left behind are what the user must act on.
+5. A signal handler never skips its action because of logging: a handler can run in the middle of
+   another log write, and the nested write raises. From the first signal on, a 100 ms timer
+   (`ITIMER_REAL`) wakes blocking calls, because a signal landing just before a blocking call does
+   not wake it. The timer stays off until then so it cannot disturb a measurement. So a first
+   signal can still be seen late, when the blocking call ends or another signal arrives. Every
+   blocking call in `procs` has a timeout.
 
 ## 6. Dependency rules (layering)
 
@@ -202,15 +210,16 @@ class ProcessRunner(Protocol):
     def run(self, args: Sequence[str], *, timeout: float, cwd: Path | None = None) -> ProcResult: ...
 
 # resources.py
-@dataclass
+@dataclass(frozen=True, slots=True)
 class Resource:
-    kind: str            # "bpffs_pin_dir", "netns", "veth", "sysctl", "tempdir"
-    ident: str           # path or name
-    cleanup: Callable[[], None]
+    kind: ResourceKind   # "bpffs_pin_dir", "netns", "veth", "sysctl", "tempdir"
+    ident: str           # path or name; must carry this run's prefix (sysctl is exempt)
+    cleanup: Callable[[], CleanupStatus]  # "removed", "restored", "already_gone"; raising = failed
     manual_hint: str     # e.g. "sudo rm -r /sys/fs/bpf/netbench-1a2b3c4d"
 
 class ResourceTracker:
-    def register(self, res: Resource) -> None: ...
+    def __init__(self, run_id: str) -> None: ...
+    def register(self, res: Resource) -> None: ...  # ValueError if the name lacks the run's prefix
     def cleanup_all(self) -> list[CleanupOutcome]: ...  # LIFO, idempotent, never raises
 ```
 

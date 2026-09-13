@@ -3,8 +3,7 @@
 Status: Draft v1. Code: `netbench_ci/adapters/base.py`, `registry.py`, `bpf_test_run.py`.
 Implemented (T1.4): the § 1 contract, the § 2 registry, and `bpf_test_run` `info`, `probe` and
 `tool_versions`. `plan`, `setup` and `run_sample` come in T2.6. In code, `Direction` is a
-`StrEnum`, the scenario parameter is `LoadedScenario` (T1.5), and the tracker is typed `object`
-until the resource tracker (T2.4) exists.
+`StrEnum` and the scenario parameter is `LoadedScenario` (T1.5).
 
 An adapter turns a validated scenario into measured values for one backend. It owns everything
 backend-specific: commands, output parsing, resources. It does **not** compute statistics or
@@ -122,7 +121,8 @@ class Adapter(ABC):
 1. `plan()` is pure and must list **every** command that `setup`/`run_sample` will run, with
    placeholders for generated paths.
 2. `setup()` registers each resource with the tracker in the same step it creates it, before
-   doing anything else that could fail.
+   doing anything else that could fail. Its cleanup callable returns `removed`, `restored` or
+   `already_gone`; raising means the resource may remain.
 3. `run_sample()` returns values. It never raises for an expected backend failure: it returns
    `ok=False` with `error`. It raises `BackendError` only for unrecoverable conditions.
 4. Parsing lives in **pure functions** (`parse_prog_run_json(text) -> ProgRunOutput`) tested

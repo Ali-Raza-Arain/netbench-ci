@@ -67,7 +67,7 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
 - **FR-SAFE-005** Cleanup MUST run in LIFO order, MUST be idempotent, and MUST run on success,
   exception, SIGINT and SIGTERM. The first SIGINT stops the run and starts cleanup. A second
   SIGINT during cleanup is logged and ignored. A third aborts cleanup with exit 6 and prints the
-  leftover resources.
+  leftover resources. SIGTERM counts the same as SIGINT, and the two count together.
 - **FR-SAFE-006** Cleanup failures MUST be recorded in `result.cleanup`, MUST produce exit code 6,
   and MUST print the manual removal command for each leftover resource.
 - **FR-SAFE-007** Missing privileges MUST be detected before setup and reported with exit 3 and

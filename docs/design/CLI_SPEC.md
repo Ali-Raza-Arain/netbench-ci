@@ -268,6 +268,10 @@ Proposed. Frozen once 0.2.0 ships; any later change needs an ADR.
 
 Precedence when several apply: 130 > 6 > 70 > 4 > 3 > 2 > 1 > 5 > 0.
 
+One exception: a cleanup aborted by a third signal always exits 6 (FR-SAFE-005), because resources
+left behind are what the user must act on. An ordinary cleanup failure after an interrupt follows
+the precedence and exits 130, and the leftovers are still reported.
+
 Errors are printed to stderr as `error: <what failed>` and, when there is one,
 `hint: <what to do>`. No traceback is printed at default verbosity. Implemented in
 `exit_codes.py`, `errors.py` and `cli.main` (T0.5); a test checks this table against the code.

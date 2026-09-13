@@ -22,7 +22,7 @@ that lands the feature.
 | F-07 | Result models v1 + JSON Schema export | M1 | Implemented (T1.7) | FR-RES-* | `netbench schema result` outputs JSON Schema. Fixtures validate |
 | F-08 | Sample XDP programs + build | M2 | Implemented (T2.1; verifier load proven in T2.2) | — | `make -C bpf` builds pass/drop/parse-drop/parse-drop-slow |
 | F-09 | Packet templates (Ethernet/IPv4/IPv6/UDP/TCP) | M2 | Implemented (T2.3) | FR-RUN-012 | Correct headers and checksums. Size padding. Pure Python |
-| F-10 | Resource tracker + signal-safe cleanup | M2 | Planned | FR-SAFE-004..006 | LIFO, idempotent, runs on SIGINT/SIGTERM, reports failures |
+| F-10 | Resource tracker + signal-safe cleanup | M2 | Implemented (T2.4; `run` uses it from T2.8) | FR-SAFE-004..006 | LIFO, idempotent, runs on SIGINT/SIGTERM, reports failures |
 | F-11 | Adapter interface + registry | M2 | Implemented (T1.4) | FR-EXT-* | Core never parses tool output |
 | F-12 | `bpf_test_run` adapter | M2 | Partial (T1.4: info, probe, tool versions; runs in T2.6) | FR-RUN-* | Loads the object into a run-owned bpffs dir, runs samples, parses JSON, cleans up |
 | F-13 | `run` with dry-run, warm-up, samples, CPU pinning, timeouts | M2 | Planned | FR-RUN-*, FR-SAFE-001 | Dry-run lists every host-changing action. Warm-up excluded |

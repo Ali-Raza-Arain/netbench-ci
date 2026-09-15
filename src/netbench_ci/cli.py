@@ -50,7 +50,7 @@ examples:
   netbench schema result
   netbench schema scenario > scenario.schema.json
 """
-SCHEMA_KINDS = ("result", "baseline", "comparison", "scenario", "doctor", "validation")
+SCHEMA_KINDS = ("result", "baseline", "comparison", "scenario", "doctor", "validation", "plan")
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 

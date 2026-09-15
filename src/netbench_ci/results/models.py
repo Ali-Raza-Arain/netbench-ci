@@ -317,6 +317,53 @@ class DoctorReport(_Section):
     exit_code: int
 
 
+class PlanPrivileges(_Section):
+    """What a plan needs, and whether this process has it (RESULT_SCHEMA § Plan)."""
+
+    required: list[str]
+    status: Literal["ok", "missing", "unknown"]
+    running_as_root: bool | None
+    have: list[str]
+    missing: list[str]
+    reason: str | None
+
+    @model_validator(mode="after")
+    def _status_matches_the_details(self) -> Self:
+        if self.status == "ok" and (self.missing or self.reason):
+            raise ValueError("status ok cannot have missing capabilities or a reason")
+        if self.status == "missing" and not self.missing:
+            raise ValueError("status missing must name the missing capabilities")
+        if self.status == "unknown" and not self.reason:
+            raise ValueError("status unknown needs a reason")
+        if self.status == "unknown" and self.missing:
+            raise ValueError("status unknown cannot name missing capabilities")
+        return self
+
+
+class PlanAction(_Section):
+    """One step of a run. ``argv`` may hold placeholders such as ``<pkt>`` for generated values."""
+
+    kind: Literal["create", "exec", "sysctl", "attach", "cleanup"]
+    description: str
+    argv: list[str] | None
+    times: int = Field(ge=1)
+    changes_host: bool
+    requires_opt_in: str | None
+
+
+class PlanReport(_Section):
+    """``netbench run --dry-run --json`` (RESULT_SCHEMA § Plan)."""
+
+    kind: Literal["netbench.plan"] = "netbench.plan"
+    schema_version: SchemaVersion = SCHEMA_VERSION
+    tool: ToolInfo
+    scenario: str
+    backend: str
+    run_id: RunId
+    privileges: PlanPrivileges
+    actions: list[PlanAction]
+
+
 # --- result -------------------------------------------------------------------------------------
 
 
@@ -683,7 +730,7 @@ class Comparison(_Section):
     warnings: list[ResultWarning]
 
 
-Document = Result | BaselineEnvelope | Comparison | DoctorReport | ValidationReport
+Document = Result | BaselineEnvelope | Comparison | DoctorReport | ValidationReport | PlanReport
 
 DOCUMENT_MODELS: dict[str, type[Document]] = {
     "netbench.result": Result,
@@ -691,5 +738,6 @@ DOCUMENT_MODELS: dict[str, type[Document]] = {
     "netbench.comparison": Comparison,
     "netbench.doctor": DoctorReport,
     "netbench.validation": ValidationReport,
+    "netbench.plan": PlanReport,
 }
 """Every document kind NetBench writes, by its ``kind`` value."""

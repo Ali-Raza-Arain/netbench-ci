@@ -61,6 +61,7 @@ class PlannedAction:
     argv: tuple[str, ...] | None = None
     changes_host: bool = False
     requires_opt_in: str | None = None
+    times: int = 1
 
 
 @dataclass(frozen=True, slots=True)

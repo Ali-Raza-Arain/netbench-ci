@@ -1,0 +1,87 @@
+{
+  "kind": "netbench.plan",
+  "schema_version": "1.0",
+  "tool": {
+    "name": "netbench-ci",
+    "version": "0.2.0"
+  },
+  "scenario": "micro-xdp-parse-drop",
+  "backend": "bpf_test_run",
+  "run_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  "privileges": {
+    "required": [
+      "CAP_BPF",
+      "CAP_NET_ADMIN"
+    ],
+    "status": "ok",
+    "running_as_root": true,
+    "have": [
+      "CAP_BPF",
+      "CAP_NET_ADMIN",
+      "CAP_SYS_ADMIN"
+    ],
+    "missing": [],
+    "reason": null
+  },
+  "actions": [
+    {
+      "kind": "create",
+      "description": "bpffs dir /sys/fs/bpf/netbench-1a2b3c4d",
+      "argv": null,
+      "times": 1,
+      "changes_host": true,
+      "requires_opt_in": null
+    },
+    {
+      "kind": "exec",
+      "description": "load the programs",
+      "argv": [
+        "bpftool",
+        "prog",
+        "loadall",
+        "bpf/build/xdp_parse_drop.bpf.o",
+        "/sys/fs/bpf/netbench-1a2b3c4d",
+        "type",
+        "xdp"
+      ],
+      "times": 1,
+      "changes_host": true,
+      "requires_opt_in": null
+    },
+    {
+      "kind": "sysctl",
+      "description": "enable kernel.bpf_stats_enabled (restored afterwards)",
+      "argv": null,
+      "times": 1,
+      "changes_host": true,
+      "requires_opt_in": "--allow-sysctl"
+    },
+    {
+      "kind": "exec",
+      "description": "run one sample",
+      "argv": [
+        "bpftool",
+        "-j",
+        "prog",
+        "run",
+        "pinned",
+        "/sys/fs/bpf/netbench-1a2b3c4d/xdp_parse_drop",
+        "data_in",
+        "<pkt>",
+        "repeat",
+        "1000000"
+      ],
+      "times": 26,
+      "changes_host": false,
+      "requires_opt_in": null
+    },
+    {
+      "kind": "cleanup",
+      "description": "remove /sys/fs/bpf/netbench-1a2b3c4d (and pins inside)",
+      "argv": null,
+      "times": 1,
+      "changes_host": true,
+      "requires_opt_in": null
+    }
+  ]
+}

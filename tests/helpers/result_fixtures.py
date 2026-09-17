@@ -406,6 +406,74 @@ def validation_report(success: Doc) -> Doc:
     }
 
 
+def plan_document() -> Doc:
+    pin_dir = "/sys/fs/bpf/netbench-1a2b3c4d"
+    return {
+        "kind": "netbench.plan",
+        "schema_version": "1.0",
+        "tool": TOOL,
+        "scenario": "micro-xdp-parse-drop",
+        "backend": "bpf_test_run",
+        "run_id": RUN_ID,
+        "privileges": {
+            "required": ["CAP_BPF", "CAP_NET_ADMIN"],
+            "status": "ok",
+            "running_as_root": True,
+            "have": ["CAP_BPF", "CAP_NET_ADMIN", "CAP_SYS_ADMIN"],
+            "missing": [],
+            "reason": None,
+        },
+        "actions": [
+            {
+                "kind": "create",
+                "description": f"bpffs dir {pin_dir}",
+                "argv": None,
+                "times": 1,
+                "changes_host": True,
+                "requires_opt_in": None,
+            },
+            {
+                "kind": "exec",
+                "description": "load the programs",
+                "argv": [
+                    "bpftool", "prog", "loadall", "bpf/build/xdp_parse_drop.bpf.o", pin_dir,
+                    "type", "xdp",
+                ],
+                "times": 1,
+                "changes_host": True,
+                "requires_opt_in": None,
+            },
+            {
+                "kind": "sysctl",
+                "description": "enable kernel.bpf_stats_enabled (restored afterwards)",
+                "argv": None,
+                "times": 1,
+                "changes_host": True,
+                "requires_opt_in": "--allow-sysctl",
+            },
+            {
+                "kind": "exec",
+                "description": "run one sample",
+                "argv": [
+                    "bpftool", "-j", "prog", "run", "pinned", f"{pin_dir}/xdp_parse_drop",
+                    "data_in", "<pkt>", "repeat", "1000000",
+                ],
+                "times": 26,
+                "changes_host": False,
+                "requires_opt_in": None,
+            },
+            {
+                "kind": "cleanup",
+                "description": f"remove {pin_dir} (and pins inside)",
+                "argv": None,
+                "times": 1,
+                "changes_host": True,
+                "requires_opt_in": None,
+            },
+        ],
+    }  # fmt: skip
+
+
 def newer_minor(success: Doc) -> Doc:
     doc = copy.deepcopy(success)
     doc["schema_version"] = "1.9"
@@ -435,6 +503,7 @@ def build_fixtures() -> dict[str, str]:
         "comparison-v1.json": _as_written(comparison(success)),
         "doctor-v1.json": _as_written(doctor_report()),
         "validation-v1.json": _as_written(validation_report(success)),
+        "plan-v1.json": _as_written(plan_document()),
         "result-v1-newer-minor.json": _raw(newer_minor(success)),
         "result-v2-unknown-major.json": _raw(
             {

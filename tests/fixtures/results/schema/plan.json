@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "PlanAction": {
+      "additionalProperties": false,
+      "description": "One step of a run. ``argv`` may hold placeholders such as ``<pkt>`` for generated values.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "create",
+            "exec",
+            "sysctl",
+            "attach",
+            "cleanup"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "argv": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Argv"
+        },
+        "times": {
+          "minimum": 1,
+          "title": "Times",
+          "type": "integer"
+        },
+        "changes_host": {
+          "title": "Changes Host",
+          "type": "boolean"
+        },
+        "requires_opt_in": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Requires Opt In"
+        }
+      },
+      "required": [
+        "kind",
+        "description",
+        "argv",
+        "times",
+        "changes_host",
+        "requires_opt_in"
+      ],
+      "title": "PlanAction",
+      "type": "object"
+    },
+    "PlanPrivileges": {
+      "additionalProperties": false,
+      "description": "What a plan needs, and whether this process has it (RESULT_SCHEMA § Plan).",
+      "properties": {
+        "required": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "missing",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "running_as_root": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Running As Root"
+        },
+        "have": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Have",
+          "type": "array"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "required",
+        "status",
+        "running_as_root",
+        "have",
+        "missing",
+        "reason"
+      ],
+      "title": "PlanPrivileges",
+      "type": "object"
+    },
+    "ToolInfo": {
+      "additionalProperties": false,
+      "description": "The program that wrote a document.",
+      "properties": {
+        "name": {
+          "const": "netbench-ci",
+          "default": "netbench-ci",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "ToolInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``netbench run --dry-run --json`` (RESULT_SCHEMA § Plan).",
+  "properties": {
+    "kind": {
+      "const": "netbench.plan",
+      "default": "netbench.plan",
+      "title": "Kind",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "pattern": "^\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tool": {
+      "$ref": "#/$defs/ToolInfo"
+    },
+    "scenario": {
+      "title": "Scenario",
+      "type": "string"
+    },
+    "backend": {
+      "title": "Backend",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "privileges": {
+      "$ref": "#/$defs/PlanPrivileges"
+    },
+    "actions": {
+      "items": {
+        "$ref": "#/$defs/PlanAction"
+      },
+      "title": "Actions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "tool",
+    "scenario",
+    "backend",
+    "run_id",
+    "privileges",
+    "actions"
+  ],
+  "title": "PlanReport",
+  "type": "object"
+}

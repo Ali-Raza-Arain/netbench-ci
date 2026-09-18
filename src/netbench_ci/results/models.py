@@ -460,7 +460,7 @@ class MetricSummary(_Section):
     q3: float
     iqr: float
     mad: float
-    cv_pct: float | None
+    cv_pct: float | None = Field(ge=0)  # a negative CV would always pass the noise gate
     outliers: list[int]
 
 

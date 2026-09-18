@@ -334,6 +334,43 @@ be 3 while `summary.fail` is 0 (warnings counted as failures). A check with any 
 When `valid` is `true`, `errors` is empty and `normalized` holds the full normalized scenario
 (SCENARIO_SPEC § 3) with both hashes set. `file` is the scenario as named on the command line.
 
+## Plan
+
+`netbench run --dry-run --json` (CLI_SPEC § 3.3):
+
+```json
+{
+  "kind": "netbench.plan",
+  "schema_version": "1.0",
+  "tool": { "name": "netbench-ci", "version": "0.2.0" },
+  "scenario": "micro-xdp-parse-drop",
+  "backend": "bpf_test_run",
+  "run_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  "privileges": {
+    "required": ["CAP_BPF", "CAP_NET_ADMIN"],
+    "status": "missing",
+    "running_as_root": false,
+    "have": [],
+    "missing": ["CAP_BPF", "CAP_NET_ADMIN"],
+    "reason": null
+  },
+  "actions": [
+    { "kind": "exec", "description": "run one sample",
+      "argv": ["bpftool", "-j", "prog", "run", "pinned", "/sys/fs/bpf/netbench-1a2b3c4d/xdp_pass",
+               "data_in", "<pkt>", "repeat", "1000000"],
+      "times": 26, "changes_host": false, "requires_opt_in": null }
+  ]
+}
+```
+
+- `privileges.status`: `ok`, `missing` (`missing` names them) or `unknown` (`reason` says why, and a
+  real run refuses to start). `have` lists what the process holds of CAP_BPF, CAP_NET_ADMIN,
+  CAP_PERFMON and CAP_SYS_ADMIN. `running_as_root` is `null` when it cannot be read.
+- `argv` is `null` for an action NetBench does itself, and can hold placeholders such as `<pkt>` for
+  values generated during the run. Unlike the text form, values here are not escaped.
+- `changes_host` marks a change to system state. `requires_opt_in` names the flag an action needs.
+- `run_id` of a dry run is not reused by a later real run.
+
 ## 5. Versioning policy
 
 - `schema_version` = `MAJOR.MINOR`. All document kinds share the version line.

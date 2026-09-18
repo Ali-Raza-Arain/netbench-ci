@@ -40,6 +40,7 @@ defines what we protect, from whom, and how.
 | T11 | `bpftool` auto-mounting bpffs (host change) | Preflight requires bpffs already mounted at `/sys/fs/bpf`. Pin dir always under it | ADAPTER_SPEC § 3 |
 | T12 | Supply chain: compromised dependency running as root | Minimal deps (pydantic, PyYAML). Pinned dev deps. Dependabot. Trusted publishing | NFR-MNT-004 |
 | T13 | Misleading results (false pass) used to merge a slow change | Noise gating, CI-interval rule, compatibility checks, `inconclusive` exit 5 by default | METHODOLOGY |
+| T14 | A hostile scenario value forges or hides a plan line (newline, terminal escape, bidi override) | Plan text and the confirmation question escape every non-printable character. An `exec` action must show its exact command | FR-SAFE-001, ADR-0010 |
 
 ## 4. Privilege guidance for users
 

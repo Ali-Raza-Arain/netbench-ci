@@ -15,7 +15,7 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   deselected by default and skipped unless opted in and running as root.
 - `python -m netbench_ci` behaves exactly like `netbench`.
 - `netbench --help` and `netbench doctor --help` show usage examples.
-- `netbench schema result|baseline|comparison|scenario|doctor|validation`: prints the JSON Schema.
+- `netbench schema result|baseline|comparison|scenario|doctor|validation|plan`: prints the JSON Schema.
 - Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.
 - `netbench validate SCENARIO [--json]`: checks a scenario file without running anything,
@@ -62,6 +62,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   continues past failures, and can only touch what this run named. One SIGINT or SIGTERM stops the
   run, a second is ignored during cleanup, and a third aborts cleanup with exit 6 and lists what to
   remove by hand. `netbench run`, which will use it, does not exist yet.
+- Internal: plan checks and rendering. A run lists its privileges and every command as text or JSON
+  (`netbench.plan`), and is refused with exit 3 when a privilege, an opt-in flag or a confirmation is
+  missing. It asks only when it would change state it does not own, and never in CI or without a
+  terminal. `--dry-run`, which will show this, does not exist yet.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `bpf/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

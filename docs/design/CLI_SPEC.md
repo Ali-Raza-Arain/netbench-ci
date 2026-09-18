@@ -2,7 +2,8 @@
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
-`validate` (T1.6) and `schema` (T1.7). Everything else is planned.
+`validate` (T1.6) and `schema` (T1.7). Plan checks and rendering exist inside the package (T2.5),
+with no command using them yet. Everything else is planned.
 
 ## 1. Conventions
 
@@ -154,15 +155,20 @@ netbench run SCENARIO
 ```
 
 1. Validate scenario (exit 2 on error).
-2. Probe the backend (exit 3 on a missing requirement).
+2. Probe the backend (exit 3 on a missing requirement). Missing privileges wait for step 5, so
+   `--dry-run` works without root.
 3. Build and print the plan.
-4. `--dry-run`: stop here, exit 0.
-5. Check privileges and opt-ins (exit 3 when missing).
-6. Execute. Save the result (also on failure). Print the summary.
+4. `--dry-run`: stop here, exit 0, even if the plan shows missing privileges. No side effects.
+5. Check privileges and opt-ins. Everything missing is reported at once, with exit 3.
+6. If an action needs an opt-in flag (it changes state the run does not own), confirm the plan:
+   `--yes` confirms it. Otherwise ask on stderr, unless stdin is not a terminal or `CI` is set. No
+   answer or any answer but `y`/`yes` is exit 3, and nothing was changed. A plan that only creates,
+   uses and removes its own resources never asks ([ADR-0010](../adr/0010-when-a-run-asks-for-confirmation.md)).
+7. Execute. Save the result (also on failure). Print the summary.
 
 | Option | Meaning |
 |---|---|
-| `--dry-run` | Print plan only. No side effects |
+| `--dry-run` | Print plan only. No side effects. With `--json`, stdout holds one `netbench.plan` document ([RESULT_SCHEMA § Plan](RESULT_SCHEMA.md#plan)) |
 | `--output PATH` | Result path (default: `<workdir>/results/<scenario>-<ts>-<id8>.json`) |
 | `--samples/--warmup/--repeat/--cpu` | Override scenario `run.*` (recorded in result) |
 | `--label KEY=VALUE` | Attach metadata, e.g. `git_sha=abc123`, `branch=main`, `pr=42` |
@@ -170,6 +176,9 @@ netbench run SCENARIO
 | `--allow-live-interface` | Required (with the scenario flag) to attach to a pre-existing interface |
 | `--allow-sysctl` | Permit planned sysctl changes (restored afterwards) |
 | `--yes` | Skip interactive confirmation for planned actions. **Never** bypasses opt-in flags |
+
+In the plan, an action shows its exact command when it has one, and `(needs --allow-sysctl)` when it
+is behind a flag. Control characters from a scenario are escaped, so no value can forge or hide a line.
 
 Text output (example):
 ```
@@ -228,7 +237,7 @@ FILE can be a result, baseline or comparison JSON. Rendering only, no recomputat
 
 ### 3.7 `netbench schema`
 ```
-netbench schema result|baseline|comparison|scenario|doctor|validation
+netbench schema result|baseline|comparison|scenario|doctor|validation|plan
 ```
 Prints the JSON Schema (draft 2020-12) generated from the Pydantic models. It starts no process and
 writes no file; an unknown kind exits 2. For a document NetBench writes, every field is required,
@@ -259,7 +268,7 @@ Proposed. Frozen once 0.2.0 ships; any later change needs an ADR.
 | 0 | `OK` | Success. Compare: pass or improvement |
 | 1 | `REGRESSION` | Compare/ab: at least one gating metric regressed |
 | 2 | `INVALID_INPUT` | Bad arguments, invalid scenario, invalid/unsupported result schema |
-| 3 | `ENVIRONMENT` | Unsupported OS/kernel, missing tool, missing privilege, doctor `fail` |
+| 3 | `ENVIRONMENT` | Unsupported OS/kernel, missing tool, missing privilege, missing opt-in or confirmation, doctor `fail` |
 | 4 | `BACKEND_FAILURE` | Backend tool failed, output unparsable, timeout, functional expectation mismatch, comparison error |
 | 5 | `INCONCLUSIVE` | Compare: too noisy, too few samples, or incompatible baseline |
 | 6 | `CLEANUP_FAILED` | Resources may remain; manual cleanup hints printed |

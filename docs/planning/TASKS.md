@@ -224,7 +224,7 @@ for the owner.
   others, and a signal during the run, during cleanup, and a third signal → exit 6 with leftovers
   printed.
 
-### [ ] T2.5 Safety policy and plan rendering
+### [x] T2.5 Safety policy and plan rendering
 - **Depends:** T1.2, T1.4 · **Covers:** FR-SAFE-001, FR-SAFE-002, FR-SAFE-003, FR-SAFE-007, FR-CLI-006
 - **Files:** `safety.py`, tests
 - **Do:** check privileges against `RunPlan.required_capabilities` (exit 3 + hint). Make sure
@@ -264,7 +264,8 @@ for the owner.
 - **Depends:** T2.6, T2.8 · **Covers:** FR-CLI-002, FR-CLI-006, FR-CFG-009, F-32
 - **Do:** wire the options in [CLI_SPEC § 3.3](../design/CLI_SPEC.md#33-netbench-run). Add the
   text summary. Under sudo, chown outputs to `SUDO_UID`/`SUDO_GID`.
-- **Acceptance:** CLI tests with FakeAdapter for each exit code. `--json` purity.
+- **Acceptance:** CLI tests with FakeAdapter for each exit code. `--json` purity. `--dry-run` as
+  non-root prints the plan and exits 0, without stopping at the backend probe (ADR-0010).
 
 ### [ ] T2.10 🔒 Built-in scenarios and privileged integration tests
 - **Depends:** T2.9 · **Covers:** FR-CFG-010

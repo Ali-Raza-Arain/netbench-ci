@@ -50,7 +50,8 @@ class PlannedAction:
     description: str   # human-readable, shown in the plan
     argv: tuple[str, ...] | None = None
     changes_host: bool = False
-    requires_opt_in: str | None = None   # e.g. "--allow-sysctl", "--allow-live-interface"
+    requires_opt_in: str | None = None   # "--allow-sysctl" or "--allow-live-interface"
+    times: int = 1                       # how often it runs, e.g. (warmup + samples) × cases
 
 
 @dataclass(frozen=True)
@@ -119,7 +120,11 @@ class Adapter(ABC):
 ### Rules
 
 1. `plan()` is pure and must list **every** command that `setup`/`run_sample` will run, with
-   placeholders for generated paths.
+   placeholders such as `<pkt>` for generated paths. An `exec` action must give its `argv`. Set
+   `changes_host` on anything that changes system state: a pin dir, a BPF load, a netns, a sysctl,
+   an attach. Set `requires_opt_in` on anything that changes state the run does not own: every
+   sysctl (`--allow-sysctl`, FR-SAFE-003) and a pre-existing interface (`--allow-live-interface`,
+   FR-SAFE-002). `safety.py` refuses a plan that breaks these rules, as a bug in the adapter.
 2. `setup()` registers each resource with the tracker in the same step it creates it, before
    doing anything else that could fail. Its cleanup callable returns `removed`, `restored` or
    `already_gone`; raising means the resource may remain.

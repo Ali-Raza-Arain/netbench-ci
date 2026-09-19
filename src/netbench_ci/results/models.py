@@ -72,9 +72,15 @@ def format_timestamp(moment: datetime) -> str:
 def _metric_value(value: object) -> float | str:
     if isinstance(value, str):
         return value
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise ValueError(f"{value!r} is not a number or a string")
-    return float(value)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"a {type(value).__name__} is not a number or a string")
+    try:
+        number = float(value)
+    except OverflowError as err:
+        raise ValueError("the number is too large") from err
+    if not math.isfinite(number):
+        raise ValueError(f"{number} is not a number or a string")
+    return number
 
 
 MetricValue = Annotated[

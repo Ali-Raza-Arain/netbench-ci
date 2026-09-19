@@ -19,7 +19,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from netbench_ci.errors import HostEnvironmentError
-from netbench_ci.issues import DocumentError, Issue, dedupe_sorted, issue_from_pydantic
+from netbench_ci.issues import DocumentError, Issue, dedupe_sorted, issue_from_pydantic, shown
 from netbench_ci.results.models import (
     DOCUMENT_MODELS,
     IGNORE_UNKNOWN_FIELDS,
@@ -68,12 +68,17 @@ def _parse_json(data: bytes, source: str) -> dict[str, Any]:
         document = json.loads(
             text, object_pairs_hook=_no_duplicate_keys, parse_constant=_no_constants
         )
+        json.dumps(document, ensure_ascii=False).encode("utf-8")  # a lone surrogate cannot be saved
     except json.JSONDecodeError as err:
         raise fail(f"JSON: line {err.lineno}, column {err.colno}: {err.msg}") from err
     except _BadJsonError as err:
         raise fail(str(err)) from err
     except RecursionError as err:
         raise fail("JSON: the document is nested too deeply") from err
+    except UnicodeEncodeError as err:
+        raise fail("JSON: a string holds an invalid Unicode escape") from err
+    except ValueError as err:  # int() refuses very long numbers
+        raise fail("JSON: a number has too many digits") from err
     if not isinstance(document, dict):
         raise fail(f"a document must be a JSON object, not a {type(document).__name__}")
     return document
@@ -83,8 +88,8 @@ def _check_kind(document: Mapping[str, Any], path: str, allowed: Sequence[str]) 
     if "kind" not in document:
         return Issue(f"{path}kind", "required field is missing")
     kind = document["kind"]
-    if kind not in DOCUMENT_MODELS:
-        return Issue(f"{path}kind", f"{kind!r} is not one of {', '.join(DOCUMENT_MODELS)}")
+    if not isinstance(kind, str) or kind not in DOCUMENT_MODELS:
+        return Issue(f"{path}kind", f"{shown(kind)} is not one of {', '.join(DOCUMENT_MODELS)}")
     if kind not in allowed:
         return Issue(f"{path}kind", f"expected {' or '.join(allowed)}, found {kind}")
     return None
@@ -95,9 +100,10 @@ def _check_version(document: Mapping[str, Any], path: str, newer: list[str]) -> 
     if "schema_version" not in document:
         return Issue(f"{path}schema_version", "required field is missing")
     version = document["schema_version"]
-    match = re.fullmatch(r"(\d+)\.(\d+)", version) if isinstance(version, str) else None
+    pattern = r"([0-9]{1,9})\.([0-9]{1,9})"
+    match = re.fullmatch(pattern, version) if isinstance(version, str) else None
     if match is None:
-        return Issue(f"{path}schema_version", f"{version!r} is not MAJOR.MINOR")
+        return Issue(f"{path}schema_version", f"{shown(version)} is not MAJOR.MINOR")
     major, minor = int(match.group(1)), int(match.group(2))
     if major != _MAJOR:
         return Issue(

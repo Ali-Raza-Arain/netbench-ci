@@ -245,17 +245,18 @@ def _doctor(args: argparse.Namespace) -> int:
 def _validate(args: argparse.Namespace) -> int:
     """Validate a scenario file; print a summary and both hashes, or every error."""
     from netbench_ci.adapters import registry  # lazy imports: pydantic is slow to import
+    from netbench_ci.issues import printable
     from netbench_ci.results.models import ValidationIssue, ValidationReport
     from netbench_ci.scenario import ScenarioError, load_scenario
 
-    source: str = args.scenario
+    source = printable(args.scenario)  # a file name need not be valid UTF-8
     if source.startswith("builtin:"):
         raise InputError(
             "built-in scenarios are not available yet", hint="pass the path of a scenario file"
         )
     backends = {name: registry.get_adapter(name).info for name in registry.available()}
     try:
-        loaded = load_scenario(Path(source), backends=backends, source=source)
+        loaded = load_scenario(Path(args.scenario), backends=backends, source=source)
     except ScenarioError as err:
         if not args.json:
             raise

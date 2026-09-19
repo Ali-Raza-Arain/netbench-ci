@@ -14,6 +14,7 @@ from typing import TextIO
 from netbench_ci import __version__, fsread
 from netbench_ci.adapters.base import PlannedAction, RunPlan
 from netbench_ci.errors import HostEnvironmentError
+from netbench_ci.issues import printable
 from netbench_ci.results.models import PlanAction, PlanPrivileges, PlanReport, ToolInfo
 
 ALLOW_SYSCTL = "--allow-sysctl"
@@ -134,15 +135,7 @@ def render_plan_text(report: PlanReport) -> str:
 
 
 def _row(kind: str, text: str) -> str:
-    return f"  {kind:<12}{_printable(text)}\n"
-
-
-def _printable(text: str) -> str:
-    # Scenario values reach the plan. A newline or a terminal escape could forge or hide a line.
-    return "".join(
-        char if char.isprintable() else char.encode("unicode_escape").decode("ascii")
-        for char in text
-    )
+    return f"  {kind:<12}{printable(text)}\n"
 
 
 def _privileges_text(privileges: PlanPrivileges) -> str:
@@ -213,7 +206,7 @@ def authorize(
 def _privilege_problems(privileges: PlanPrivileges) -> tuple[list[str], list[str]]:
     if privileges.status == "unknown":
         return (
-            [f"could not check privileges: {_printable(str(privileges.reason))}"],
+            [f"could not check privileges: {printable(str(privileges.reason))}"],
             ["check that /proc is mounted and /proc/self/status is readable"],
         )
     if privileges.status == "ok":
@@ -226,7 +219,7 @@ def _privilege_problems(privileges: PlanPrivileges) -> tuple[list[str], list[str
 
 def _descriptions(plan: RunPlan, flag: str) -> str:
     return "; ".join(
-        _printable(action.description) for action in plan.actions if action.requires_opt_in == flag
+        printable(action.description) for action in plan.actions if action.requires_opt_in == flag
     )
 
 

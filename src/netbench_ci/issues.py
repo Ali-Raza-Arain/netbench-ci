@@ -8,6 +8,8 @@ from typing import Any
 from netbench_ci.errors import InputError
 
 _MAX_SHOWN_VALUE = 80
+_MAX_ISSUE_TEXT = 500
+_MAX_LISTED_ISSUES = 100
 _TYPE_NAMES = {
     "int_type": "an integer",
     "float_type": "a number",
@@ -30,18 +32,37 @@ class Issue:
 
 
 class DocumentError(InputError):
-    """A document is invalid. The message lists every issue (CLI_SPEC § 3.2 layout)."""
+    """A document is invalid (CLI_SPEC § 3.2 layout). Its file may be hostile (threats T6, T7).
+
+    Every issue is escaped and shortened here, so no check has to remember to. ``issues`` holds all
+    of them; the message lists the first 100, so a huge file cannot flood the terminal.
+    """
 
     def __init__(self, source: str, issues: Sequence[Issue]) -> None:
         """Render ``issues`` for ``source`` (the document as the user named it)."""
-        self.issues = tuple(issues)
+        self.issues = tuple(_cleaned(issue) for issue in issues)
         count = len(self.issues)
-        lines = [f"{source}: {count} error{'' if count == 1 else 's'}"]
-        for issue in self.issues:
+        lines = [f"{printable(source)}: {count} error{'' if count == 1 else 's'}"]
+        for issue in self.issues[:_MAX_LISTED_ISSUES]:
             lines.append(f"  {issue.path}: {issue.problem}" if issue.path else f"  {issue.problem}")
             if issue.hint:
                 lines.append(f"      hint: {issue.hint}")
+        if count > _MAX_LISTED_ISSUES:
+            lines.append(f"  ... and {count - _MAX_LISTED_ISSUES} more")
         super().__init__("\n".join(lines))
+
+
+def _cleaned(issue: Issue) -> Issue:
+    return Issue(
+        _short_and_printable(issue.path),
+        _short_and_printable(issue.problem),
+        None if issue.hint is None else _short_and_printable(issue.hint),
+    )
+
+
+def _short_and_printable(text: str) -> str:
+    shortened = printable(text[:_MAX_ISSUE_TEXT])
+    return f"{shortened}…" if len(text) > _MAX_ISSUE_TEXT else shortened
 
 
 def format_path(loc: Sequence[int | str]) -> str:
@@ -61,16 +82,33 @@ def _number(value: object) -> str:
     return str(value)
 
 
-def _shown(value: object) -> str:
+def printable(text: str) -> str:
+    """``text`` with every non-printable character escaped.
+
+    Values from a file reach the terminal. A newline or a terminal escape could forge or hide a
+    line, and a lone surrogate would crash the output encoder.
+    """
+    if text.isprintable():
+        return text
+    return "".join(
+        char if char.isprintable() else char.encode("unicode_escape").decode("ascii")
+        for char in text
+    )
+
+
+def shown(value: object) -> str:
     """``repr`` of an offending value, shortened so a huge value cannot flood the terminal."""
-    text = repr(value)
+    try:
+        text = repr(value)
+    except (RecursionError, ValueError):  # too deep, or an integer past Python's digit limit
+        return "a value too large to show"
     return text if len(text) <= _MAX_SHOWN_VALUE else f"{text[:_MAX_SHOWN_VALUE]}…"
 
 
 def issue_from_pydantic(error: Mapping[str, Any]) -> Issue:
     """Translate one pydantic error (Any: its error dict) into plain words."""
     kind = error["type"]
-    value = _shown(error.get("input"))
+    value = shown(error.get("input"))
     ctx = error.get("ctx") or {}
     hint = None
     if kind == "missing":
@@ -113,7 +151,10 @@ def issue_from_pydantic(error: Mapping[str, Any]) -> Issue:
 
 
 def _path_sort_key(issue: Issue) -> list[object]:
-    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", issue.path)]
+    # Digit runs sort as numbers (a9 before a10). re.split puts them at the odd positions, so two
+    # keys always compare like with like, whatever a file uses as a key.
+    parts = re.split(r"([0-9]{1,18})", issue.path)
+    return [int(part) if index % 2 else part for index, part in enumerate(parts)]
 
 
 def dedupe_sorted(issues: Sequence[Issue]) -> list[Issue]:

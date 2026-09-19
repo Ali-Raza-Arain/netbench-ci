@@ -28,7 +28,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from netbench_ci import packets
-from netbench_ci.issues import DocumentError, Issue, dedupe_sorted, issue_from_pydantic
+from netbench_ci.issues import DocumentError, Issue, dedupe_sorted, issue_from_pydantic, shown
 
 MAX_FILE_BYTES = 1024 * 1024
 SCHEMA_VERSION = 1
@@ -230,7 +230,22 @@ def load_scenario(
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
-    """A safe loader that refuses duplicate mapping keys (plain safe_load keeps the last one)."""
+    """A safe loader that refuses duplicate keys (plain safe_load keeps the last one) and aliases.
+
+    A few lines of aliases can build a value of billions of entries or one that contains itself
+    (threat T6). Scenarios are short enough to write out, so there is nothing to limit.
+    """
+
+    def compose_node(self, parent: yaml.Node | None, index: Any) -> yaml.Node | None:
+        """Compose as usual, refusing an alias (Any: PyYAML passes a node or an int here)."""
+        if self.check_event(yaml.events.AliasEvent):
+            raise yaml.composer.ComposerError(
+                None,
+                None,
+                "aliases (*name) are not allowed in a scenario: write the value out",
+                self.peek_event().start_mark,  # type: ignore[no-untyped-call]
+            )
+        return super().compose_node(parent, index)
 
 
 def _construct_unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode) -> dict[Any, Any]:
@@ -279,6 +294,12 @@ def _read_document(path: Path, source: str) -> dict[str, Any]:
         raise fail(f"YAML: {where}{err.problem}") from err
     except yaml.YAMLError as err:
         raise fail(f"YAML: {err}") from err
+    except RecursionError as err:
+        raise fail("YAML: the file is nested too deeply") from err
+    except (ValueError, OverflowError) as err:  # PyYAML builds ints and dates without checking
+        raise fail(
+            "YAML: a value cannot be read: a number with too many digits, or an impossible date"
+        ) from err
     if doc is None:
         raise fail("the file is empty")
     if not isinstance(doc, dict):
@@ -427,10 +448,21 @@ def _resolve(written: str, base_dir: Path) -> Path:
     return (base_dir / written).resolve()
 
 
+def _locate(written: str, base_dir: Path, where: str) -> Path | Issue:
+    """The file a scenario names, or what is wrong with the name: it can hold anything."""
+    try:
+        resolved = _resolve(written, base_dir)
+        if resolved.is_file():
+            return resolved
+    except (OSError, ValueError):  # too long, a NUL byte, or not encodable
+        return Issue(where, f"{shown(written)} is not a usable path")
+    return Issue(where, f"{shown(written)} not found (looked at {resolved})")
+
+
 def _object_issues(written: str, base_dir: Path) -> list[Issue]:
-    resolved = _resolve(written, base_dir)
-    if not resolved.is_file():
-        return [Issue("program.object", f"{written!r} not found (looked at {resolved})")]
+    resolved = _locate(written, base_dir, "program.object")
+    if isinstance(resolved, Issue):
+        return [resolved]
     try:
         with resolved.open("rb") as file:
             magic = file.read(4)
@@ -440,7 +472,7 @@ def _object_issues(written: str, base_dir: Path) -> list[Issue]:
         return [
             Issue(
                 "program.object",
-                f"{written!r} is not an ELF object",
+                f"{shown(written)} is not an ELF object",
                 "build BPF objects with clang -target bpf (make -C bpf)",
             )
         ]
@@ -486,9 +518,9 @@ def _packet_issues(packet_list: list[Any], base_dir: Path) -> list[Issue]:
 
 
 def _frame_file_issues(prefix: str, written: str, base_dir: Path) -> list[Issue]:
-    resolved = _resolve(written, base_dir)
-    if not resolved.is_file():
-        return [Issue(f"{prefix}.file", f"{written!r} not found (looked at {resolved})")]
+    resolved = _locate(written, base_dir, f"{prefix}.file")
+    if isinstance(resolved, Issue):
+        return [resolved]
     try:
         packets.read_frame(resolved)
     except packets.PacketError as err:

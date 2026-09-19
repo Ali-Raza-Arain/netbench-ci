@@ -40,7 +40,7 @@ def summarize(values: list[float]) -> Doc:
         "q3": q3,
         "iqr": iqr,
         "mad": statistics.median(abs(x - median) for x in values),
-        "cv_pct": stdev / mean * 100,
+        "cv_pct": stdev / abs(mean) * 100,
         "outliers": [i for i, x in enumerate(values) if x < q1 - 1.5 * iqr or x > q3 + 1.5 * iqr],
     }
 

@@ -639,6 +639,7 @@
         "cv_pct": {
           "anyOf": [
             {
+              "minimum": 0,
               "type": "number"
             },
             {

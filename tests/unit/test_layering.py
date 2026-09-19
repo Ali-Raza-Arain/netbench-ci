@@ -81,6 +81,15 @@ def test_safety_cannot_start_a_process_or_call_sudo() -> None:
     assert "subprocess" not in {name.split(".")[0] for name in imports_of(path)}
 
 
+def test_stats_is_pure() -> None:
+    # ARCHITECTURE § 4 and § 6: pure functions, standard library only (ADR-0007), no I/O.
+    path = SRC / "stats.py"
+    assert internal_modules(path) == set()
+    assert not {name.split(".")[0] for name in imports_of(path)} & {
+        "pydantic", "numpy", "scipy", "subprocess", "os", "pathlib", "logging", "sys",
+    }  # fmt: skip
+
+
 def test_issues_imports_only_errors() -> None:
     assert internal_modules(SRC / "issues.py") <= {"netbench_ci.errors"}
 

@@ -60,10 +60,15 @@ For measured values `x` (n ≥ 1):
 | `q1`, `q3` | `statistics.quantiles(x, n=4, method="inclusive")`. If n < 2, both = median |
 | `iqr` | `q3 − q1` |
 | `mad` | `median(|xᵢ − median|)` |
-| `cv_pct` | `stdev / mean × 100`. `null` + warning if mean = 0 |
+| `cv_pct` | `stdev / abs(mean) × 100`, so it is never negative. `null` + warning `cv_undefined` if mean = 0 |
 | `outliers` | indices with `xᵢ < q1 − 1.5·iqr` or `xᵢ > q3 + 1.5·iqr` (reported, not removed) |
 
 Round only for display. Stored values keep full float precision.
+
+`abs(mean)`: a negative CV would always pass the noise gate in § 4.2. Current metrics are not negative,
+but a decreasing counter could produce negative deltas. Input must be finite: an unparsable or failed
+value is a metric status (FR-RUN-006), never a number, so `summarize` refuses NaN, infinity and an empty
+list as a bug in the caller.
 
 ### 4.2 Comparison of one metric for one case
 Inputs: baseline values `b`, current values `c`, direction, threshold
@@ -71,7 +76,7 @@ Inputs: baseline values `b`, current values `c`, direction, threshold
 
 ```
 Δ      = median(c) − median(b)
-Δ%     = Δ / median(b) × 100          (undefined if median(b) = 0)
+Δ%     = Δ / |median(b)| × 100        (undefined if median(b) = 0)
 worse  = (direction == lower_is_better and Δ > 0) or (direction == higher_is_better and Δ < 0)
 better = the opposite non-zero case
 CI     = 95% bootstrap percentile interval of Δ% (§ 4.3)
@@ -83,7 +88,10 @@ Decision, in order. The first match wins:
    `inconclusive` (reason: missing on baseline/current).
 2. Compatibility `incompatible` → `inconclusive`.
 3. `n_b < min_samples` or `n_c < min_samples` → `inconclusive`.
-4. `cv_b > max_cv_pct` or `cv_c > max_cv_pct` → `inconclusive` (too noisy).
+4. `cv_b > max_cv_pct` or `cv_c > max_cv_pct`, or a side has a `null` CV although its values differ
+   (they cancel out to mean 0) → `inconclusive` (too noisy, or noise cannot be judged). An all-zero
+   side has no noise and goes on to the next rules: a throughput that collapsed to 0 must still be a
+   `regression`, not hidden as `inconclusive`.
 5. `median(b) = 0` → `inconclusive` (relative change undefined).
 6. `worse` and `|Δ%| ≥ regression_pct` and `|Δ| ≥ regression_abs`:
    - CI lies entirely on the worse side of 0 → **`regression`**
@@ -187,6 +195,8 @@ mismatch with severity and allowed state, and the reason for each verdict.
 - Measures program execution only (plus a small per-iteration harness overhead). No driver, NIC,
   DMA, IRQ, NAPI or skb costs. Never present it as throughput.
 - The kernel reports an **integer ns average**. Programs under ~20 ns are dominated by 1 ns steps.
+  IQR is then often 0, and with an IQR of 0 any 1 ns step is reported as an outlier (§ 4.1). That
+  says little about the host: read the outlier count together with the CV.
 - Helpers or maps whose behavior depends on context (for example `bpf_redirect_map` targets,
   timestamps, per-CPU state) may behave differently than under real traffic.
 - Programs that modify the packet may process their own modified output on later iterations.

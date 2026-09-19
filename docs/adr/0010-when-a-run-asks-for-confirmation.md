@@ -1,8 +1,8 @@
 # ADR-0010: When a run asks for confirmation, and how a plan is written
 
-- **Status:** Proposed
+- **Status:** Accepted (owner, 2026-11-02)
 - **Date:** 2026-11-02
-- **Deciders:** agent, waiting for the owner
+- **Deciders:** owner
 - **Related:** ADR-0005, FR-SAFE-001..003, FR-SAFE-007, FR-CLI-006, CLI_SPEC § 3.3, T2.5
 
 ## Context

@@ -33,7 +33,7 @@
 | **Sample** | One measured invocation of the backend that yields one value per metric. |
 | **Repeat** | In-kernel iterations within one test-run sample. The kernel reports their average. |
 | **Median / IQR / MAD** | Robust centre and spread statistics: interquartile range, median absolute deviation. |
-| **CV** | Coefficient of variation = stdev / mean, in percent. NetBench's main noise indicator. |
+| **CV** | Coefficient of variation = stdev / abs(mean), in percent. NetBench's main noise indicator. |
 | **Bootstrap CI** | Confidence interval estimated by resampling. NetBench uses a fixed seed so results are deterministic. |
 | **Baseline** | A saved, validated result used as the reference for comparisons. |
 | **Comparability key** | Hash of the scenario fields that must match for two results to be directly comparable. |

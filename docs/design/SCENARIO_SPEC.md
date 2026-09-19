@@ -151,7 +151,7 @@ direction, plus the noise and CI conditions in BENCHMARK_METHODOLOGY § 4.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `max_cv_pct` | float > 0 | `5.0` | If either side's CV exceeds this, the metric is `inconclusive` |
+| `max_cv_pct` | float > 0 | `5.0` | If either side's CV exceeds this (or the values differ but average to 0), the metric is `inconclusive` |
 | `min_samples` | int ≥ 2 | `5` | Fewer measured samples → `inconclusive` |
 
 ### `safety`

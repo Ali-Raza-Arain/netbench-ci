@@ -242,7 +242,7 @@ for the owner.
 - **Acceptance:** with a FakeRunner replaying T2.2 fixtures: correct values, every error row of
   the failure table, and a plan listing every command. No `subprocess` import.
 
-### [ ] T2.7 Statistics summary
+### [x] T2.7 Statistics summary
 - **Depends:** T0.2 · **Covers:** NFR-REP-006
 - **Files:** `stats.py`, tests
 - **Do:** `summarize(values) -> Summary` per [METHODOLOGY § 4.1](../engineering/BENCHMARK_METHODOLOGY.md#41-per-metric-summary-statssummarize).

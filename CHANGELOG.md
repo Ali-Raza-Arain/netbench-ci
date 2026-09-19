@@ -66,6 +66,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   (`netbench.plan`), and is refused with exit 3 when a privilege, an opt-in flag or a confirmation is
   missing. It asks only when it would change state it does not own, and never in CI or without a
   terminal. `--dry-run`, which will show this, does not exist yet.
+- Internal: per-metric statistics summaries: median, mean, standard deviation, quartiles, IQR, MAD and
+  CV, with outliers reported by index and never removed. Empty lists, NaN and infinity are refused.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `bpf/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

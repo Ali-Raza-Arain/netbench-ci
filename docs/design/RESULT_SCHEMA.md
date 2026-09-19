@@ -132,6 +132,8 @@ Field notes:
 - `metrics[].values`: numbers, or text for a metric such as `xdp_action` (unit `action`, values like
   `XDP_DROP`), never a mix. A text metric has `summary: null`. NaN and infinity are never valid.
 - `summary.outliers`: indices into `values` beyond Tukey fences (1.5×IQR). Reported only, never removed.
+- `summary.cv_pct`: never negative. `null` when the mean is 0, with a `cv_undefined` entry in `warnings`
+  naming the case and metric (BENCHMARK_METHODOLOGY § 4.1).
 - `checks[].status`: `pass` | `fail` | `skip`. Any `fail` → `run.status = failed`, exit 4.
 - `samples[].status`: `ok` | `error`. An `error` sample has the reason in `error`; an `ok` one has `null`.
 - `cleanup.status`: `ok` | `failed` | `not_needed`. `resources[].status`: `removed` | `restored` |

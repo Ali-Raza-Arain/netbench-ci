@@ -150,8 +150,8 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
 - **FR-CMP-004** Thresholds come from the current result's scenario and MAY be overridden with
   `--threshold METRIC=PCT[:ABS]`. A regression requires exceeding both the relative and the
   absolute threshold in the worse direction.
-- **FR-CMP-005** If the CV of either side exceeds `noise.max_cv_pct`, that metric's verdict MUST
-  be `inconclusive`.
+- **FR-CMP-005** If the CV of either side exceeds `noise.max_cv_pct`, or cannot be computed although
+  the values differ, that metric's verdict MUST be `inconclusive`.
 - **FR-CMP-006** If either side has fewer than `noise.min_samples` (default 5) measured samples,
   the verdict MUST be `inconclusive`.
 - **FR-CMP-007** Each metric comparison MUST report baseline and current median, absolute delta,

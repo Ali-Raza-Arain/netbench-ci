@@ -27,7 +27,7 @@ that lands the feature.
 | F-12 | `bpf_test_run` adapter | M2 | Partial (T1.4: info, probe, tool versions; runs in T2.6) | FR-RUN-* | Loads the object into a run-owned bpffs dir, runs samples, parses JSON, cleans up |
 | F-13 | `run` with dry-run, warm-up, samples, CPU pinning, timeouts | M2 | Partial (T2.5: plan checks and rendering; `run` in T2.8, T2.9) | FR-RUN-*, FR-SAFE-001 | Dry-run lists every host-changing action. Warm-up excluded |
 | F-14 | Functional expectations (expected XDP return code) | M2 | Planned | FR-RUN-009 | Mismatch → run `failed`, exit 4. Numbers are not compared |
-| F-15 | Statistics (median, IQR, CV, MAD, seeded bootstrap CI) | M3 | Planned | FR-CMP-005, FR-CMP-010 | Deterministic. Stdlib only |
+| F-15 | Statistics (median, IQR, CV, MAD, seeded bootstrap CI) | M3 | Partial (T2.7: summaries; bootstrap in T3.1) | FR-CMP-005, FR-CMP-010 | Deterministic. Stdlib only |
 | F-16 | Baseline save/list/show | M3 | Planned | FR-BASE-* | Baseline envelope JSON in `.netbench/baselines/` |
 | F-17 | Compatibility evaluation + `--allow-mismatch` | M3 | Planned | FR-CMP-002..003 | Critical mismatch → inconclusive unless allowed. Always shown |
 | F-18 | Regression evaluation (thresholds, noise gating, min samples) | M3 | Planned | FR-CMP-004..009 | Fixtures produce every verdict deterministically |

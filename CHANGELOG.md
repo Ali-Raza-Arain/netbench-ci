@@ -20,6 +20,7 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.
 - `netbench validate SCENARIO [--json]`: checks a scenario file without running anything,
   lists every error with its field path and a hint (exit 2), or prints a summary and both hashes.
+  YAML aliases (`*name`) are refused. A hostile file gets exit 2, not a crash, a hang or a flood of output.
 - Project CI workflow (`.github/workflows/ci.yml`): lint, types and tests on Python 3.11–3.13,
   plus build and `twine check`. `make lint` also fails on `shell=True` or `os.system(` in `src/`.
 - Documented exit codes (`ExitCode`) and error types. Errors print `error:` and `hint:` lines to

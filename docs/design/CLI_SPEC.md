@@ -145,6 +145,10 @@ With `--json`, stdout holds one `netbench.validation` document
 invalid scenario; an invalid one carries the errors and still exits 2. `builtin:<name>` is not
 available until T2.10 and exits 2.
 
+A scenario or result file may be hostile. Each error text escapes non-printable characters and stops
+at 500 characters. The text output lists the first 100 errors and how many more there are; `--json`
+lists them all.
+
 ### 3.3 `netbench run`
 ```
 netbench run SCENARIO

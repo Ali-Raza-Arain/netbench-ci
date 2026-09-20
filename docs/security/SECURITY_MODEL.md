@@ -32,8 +32,9 @@ defines what we protect, from whom, and how.
 | T3 | Cleanup deletes resources NetBench did not create | Tracker removes only registered resources. Run-scoped prefix. Stale cleanup needs `--yes` | FR-SAFE-004, NFR-SEC-006 |
 | T4 | Malicious BPF object from a pull request exploits the kernel on a persistent runner | Policy: never benchmark untrusted pull requests on persistent self-hosted runners. Use ephemeral VMs. Documented in CI guide and SECURITY.md | NFR-SEC-003 |
 | T5 | Secrets leak into results (env vars, argv tokens) | Never record env. Redact token-like argv values. Hostname opt-in. Canary test | FR-ENV-003, NFR-SEC-004 |
-| T6 | Malicious YAML (huge file, alias bombs, custom tags) | `yaml.safe_load` only. 1 MiB limit | FR-CFG-008 |
-| T7 | Malicious result JSON crashes or misleads compare | Strict Pydantic validation. Size limit (e.g. 64 MiB). Reject unknown major | FR-RES-003, FR-RES-005 |
+| T6 | Malicious YAML (huge file, alias bombs, custom tags, deep nesting, impossible values) | Safe loader only. 1 MiB limit. Aliases refused. Everything else that cannot be read is exit 2. PyYAML is slow, so a file at the limit can still take about 90 s to refuse (measured worst case, one laptop) | FR-CFG-008 |
+| T7 | Malicious result JSON crashes or misleads compare | Strict Pydantic validation. Size limit (64 MiB). Reject unknown major, very long numbers and lone surrogates | FR-RES-003, FR-RES-005 |
+| T15 | A hostile value in an error message floods the terminal or sends it escape codes | `DocumentError` escapes and shortens every text, and lists at most 100 issues | CLI_SPEC § 3.2 |
 | T8 | Symlink or TOCTOU attacks on temp and output paths when running as root | `tempfile.mkdtemp` (0700). Open output files with `O_NOFOLLOW` where practical. Atomic `os.replace` within the same dir. Refuse a workdir owned by another non-root user | NFR-SEC-007 |
 | T9 | Root-owned files left in the user's tree | `chown` to `SUDO_UID`/`SUDO_GID` | F-32 |
 | T10 | Global sysctl left changed after a crash | Changes are opt-in. Original value recorded. Restored in cleanup. Stale-cleanup lists them | FR-SAFE-003 |

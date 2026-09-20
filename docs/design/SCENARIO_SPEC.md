@@ -192,8 +192,9 @@ keys, `template`/`file`, packet fields, referenced files (existence, ELF magic, 
 duplicate packet names.
 
 Before that, the file itself must be at most 1 MiB, UTF-8, valid YAML, a mapping, and free of
-**duplicate keys** (plain YAML silently keeps the last one). YAML tags that would create Python
-objects (`!!python/...`) are refused by the safe loader. Problems with the file as a whole are
+**duplicate keys** (plain YAML silently keeps the last one) and of **aliases** (`*name`): a few lines of
+aliases can build a value of billions of entries, so write repeated values out. YAML tags that would
+create Python objects (`!!python/...`) are refused by the safe loader. Problems with the file as a whole are
 listed without a path, for example `YAML: line 5, column 18: mapping values are not allowed here`.
 
 ## 5. Lab mode (M5, draft, subject to an ADR)

@@ -392,7 +392,8 @@ Loading (`results/io.py`) validates the whole document and lists every problem w
 
 - files over 64 MiB, before parsing (SECURITY_MODEL T7),
 - anything that is not UTF-8 JSON, a JSON value that is not an object, duplicate keys, `NaN` and
-  `Infinity`, and JSON nested too deeply,
+  `Infinity`, JSON nested too deeply, numbers too long or too large for a float, and strings with a
+  lone surrogate (`\ud800`), which could never be written back,
 - a `kind` that is missing, unknown or not the one the command expects, and a `schema_version` that
   is missing, not `MAJOR.MINOR`, or of another major. A baseline's nested `result` is checked too.
 

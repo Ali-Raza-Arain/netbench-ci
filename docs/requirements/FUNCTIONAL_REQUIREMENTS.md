@@ -45,7 +45,9 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
   valid, 2 when not.
 - **FR-CFG-007** The system MUST produce a normalized scenario plus `config_sha256` and
   `comparability_sha256` (defined in [RESULT_SCHEMA.md](../design/RESULT_SCHEMA.md#hashes)).
-- **FR-CFG-008** YAML MUST be loaded with a safe loader and a file size limit of 1 MiB.
+- **FR-CFG-008** YAML MUST be loaded with a safe loader and a file size limit of 1 MiB, and aliases
+  (`*name`) MUST be refused. A hostile file MUST give exit 2: no crash, no unbounded wait, no flood of
+  output.
 - **FR-CFG-009** CLI overrides (`--samples`, `--warmup`, `--cpu`, `--repeat`) MUST be applied
   before validation and recorded in the result.
 - **FR-CFG-010** The `SCENARIO` argument MUST also accept `builtin:<name>`, which selects a

@@ -17,6 +17,8 @@ from netbench_ci.errors import HostEnvironmentError
 from netbench_ci.issues import printable
 from netbench_ci.results.models import PlanAction, PlanPrivileges, PlanReport, ToolInfo
 
+PRIVILEGES_CHECK_ID = "privileges.capabilities"
+"""The doctor check that ``authorize`` repeats, so a dry run does not stop at it (ADR-0010)."""
 ALLOW_SYSCTL = "--allow-sysctl"
 ALLOW_LIVE_INTERFACE = "--allow-live-interface"
 _OPT_IN_FLAGS = (ALLOW_SYSCTL, ALLOW_LIVE_INTERFACE)

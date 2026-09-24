@@ -48,6 +48,8 @@ class BpfTestRunAdapter(Adapter):
                 Direction.HIGHER_IS_BETTER,
                 derived=True,
                 method="1000 / prog_ns_per_packet per sample",
+                derive_from="prog_ns_per_packet",
+                derive=lambda ns: 1000 / ns,
             ),
             MetricSpec(
                 "xdp_action",

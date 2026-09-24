@@ -89,12 +89,18 @@ class ResourceTracker:
         return [outcome for outcome in self._outcomes if outcome.status == "failed"]
 
     def register(self, resource: Resource) -> None:
-        """Track a resource. Call this right after creating it.
+        """Track a resource. Call this **before** creating it.
+
+        A signal can stop a command after it created the resource and before anyone hears about it.
+        So the cleanup callable returns ``already_gone`` if the resource never appeared. The name
+        carries this run's id, so nothing else can be hit (FR-SAFE-004).
 
         Raises:
-            ValueError: a bug in the caller: the name lacks this run's prefix, or the resource has
-                no manual hint.
+            ValueError: a bug in the caller: the name lacks this run's prefix, the resource has no
+                manual hint, or a cleanup callable tried to register more.
         """
+        if self._attempting:
+            raise ValueError(f"resource {resource.ident} was registered during cleanup")
         if not resource.manual_hint:
             raise ValueError(f"resource {resource.ident} needs a manual hint")
         if resource.kind != "sysctl" and not self._owned(resource.ident):
@@ -110,6 +116,8 @@ class ResourceTracker:
 
     def abort(self) -> None:
         """Stop cleaning: resources not cleaned yet are reported as failed, with their hints."""
+        if not self._pending and not self._attempting:
+            return  # everything is done, so nothing can be left behind
         self._aborted = True
         if self._attempting:
             raise _CleanupAborted(_ABORTED)
@@ -118,15 +126,16 @@ class ResourceTracker:
         """Clean up everything not attempted yet and return every outcome so far. Never raises."""
         self._cleanup_started = True
         while self._pending:
-            resource = self._pending[-1]
+            resource = self._pending.pop()
             try:
                 outcome = (
                     self._failed(resource, _ABORTED) if self._aborted else self._clean(resource)
                 )
             except _CleanupAborted as err:  # the signal landed as _clean was handling a failure
                 outcome = self._failed(resource, str(err))
+            except BaseException as err:  # "never raises" also covers what _clean itself may hit
+                outcome = self._failed(resource, _describe(err))
             self._outcomes.append(outcome)
-            self._pending.pop()
         return list(self._outcomes)
 
     def _clean(self, resource: Resource) -> CleanupOutcome:
@@ -136,8 +145,8 @@ class ResourceTracker:
             self._attempting = False
         except BaseException as err:  # even Ctrl-C: the remaining resources must still be cleaned
             self._attempting = False
-            logger.warning("cleanup of %s failed: %s", resource.ident, err)
-            text = str(err) if isinstance(err, _CleanupAborted) else _describe(err)
+            text = _ABORTED if isinstance(err, _CleanupAborted) else _describe(err)
+            logger.warning("cleanup of %s failed: %s", resource.ident, text)
             return self._failed(resource, text)
         if status not in _DONE_STATUSES:
             return self._failed(resource, f"cleanup returned {status!r}")
@@ -150,7 +159,10 @@ class ResourceTracker:
 
 
 def _describe(err: BaseException) -> str:
-    text = str(err)
+    try:
+        text = str(err)
+    except Exception:  # an exception whose __str__ raises must not stop the other resources
+        text = ""
     return f"{type(err).__name__}: {text}" if text else type(err).__name__
 
 
@@ -159,11 +171,28 @@ class SignalState:
     """How many stop signals the run has received."""
 
     count: int = 0
+    first_signal: str | None = None
+    may_raise: bool = False
 
     @property
     def interrupted(self) -> bool:
         """Whether the run was asked to stop."""
         return self.count > 0
+
+    @contextmanager
+    def stoppable(self) -> Generator[None, None, None]:
+        """Let the first signal raise ``KeyboardInterrupt`` inside this block, and nowhere else.
+
+        Put this around code that may block, such as an adapter call, and catch the exception
+        outside it. Everything else never sees the exception, so no signal can land between two
+        statements and skip cleanup or the result. A signal that came before this block was only
+        counted: check ``interrupted`` as the first thing inside it, or the block runs regardless.
+        """
+        self.may_raise = True
+        try:
+            yield
+        finally:
+            self.may_raise = False
 
 
 @contextmanager
@@ -172,8 +201,8 @@ def signal_policy(
 ) -> Generator[SignalState, None, None]:
     """Apply FR-SAFE-005 inside the block. SIGINT and SIGTERM count together.
 
-    - First: raises ``KeyboardInterrupt`` to stop the run. Once cleanup has started it raises
-      nothing, so a late signal cannot lose the result file; the run still counts as interrupted.
+    - First: stops the run: raises ``KeyboardInterrupt`` inside ``SignalState.stoppable``. Anywhere
+      else it is only counted, and the run stops at its next check of ``interrupted``.
     - Second: logged and ignored.
     - Third: aborts cleanup, even a cleanup callable that is blocked.
 
@@ -192,6 +221,7 @@ def signal_policy(
         state.count += 1
         count = state.count  # a nested signal can raise state.count while this one is handled
         if count == 1:
+            state.first_signal = name
             signal.setitimer(signal.ITIMER_REAL, _WAKE_INTERVAL_SECONDS, _WAKE_INTERVAL_SECONDS)
             if tracker.cleanup_started:
                 _log_in_handler(
@@ -199,7 +229,9 @@ def signal_policy(
                 )
                 return
             _log_in_handler(logging.WARNING, "received %s: stopping the run and cleaning up", name)
-            raise KeyboardInterrupt
+            if state.may_raise:
+                raise KeyboardInterrupt
+            return
         if count == 2:
             _log_in_handler(
                 logging.WARNING, "received %s again: ignored while cleanup finishes", name

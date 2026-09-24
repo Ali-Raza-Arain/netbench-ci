@@ -6,6 +6,7 @@ command through ``ctx.procs``.
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -31,13 +32,15 @@ class Direction(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class MetricSpec:
-    """A metric an adapter produces (METRICS.md)."""
+    """A metric an adapter produces (METRICS.md). The runner computes a derived one per sample."""
 
     name: str
     unit: str
     direction: Direction
     derived: bool
     method: str
+    derive_from: str | None = None
+    derive: Callable[[float], float] | None = None
 
 
 @dataclass(frozen=True, slots=True)

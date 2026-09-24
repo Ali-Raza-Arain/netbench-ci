@@ -1,0 +1,968 @@
+"""One benchmark run, from the plan to the result file (ARCHITECTURE § 5).
+
+``prepare`` only reads: it is all a dry run does. ``execute`` refuses whatever it must before its
+first side effect. After that it always cleans up and always writes a result, whatever happens in
+between (FR-RUN-010, NFR-REL-002).
+"""
+
+import logging
+import math
+import os
+import re
+import uuid
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal, NamedTuple, cast
+
+from pydantic import TypeAdapter, ValidationError
+
+from netbench_ci import __version__, fsread
+from netbench_ci.adapters.base import (
+    Adapter,
+    MeasuredValue,
+    MetricSpec,
+    RunContext,
+    RunPlan,
+    SampleOutcome,
+)
+from netbench_ci.environment import Sources, collect, finish, volatile_changes
+from netbench_ci.errors import (
+    BackendError,
+    CleanupError,
+    HostEnvironmentError,
+    InputError,
+    NetbenchError,
+)
+from netbench_ci.exit_codes import ExitCode, most_severe
+from netbench_ci.issues import printable
+from netbench_ci.logsetup import run_id_context
+from netbench_ci.procs import ProcessRunner, SubprocessRunner
+from netbench_ci.resources import (
+    CleanupOutcome,
+    ResourceTracker,
+    SignalState,
+    cleanup_error,
+    final_exit_code,
+    signal_policy,
+)
+from netbench_ci.results.io import default_result_path, save_document
+from netbench_ci.results.models import (
+    Case,
+    CaseCheck,
+    CleanupReport,
+    Environment,
+    Labels,
+    Metric,
+    MetricSummary,
+    PlanPrivileges,
+    PlanReport,
+    RawOutput,
+    ResourceOutcome,
+    Result,
+    ResultBackend,
+    ResultProgram,
+    ResultScenario,
+    ResultWarning,
+    RunError,
+    RunInfo,
+    RunOverrides,
+    Sample,
+    ToolInfo,
+    format_timestamp,
+)
+from netbench_ci.safety import (
+    PRIVILEGES_CHECK_ID,
+    Ask,
+    Grants,
+    authorize,
+    plan_report,
+    read_privileges,
+)
+from netbench_ci.scenario import LoadedScenario, NormalizedPacket
+from netbench_ci.stats import summarize, summary_warnings
+
+logger = logging.getLogger(__name__)
+
+_SECRET_ARGUMENT = re.compile(r"(?i)(token|secret|passw(or)?d|pass|pwd|key|auth|credential)=")
+_LABELS: TypeAdapter[dict[str, str]] = TypeAdapter(Labels)
+_RUN_FAILING_STATUSES = ("invalid", "error")
+_ADAPTER_EXIT_CODES = (ExitCode.BACKEND_FAILURE, ExitCode.ENVIRONMENT)
+_PHASE_NAMES = {"warmup": "warm-up", "measure": "measurement"}
+_BUG_HINT = "this is a bug in NetBench CI; please report it"
+
+
+def _set_affinity(cpus: set[int]) -> None:
+    os.sched_setaffinity(0, cpus)
+
+
+def _get_affinity() -> set[int]:
+    return os.sched_getaffinity(0)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _new_run_id() -> str:
+    return str(uuid.uuid4())
+
+
+@dataclass(frozen=True, slots=True)
+class Host:
+    """What a run takes from the outside world. Tests replace any of it."""
+
+    procs: ProcessRunner = field(default_factory=SubprocessRunner)
+    sources: Sources = field(default_factory=Sources)
+    root: Path = fsread.ROOT
+    clock: Callable[[], datetime] = _now
+    new_run_id: Callable[[], str] = _new_run_id
+    get_affinity: Callable[[], set[int]] = _get_affinity
+    set_affinity: Callable[[set[int]], None] = _set_affinity
+    cwd: Callable[[], Path] = Path.cwd
+    euid: Callable[[], int] = os.geteuid
+    environ: Mapping[str, str] = field(default_factory=lambda: os.environ)
+
+
+@dataclass(frozen=True, slots=True)
+class RunOptions:
+    """What the command line asks of one run (CLI_SPEC § 3.3)."""
+
+    workdir: Path = Path(".netbench")
+    output: Path | None = None
+    labels: Mapping[str, str] = field(default_factory=dict)
+    argv: Sequence[str] = ()
+    record_hostname: bool = False
+    grants: Grants = field(default_factory=Grants)
+    ask: Ask | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedRun:
+    """A checked plan, ready to show or to execute."""
+
+    scenario: LoadedScenario
+    adapter: Adapter
+    run_id: str
+    plan: RunPlan
+    privileges: PlanPrivileges
+    report: PlanReport
+    warnings: tuple[ResultWarning, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class RunOutcome:
+    """How a run ended. ``exit_code`` is the process exit code (CLI_SPEC § Exit codes).
+
+    ``result.run.exit_code`` says how the run went, and is what the file holds. The process can end
+    differently if the file could not be written. ``unexpected`` is a bug that ended the run, kept
+    for the crash log. ``cleanup_error`` and ``save_error`` must be shown to the user, whatever the
+    exit code is (FR-SAFE-006).
+    """
+
+    result: Result
+    result_path: Path | None
+    exit_code: ExitCode
+    cleanup_error: CleanupError | None
+    save_error: HostEnvironmentError | None
+    unexpected: BaseException | None
+
+
+def redact_argv(argv: Sequence[str]) -> list[str]:
+    """``argv`` for the result: any argument that looks like a credential becomes ``***``."""
+    return ["***" if _SECRET_ARGUMENT.search(arg) else printable(arg) for arg in argv]
+
+
+def foreign_owner(owner: int, *, euid: int, sudo_uid: int | None) -> bool:
+    """Whether a workdir belongs to another non-root user (SECURITY_MODEL T8)."""
+    return owner not in (euid, 0, sudo_uid)
+
+
+def prepare(scenario: LoadedScenario, adapter: Adapter, host: Host | None = None) -> PreparedRun:
+    """Probe the backend and build the plan. Changes nothing: this is all a dry run does.
+
+    Raises:
+        HostEnvironmentError: a requirement other than privileges is missing. Missing privileges
+            are left to ``execute``, so a dry run works without root (ADR-0010).
+    """
+    host = Host() if host is None else host
+    checks = adapter.probe(host.root, host.procs)
+    blocking = [c for c in checks if c.status == "fail" and c.id != PRIVILEGES_CHECK_ID]
+    if blocking:
+        raise HostEnvironmentError(
+            "\n  ".join(
+                [
+                    f"backend {adapter.info.name} cannot run here:",
+                    *(f"{check.title}: {check.detail}" for check in blocking),
+                ]
+            ),
+            hint="; ".join(check.remediation for check in blocking if check.remediation) or None,
+        )
+    run_id = host.new_run_id()
+    plan = adapter.plan(scenario, run_id)
+    privileges = read_privileges(plan.required_capabilities, host.root)
+    return PreparedRun(
+        scenario=scenario,
+        adapter=adapter,
+        run_id=run_id,
+        plan=plan,
+        privileges=privileges,
+        report=plan_report(
+            plan,
+            scenario=scenario.normalized.name,
+            backend=adapter.info.name,
+            run_id=run_id,
+            privileges=privileges,
+        ),
+        warnings=tuple(
+            ResultWarning(code=check.id, message=check.detail)
+            for check in checks
+            if check.status == "warn"
+        ),
+    )
+
+
+def execute(
+    prepared: PreparedRun, options: RunOptions | None = None, host: Host | None = None
+) -> RunOutcome:
+    """Run the plan, clean up and write the result.
+
+    Raises:
+        HostEnvironmentError: refused before any side effect (privilege, opt-in, confirmation, CPU,
+            workdir or output path).
+        InputError: a label is invalid, also before any side effect.
+    """
+    options = RunOptions() if options is None else options
+    host = Host() if host is None else host
+    scenario = prepared.scenario
+    _check_labels(options.labels)
+    _check_workdir(options.workdir, host)
+    # The file name needs the start time, which must not include waiting for an answer below.
+    _check_result_path(options.output or options.workdir / "results" / "result.json")
+    cpu = scenario.normalized.run.cpu
+    with _pinned(cpu, host):
+        # Last of the refusals: nobody should answer a question and then be refused anyway.
+        authorize(
+            prepared.plan,
+            prepared.privileges,
+            options.grants,
+            scenario_allows_live_interface=scenario.normalized.safety.allow_live_interface,
+            ask=options.ask,
+        )
+        started_at = format_timestamp(host.clock())
+        path = options.output or default_result_path(
+            options.workdir, scenario.normalized.name, started_at, prepared.run_id
+        )
+        identity = _Identity.of(prepared, host)
+        environment = collect(host.sources, pinned_cpu=cpu, record_hostname=options.record_hostname)
+        run_dir = _created_run_dir(options.workdir, prepared.run_id)
+        tracker = ResourceTracker(prepared.run_id)
+        with run_id_context(prepared.run_id), signal_policy(tracker) as signals:
+            context = RunContext(
+                run_id=prepared.run_id,
+                run_dir=run_dir,
+                tracker=tracker,
+                procs=host.procs,
+                fs_root=host.root,
+            )
+            measurement = _Measurement(prepared, context, host, options.workdir, signals)
+            try:
+                measurement.run()
+            finally:
+                outcomes = tracker.cleanup_all()
+            environment = _writable(_with_end_snapshot(environment, host, cpu))
+            return _finish(
+                prepared, options, host, path, identity, measurement, environment,
+                started_at, outcomes, tracker, signals,
+            )  # fmt: skip
+
+
+def _check_labels(labels: Mapping[str, str]) -> None:
+    hint = "a key matches ^[a-z][a-z0-9_.-]{0,63}$; a value has at most 256 characters"
+    try:
+        _LABELS.validate_python(dict(labels), strict=True)
+        for key, value in labels.items():
+            value.encode("utf-8")
+            if _SECRET_ARGUMENT.search(f"{key}={value}"):
+                raise InputError(
+                    f"--label {printable(key)}: this looks like a credential, and a result is "
+                    "meant to be shared",
+                    hint="never put a credential in a label; if it is not one, rename the label",
+                )
+    except ValidationError as err:
+        raise InputError("invalid --label", hint=hint) from err
+    except UnicodeEncodeError as err:
+        raise InputError("invalid --label: the value is not valid UTF-8", hint=hint) from err
+
+
+def _check_workdir(workdir: Path, host: Host) -> None:
+    try:
+        owner = workdir.stat().st_uid
+    except FileNotFoundError:
+        return
+    except OSError as err:
+        raise HostEnvironmentError(f"cannot use workdir {workdir}: {err.strerror or err}") from err
+    sudo_uid = host.environ.get("SUDO_UID", "")
+    if foreign_owner(
+        owner, euid=host.euid(), sudo_uid=int(sudo_uid) if sudo_uid.isdecimal() else None
+    ):
+        raise HostEnvironmentError(
+            f"workdir {workdir} is owned by another user (uid {owner})",
+            hint="use a directory of your own with --workdir",
+        )
+
+
+def _check_result_path(path: Path) -> None:
+    """Find out before the run, not after it, that the result could not be written. Only reads."""
+    hint = "check that the directory exists or can be created, and is writable"
+    try:
+        if path.is_dir():
+            raise HostEnvironmentError(f"cannot write {path}: it is a directory", hint=hint)
+        existing = path.parent
+        while not existing.exists():
+            existing = existing.parent
+        if not existing.is_dir() or not os.access(existing, os.W_OK):
+            raise HostEnvironmentError(
+                f"cannot write {path}: {existing} is not writable", hint=hint
+            )
+    except OSError as err:
+        raise HostEnvironmentError(
+            f"cannot write {path}: {err.strerror or err}", hint=hint
+        ) from err
+
+
+def _created_run_dir(workdir: Path, run_id: str) -> Path:
+    run_dir = workdir / "runs" / run_id
+    try:
+        run_dir.mkdir(parents=True)
+    except OSError as err:
+        raise HostEnvironmentError(
+            f"cannot create {run_dir}: {err.strerror or err}",
+            hint="check that the workdir is writable and has space",
+        ) from err
+    return run_dir
+
+
+@contextmanager
+def _pinned(cpu: int | None, host: Host) -> Iterator[None]:
+    """Pin this process, and so its children, to ``cpu`` (FR-RUN-008), then restore the affinity."""
+    if cpu is None:
+        yield
+        return
+    try:
+        previous = host.get_affinity()
+        host.set_affinity({cpu})
+    except (OSError, ValueError, OverflowError) as err:
+        raise HostEnvironmentError(
+            f"cannot pin the run to CPU {cpu}: {err}",
+            hint="use a CPU that exists and that this process may use (taskset -p $$)",
+        ) from err
+    try:
+        yield
+    finally:
+        try:
+            host.set_affinity(previous)
+        except OSError as err:
+            logger.warning("could not restore the CPU affinity: %s", err)
+
+
+def _with_end_snapshot(environment: Environment, host: Host, cpu: int | None) -> Environment:
+    try:
+        return finish(environment, host.sources, pinned_cpu=cpu)
+    except Exception:
+        # Only a bug can get here: the result is worth more than the end snapshot.
+        logger.warning("could not take the end-of-run snapshot", exc_info=True)
+        return environment
+
+
+def _writable(environment: Environment) -> Environment:
+    """The environment, with any text that could not be written to a file escaped."""
+    try:
+        environment.to_json()
+    except Exception:  # a kernel or host name that is not valid UTF-8
+        logger.debug("the environment holds text that cannot be written", exc_info=True)
+        return Environment.model_validate(_escaped(environment.model_dump(by_alias=True)))
+    return environment
+
+
+def _escaped(node: object) -> object:
+    if isinstance(node, str):
+        return printable(node)
+    if isinstance(node, dict):
+        return {key: _escaped(value) for key, value in node.items()}
+    if isinstance(node, list):
+        return [_escaped(value) for value in node]
+    return node
+
+
+def _safe_text(value: object) -> str:
+    """Text that can always be written to a result, whatever an adapter or the system gave us."""
+    try:
+        return printable(str(value))
+    except Exception:  # its __str__ raises
+        return f"a {type(value).__name__} that cannot be shown"
+
+
+# --- identity: what the result says about the run, checked before anything happens ----------------
+
+
+@dataclass(frozen=True, slots=True)
+class _Identity:
+    scenario: ResultScenario
+    program: ResultProgram | None
+    backend: ResultBackend
+    overrides: RunOverrides
+
+    @classmethod
+    def of(cls, prepared: PreparedRun, host: Host) -> "_Identity":
+        loaded = prepared.scenario
+        normalized = loaded.normalized
+        program = None
+        if normalized.program is not None and loaded.object_path is not None:
+            program = ResultProgram(
+                name=normalized.program.name,
+                type=normalized.program.type,
+                # FR-RES-004: relative, so a result does not carry the user's home directory.
+                object_path=_safe_text(os.path.relpath(loaded.object_path, host.cwd())),
+                object_sha256=normalized.program.object_sha256,
+            )
+        info = prepared.adapter.info
+        return cls(
+            scenario=ResultScenario(
+                name=normalized.name,
+                file=printable(loaded.source),
+                config_sha256=loaded.config_sha256,
+                comparability_sha256=loaded.comparability_sha256,
+                normalized=normalized.model_dump(mode="json"),
+            ),
+            program=program,
+            backend=ResultBackend(
+                name=info.name,
+                adapter_version=info.adapter_version,
+                tools={
+                    tool: None if version is None else _safe_text(version)
+                    for tool, version in prepared.adapter.tool_versions(host.procs).items()
+                },
+            ),
+            overrides=RunOverrides(**asdict(loaded.overrides)),
+        )
+
+
+# --- the measurement ------------------------------------------------------------------------------
+
+
+_ProblemStatus = Literal["unsupported", "unavailable", "invalid", "error"]
+
+
+class _Problem(NamedTuple):
+    """Why a metric has no number from a sample."""
+
+    status: _ProblemStatus
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Taken:
+    """What one sample of one case returned."""
+
+    phase: str
+    values: Mapping[str, MeasuredValue]
+    error: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Stop:
+    """Why a run did not end well."""
+
+    status: Literal["failed", "interrupted"]
+    code: ExitCode
+    error: RunError
+    unexpected: BaseException | None = None
+
+
+def _interrupted(phase: str, signals: SignalState) -> _Stop:
+    what = f"{signals.first_signal} received" if signals.first_signal else "interrupted"
+    return _Stop(
+        "interrupted",
+        ExitCode.INTERRUPTED,
+        RunError(type="Interrupted", message=f"{what} during {phase}", hint=None),
+    )
+
+
+def _bug(err: BaseException) -> _Stop:
+    return _Stop(
+        "failed",
+        ExitCode.INTERNAL_ERROR,
+        RunError(
+            type="InternalError",
+            message=f"{type(err).__name__}: {_safe_text(err)}",
+            hint=_BUG_HINT,
+        ),
+        unexpected=err,
+    )
+
+
+def _from_exception(err: BaseException) -> _Stop:
+    """Why the run stopped, from what an adapter threw. Building this must never raise."""
+    if isinstance(err, NetbenchError) and err.exit_code in _ADAPTER_EXIT_CODES:
+        return _Stop(
+            "failed",
+            err.exit_code,
+            RunError(
+                type=type(err).__name__,
+                message=_safe_text(err.message),
+                hint=None if err.hint is None else _safe_text(err.hint),
+            ),
+        )
+    return _bug(err)
+
+
+def _merged(first: _Stop | None, later: _Stop) -> _Stop:
+    """Keep the first message, usually the cause. The exit code follows the precedence."""
+    if first is None:
+        return later
+    logger.warning("%s, after the run had already stopped", later.error.message)
+    return replace(
+        first,
+        code=most_severe([first.code, later.code]),
+        unexpected=first.unexpected or later.unexpected,
+    )
+
+
+def _sample_order(
+    cases: Sequence[str], warmup: int, samples: int, order: str
+) -> Iterator[tuple[int, str, str]]:
+    """``(index, phase, case)`` in running order. ``index`` counts warm-up and measured samples."""
+    indexes = range(warmup + samples)
+    pairs = (
+        ((index, case) for index in indexes for case in cases)
+        if order == "round_robin"
+        else ((index, case) for case in cases for index in indexes)
+    )
+    for index, case in pairs:
+        yield index, "warmup" if index < warmup else "measure", case
+
+
+def _wanted(spec: MetricSpec, selected: Sequence[str]) -> bool:
+    """The scenario selects primary metrics. Derived and informational ones always come along."""
+    return spec.derived or spec.direction == "informational" or spec.name in selected
+
+
+class _Measurement:
+    """Setup, samples and teardown. Notes why it stopped instead of raising, so the rest runs."""
+
+    def __init__(
+        self,
+        prepared: PreparedRun,
+        context: RunContext,
+        host: Host,
+        workdir: Path,
+        signals: SignalState,
+    ) -> None:
+        self._prepared = prepared
+        self._context = context
+        self._host = host
+        self._workdir = workdir
+        self._signals = signals
+        self._phase = "setup"
+        normalized = prepared.scenario.normalized
+        self._specs = [
+            spec for spec in prepared.adapter.info.metrics if _wanted(spec, normalized.metrics)
+        ]
+        self.samples: list[Sample] = []
+        self.taken: dict[str, list[_Taken]] = {packet.name: [] for packet in normalized.packets}
+        self.stop: _Stop | None = None
+
+    def run(self) -> None:
+        """Take the measurement. Nothing an adapter throws leaves this: cleanup comes next."""
+        self._attempt(self._setup_and_sample)
+        self._phase = "teardown"
+        self._attempt(self._teardown)
+        if self._signals.interrupted and self.stop is None:  # after the last sample, no raise
+            self.stop = _interrupted(self._phase, self._signals)
+
+    def _attempt(self, step: Callable[[], None]) -> None:
+        try:
+            step()
+        except KeyboardInterrupt:
+            self.stop = _merged(self.stop, _interrupted(self._phase, self._signals))
+        except BaseException as err:  # also SystemExit: a resource may exist, so clean it up
+            logger.debug("%s stopped the run", type(err).__name__, exc_info=True)
+            self.stop = _merged(self.stop, _from_exception(err))
+
+    def _setup_and_sample(self) -> None:
+        scenario = self._prepared.scenario
+        adapter = self._prepared.adapter
+        run = scenario.normalized.run
+        with self._signals.stoppable():
+            self._raise_if_interrupted()
+            adapter.setup(scenario, self._context)
+        order = _sample_order(list(self.taken), run.warmup_samples, run.samples, run.order)
+        for index, phase, case in order:
+            self._phase = _PHASE_NAMES[phase]
+            started_at = format_timestamp(self._host.clock())
+            with self._signals.stoppable():
+                self._raise_if_interrupted()
+                outcome = adapter.run_sample(scenario, self._context, index, phase, case)
+            problem = self._record(index, phase, case, started_at, outcome)
+            if problem is not None:
+                # A failed run cannot be compared, so more samples would only cost time.
+                raise BackendError(f"sample {index} of case {case} failed: {problem}")
+
+    def _teardown(self) -> None:
+        # No check first: a run that was stopped still needs its teardown.
+        with self._signals.stoppable():
+            self._prepared.adapter.teardown(self._context)
+
+    def _raise_if_interrupted(self) -> None:
+        """Stop for a signal that landed before this block, where it only got counted.
+
+        Call this inside ``stoppable``: from there on a signal raises, so none can slip between the
+        check and the adapter call.
+        """
+        if self._signals.interrupted:
+            raise KeyboardInterrupt
+
+    def _record(
+        self, index: int, phase: str, case: str, started_at: str, outcome: SampleOutcome
+    ) -> str | None:
+        values: dict[str, MeasuredValue] = {}
+        for measured in outcome.values:
+            values[measured.metric] = (
+                MeasuredValue(measured.metric, None, "invalid", "the backend reported it twice")
+                if measured.metric in values
+                else measured
+            )
+        problem = self._failing_value(values)
+        if not outcome.ok:
+            problem = _safe_text(outcome.error or "the backend reported a failure without a reason")
+        self.samples.append(
+            Sample(
+                index=index,
+                phase=cast(Literal["warmup", "measure"], phase),
+                case=case,
+                started_at=started_at,
+                elapsed_s=outcome.elapsed_s,
+                status="error" if problem else "ok",
+                error=problem,
+                raw=RawOutput(
+                    stdout=self._raw_path(outcome.stdout_path),
+                    stderr=self._raw_path(outcome.stderr_path),
+                ),
+            )
+        )
+        self.taken[case].append(_Taken(phase, values, problem))
+        return problem
+
+    def _failing_value(self, values: Mapping[str, MeasuredValue]) -> str | None:
+        for spec in self._specs:
+            if spec.derive is None:
+                value = _usable(values.get(spec.name), spec.unit)
+                if isinstance(value, _Problem) and value.status in _RUN_FAILING_STATUSES:
+                    return f"{spec.name}: {value.reason}"
+        return None
+
+    def _raw_path(self, path: Path) -> str:
+        return _safe_text(Path(os.path.relpath(path, self._workdir)).as_posix())
+
+    @property
+    def specs(self) -> list[MetricSpec]:
+        """The metrics this run records."""
+        return self._specs
+
+
+def _usable(measured: MeasuredValue | None, unit: str) -> float | str | _Problem:
+    """The value of one metric in one sample, or why there is none. Never a made-up number."""
+    if measured is None:
+        return _Problem("error", "the backend did not report it")
+    if measured.status != "available":
+        reason = _safe_text(measured.reason) if measured.reason else "the backend gave no reason"
+        return _Problem(measured.status, reason)
+    value = measured.value
+    if unit == "action":
+        if not isinstance(value, str) or not value.isprintable():
+            return _Problem("invalid", f"{_safe_text(value)} is not an action name")
+        return value
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return _Problem("invalid", f"a {type(value).__name__} is not a number")
+    try:
+        number = float(value)
+    except OverflowError:
+        return _Problem("invalid", "the number is too large")
+    if not math.isfinite(number):
+        return _Problem("invalid", f"{number} is not a finite number")
+    return number
+
+
+def _sample_value(spec: MetricSpec, sample: _Taken) -> float | str | _Problem:
+    """A metric's value in one sample. A failed sample gives no numbers, whatever it returned."""
+    source = spec.derive_from if spec.derive is not None and spec.derive_from else spec.name
+    if source not in sample.values and sample.error:
+        return _Problem("error", sample.error)
+    if spec.derive is None or spec.derive_from is None:
+        value = _usable(sample.values.get(spec.name), spec.unit)
+    else:
+        base = _usable(sample.values.get(spec.derive_from), "")
+        if isinstance(base, _Problem):
+            return base
+        if sample.error:
+            return _Problem("error", sample.error)
+        try:
+            value = spec.derive(cast(float, base))
+        except ArithmeticError as err:
+            return _Problem("invalid", f"cannot be computed from {base}: {err}")
+        if not math.isfinite(value):
+            return _Problem("invalid", f"{value} is not a finite number")
+    if not isinstance(value, _Problem) and sample.error:
+        return _Problem("error", sample.error)
+    return value
+
+
+def _no_numbers(spec: MetricSpec, problem: _Problem) -> Metric:
+    return _metric_of(spec, problem.status, problem.reason, [], [], None)
+
+
+def _metric_of(
+    spec: MetricSpec,
+    status: Literal["available", "unsupported", "unavailable", "invalid", "error"],
+    reason: str | None,
+    warmup: list[float | str],
+    values: list[float | str],
+    summary: MetricSummary | None,
+) -> Metric:
+    return Metric(
+        name=spec.name,
+        unit=spec.unit,
+        direction=spec.direction.value,
+        derived=spec.derived,
+        method=spec.method,
+        status=status,
+        reason=reason,
+        warmup_values=warmup,
+        values=values,
+        summary=summary,
+    )
+
+
+def _metric(spec: MetricSpec, taken: Sequence[_Taken], no_samples: str) -> Metric:
+    warmup: list[float | str] = []
+    values: list[float | str] = []
+    for sample in taken:
+        value = _sample_value(spec, sample)
+        if isinstance(value, _Problem):
+            return _no_numbers(spec, value)
+        (warmup if sample.phase == "warmup" else values).append(value)
+    if not values:
+        return _no_numbers(spec, _Problem("unavailable", no_samples))
+    summary = None
+    if not isinstance(values[0], str):
+        summary = MetricSummary(**asdict(summarize(cast(list[float], values))))
+    return _metric_of(spec, "available", None, warmup, values, summary)
+
+
+def _action_check(
+    packet: NormalizedPacket,
+    taken: Sequence[_Taken],
+    action: MetricSpec | None,
+    *,
+    finished: bool,
+) -> CaseCheck:
+    """``expect_action`` over warm-up and measured samples (BENCHMARK_METHODOLOGY § 3)."""
+    observed: list[str] = []
+    incomplete = action is None or not taken
+    if action is not None:
+        for sample in taken:
+            value = _usable(sample.values.get(action.name), action.unit)
+            if isinstance(value, _Problem):
+                incomplete = True
+            elif value not in observed:
+                observed.append(cast(str, value))
+    expected = packet.expect_action
+    status: Literal["pass", "fail", "skip"]
+    if expected is None:
+        status = "skip"
+    elif any(value != expected for value in observed):
+        status = "fail"
+    elif incomplete:
+        # On a finished run, an expectation that could not be checked must not pass silently.
+        status = "fail" if finished else "skip"
+    else:
+        status = "pass"
+    return CaseCheck(id="expect_action", expected=expected, observed=observed, status=status)
+
+
+def _cases_and_warnings(
+    prepared: PreparedRun, measurement: _Measurement
+) -> tuple[list[Case], list[ResultWarning]]:
+    loaded = prepared.scenario
+    specs = measurement.specs
+    action = next((spec for spec in specs if spec.unit == "action"), None)
+    stop = measurement.stop
+    no_samples = f"no measured sample: {stop.error.message}" if stop else "no measured sample"
+    cases = []
+    warnings = []
+    for packet in loaded.normalized.packets:
+        taken = measurement.taken[packet.name]
+        metrics = [_metric(spec, taken, no_samples) for spec in specs]
+        for spec, metric in zip(specs, metrics, strict=True):
+            if metric.summary is not None:
+                summary = summarize(cast(list[float], metric.values))
+                warnings += [
+                    ResultWarning(
+                        code=warning.code,
+                        message=f"case {packet.name}, metric {spec.name}: {warning.message}",
+                    )
+                    for warning in summary_warnings(summary)
+                ]
+        cases.append(
+            Case(
+                name=packet.name,
+                packet_sha256=packet.sha256,
+                packet_size=len(loaded.packet_bytes[packet.name]),
+                checks=[_action_check(packet, taken, action, finished=stop is None)],
+                metrics=metrics,
+            )
+        )
+    return cases, warnings
+
+
+def _backend_failure(message: str, hint: str | None = None) -> _Stop:
+    return _Stop(
+        "failed",
+        ExitCode.BACKEND_FAILURE,
+        RunError(type="BackendError", message=message, hint=hint),
+    )
+
+
+def _failure_in(cases: Sequence[Case], selected: Sequence[str]) -> _Stop | None:
+    """A finished run can still have failed: a wrong action, a bad metric, or no numbers at all."""
+    for case in cases:
+        for check in case.checks:
+            if check.status == "fail":
+                seen = ", ".join(check.observed) or "nothing"
+                if check.observed == [check.expected]:
+                    seen += " in only some samples"
+                return _backend_failure(
+                    f"functional check failed: {case.name} expected {check.expected}, "
+                    f"observed {seen}",
+                    "the program's action changed; numbers from this run are not compared",
+                )
+    for case in cases:
+        for metric in case.metrics:
+            if metric.status in _RUN_FAILING_STATUSES:
+                return _backend_failure(f"case {case.name}, metric {metric.name}: {metric.reason}")
+        primary = [metric for metric in case.metrics if metric.name in selected]
+        if primary and all(metric.status != "available" for metric in primary):
+            reasons = "; ".join(f"{metric.name}: {metric.reason}" for metric in primary)
+            return _backend_failure(f"case {case.name} measured nothing: {reasons}")
+    return None
+
+
+def _finish(
+    prepared: PreparedRun,
+    options: RunOptions,
+    host: Host,
+    path: Path,
+    identity: _Identity,
+    measurement: _Measurement,
+    environment: Environment,
+    started_at: str,
+    outcomes: Sequence[CleanupOutcome],
+    tracker: ResourceTracker,
+    signals: SignalState,
+) -> RunOutcome:
+    stop = measurement.stop
+    warnings: list[ResultWarning] = [
+        *prepared.warnings,
+        *(
+            ResultWarning(code="scenario", message=_safe_text(text))
+            for text in prepared.scenario.warnings
+        ),
+    ]
+    cases: list[Case] = []
+    try:
+        cases, summary_notes = _cases_and_warnings(prepared, measurement)
+        warnings += summary_notes
+    except Exception as err:
+        logger.debug("building the cases failed", exc_info=True)
+        stop = _merged(stop, _bug(err))
+    stop = stop or _failure_in(cases, prepared.scenario.normalized.metrics)
+    # One reading of the signals decides both the status and the exit code, so they always agree.
+    seen = SignalState(count=signals.count, first_signal=signals.first_signal)
+    if stop is None and seen.interrupted:
+        stop = _interrupted("cleanup", seen)
+    try:
+        warnings += volatile_changes(environment)
+    except Exception as err:
+        logger.debug("comparing the snapshots failed", exc_info=True)
+        stop = _merged(stop, _bug(err))
+
+    def assembled(stop: _Stop | None, exit_code: ExitCode, *, complete: bool) -> Result:
+        return Result(
+            tool=ToolInfo(version=__version__),
+            run=RunInfo(
+                id=prepared.run_id,
+                started_at=started_at,
+                finished_at=format_timestamp(host.clock()),
+                status=stop.status if stop else "success",
+                exit_code=int(exit_code),
+                error=stop.error if stop else None,
+                overrides=identity.overrides,
+                argv_redacted=redact_argv(options.argv) if complete else [],
+            ),
+            labels=dict(options.labels) if complete else {},
+            scenario=identity.scenario,
+            program=identity.program,
+            backend=identity.backend,
+            environment=environment,
+            cases=cases if complete else [],
+            samples=measurement.samples if complete else [],
+            warnings=warnings if complete else [],
+            cleanup=_cleanup_report(outcomes),
+        )
+
+    exit_code = final_exit_code(stop.code if stop else ExitCode.OK, seen, tracker)
+    try:
+        result = assembled(stop, exit_code, complete=True)
+        result.to_json()  # find out now: FR-RUN-010 wants a file, even if it holds less
+    except Exception as err:
+        logger.debug("building the result failed", exc_info=True)
+        stop = _merged(stop, _bug(err))
+        exit_code = final_exit_code(stop.code, seen, tracker)
+        result = assembled(stop, exit_code, complete=False)
+    saved: Path | None = path
+    save_error = None
+    try:
+        save_document(result, path)
+    except HostEnvironmentError as err:
+        logger.error("%s", err.message)
+        saved = None
+        save_error = err
+        exit_code = most_severe([exit_code, err.exit_code])
+    return RunOutcome(
+        result=result,
+        result_path=saved,
+        exit_code=exit_code,
+        cleanup_error=cleanup_error(outcomes),
+        save_error=save_error,
+        unexpected=stop.unexpected if stop else None,
+    )
+
+
+def _cleanup_report(outcomes: Sequence[CleanupOutcome]) -> CleanupReport:
+    resources = [
+        ResourceOutcome(
+            kind=outcome.kind,
+            id=_safe_text(outcome.id),
+            status=outcome.status,
+            error=None if outcome.error is None else _safe_text(outcome.error),
+            manual_hint=None if outcome.manual_hint is None else _safe_text(outcome.manual_hint),
+        )
+        for outcome in outcomes
+    ]
+    status: Literal["ok", "failed", "not_needed"] = "not_needed"
+    if resources:
+        status = "failed" if any(r.status == "failed" for r in resources) else "ok"
+    return CleanupReport(status=status, resources=resources)

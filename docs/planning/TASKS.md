@@ -249,7 +249,7 @@ for the owner.
 - **Acceptance:** known datasets (n=1, n=2, all equal, with outliers, mean 0) match expected
   values to 1e-9.
 
-### [ ] T2.8 Runner orchestrator
+### [x] T2.8 Runner orchestrator
 - **Depends:** T1.3, T1.7, T2.4, T2.5, T2.7 · **Covers:** FR-RUN-001..004, FR-RUN-008, FR-RUN-010,
   FR-RUN-011, FR-RUN-013, FR-SAFE-005
 - **Files:** `runner.py`, tests

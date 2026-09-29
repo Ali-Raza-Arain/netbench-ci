@@ -102,7 +102,7 @@ Fixtures for every document kind live in `tests/fixtures/results/`.
     }
   ],
   "warnings": [
-    { "code": "cpu_governor_not_performance", "message": "CPU 2 governor is powersave" }
+    { "code": "cpu_governor_changed", "message": "CPU governors changed during the run: performance: 0-3 → powersave: 0-3" }
   ],
   "cleanup": {
     "status": "ok",
@@ -119,8 +119,12 @@ Field notes:
 - `run.status`: `success` | `failed` | `interrupted`. `failed`/`interrupted` carry
   `error: {type, message, hint}` and a non-zero `exit_code`. `success` has no `error` and exit code 0,
   or 6 when it measured fine but cleanup failed. A `success` has at least one case and no failed check.
-- `run.argv_redacted`: label values are kept. Anything that looks like a token (matches
-  `(?i)(token|secret|password|key)=`) is replaced with `***`.
+- `run.argv_redacted`: anything that looks like a credential (matches
+  `(?i)(token|secret|passw(or)?d|pass|pwd|key|auth|credential)=`) is replaced with `***`. A label that
+  matches is refused before the run, so `labels` never holds one (FR-RUN-011).
+- `run.error.message` and sample errors repeat what the backend or the system said, which can name a path.
+- `run.exit_code` is the exit code of the run as far as it could be known when the file was written. The
+  process can only differ if the file itself could not be written.
 - `scenario.file`: the scenario path as given on the command line, or `builtin:<name>`. For a
   built-in scenario, `program.object_path` is relative to the packaged `_builtin/` directory
   ([SCENARIO_SPEC § 6](SCENARIO_SPEC.md#6-built-in-scenarios)).
@@ -129,13 +133,22 @@ Field notes:
 - `metrics[].status`: `available` | `unsupported` | `unavailable` | `invalid` | `error`. If not
   `available`: `values: []`, `warmup_values: []`, `summary: null`, and `reason` is required. If
   `available`: `reason` is `null`, `values` is not empty, and `summary.n` equals its length.
-- `metrics[].values`: numbers, or text for a metric such as `xdp_action` (unit `action`, values like
-  `XDP_DROP`), never a mix. A text metric has `summary: null`. NaN and infinity are never valid.
+- `metrics[].values`: numbers, or text for a metric of unit `action` (`xdp_action`, values like
+  `XDP_DROP`), never a mix. A text metric has `summary: null`. NaN and infinity are never valid. A finished
+  run in which a case has no selected metric with numbers is `failed` (FR-RUN-006).
 - `summary.outliers`: indices into `values` beyond Tukey fences (1.5×IQR). Reported only, never removed.
 - `summary.cv_pct`: never negative. `null` when the mean is 0, with a `cv_undefined` entry in `warnings`
   naming the case and metric (BENCHMARK_METHODOLOGY § 4.1).
-- `checks[].status`: `pass` | `fail` | `skip`. Any `fail` → `run.status = failed`, exit 4.
+- `checks[].status`: `pass` | `fail` | `skip`. Any `fail` → `run.status = failed`, exit 4. `observed` covers
+  warm-up and measured samples. `skip` means no expectation, or a run that stopped before one could be checked.
+  On a run that finished, an expectation that could not be checked in every sample is a `fail`.
+- `metrics[]` after a failed sample: the status and reason of the first bad sample and no numbers, since a
+  summary of the rest would hide it (NFR-REL-003). A run that was interrupted keeps what it measured until then.
 - `samples[].status`: `ok` | `error`. An `error` sample has the reason in `error`; an `ok` one has `null`.
+- `samples[].index` counts warm-up and measured samples together, per case. A run stops at its first failed
+  sample (FR-RUN-007), so a failed result can hold fewer samples than the scenario asked for.
+- `warnings[].code`: from the environment (`cpu_governor_changed`, `cpu_freq_changed`, `load_avg_increased`),
+  from statistics (`cv_undefined`), `scenario` for a scenario warning, or the id of a backend check that warned.
 - `cleanup.status`: `ok` | `failed` | `not_needed`. `resources[].status`: `removed` | `restored` |
   `failed` | `already_gone`. `cleanup.status` is `failed` exactly when a resource failed, so it can
   never hide one, and a failed resource has an `error`. `not_needed` has no resources.

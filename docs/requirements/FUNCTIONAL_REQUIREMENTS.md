@@ -65,7 +65,9 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
   `--allow-sysctl`. The original value MUST be recorded and restored during cleanup.
 - **FR-SAFE-004** Every created resource MUST use the prefix `netbench-<run_id8>` (or `nb<id6>`
   where names are length-limited, such as 15-character interface names) and MUST be registered
-  with the resource tracker immediately after creation.
+  with the resource tracker before it is created, because a signal can stop a command after it
+  created the resource and before anyone hears about it. Its cleanup MUST report `already_gone` if
+  the resource never appeared.
 - **FR-SAFE-005** Cleanup MUST run in LIFO order, MUST be idempotent, and MUST run on success,
   exception, SIGINT and SIGTERM. The first SIGINT stops the run and starts cleanup. A second
   SIGINT during cleanup is logged and ignored. A third aborts cleanup with exit 6 and prints the
@@ -90,9 +92,10 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
   `higher_is_better` | `informational`), `method` and `derived` flag.
 - **FR-RUN-006** Metric status MUST be one of `available`, `unsupported`, `unavailable`,
   `invalid`, `error`. Anything other than `available` MUST include a reason and no numeric
-  summary.
+  summary. A finished run in which a case has no selected metric with numbers MUST be `failed`: it
+  measured nothing.
 - **FR-RUN-007** Each sample MUST have a timeout. On timeout the child process group is killed,
-  the sample is `error`, and the run is `failed`.
+  the sample is `error`, and the run is `failed`. A run stops at its first failed sample.
 - **FR-RUN-008** The scenario MAY pin measurement to a CPU. The effective affinity MUST be
   recorded.
 - **FR-RUN-009** Scenarios MAY declare functional expectations (for example, expected XDP return
@@ -101,7 +104,8 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
 - **FR-RUN-010** A result file MUST be written even when the run fails after setup began, with
   `run.status` set to `failed` or `interrupted` and an `error` object.
 - **FR-RUN-011** Users MUST be able to attach labels (`--label key=value`, key matching
-  `^[a-z][a-z0-9_.-]{0,63}$`, value ≤ 256 characters).
+  `^[a-z][a-z0-9_.-]{0,63}$`, value ≤ 256 characters). A label that looks like a credential MUST be
+  refused before the run (exit 2), since a result is meant to be shared.
 - **FR-RUN-012** The system MUST provide built-in packet templates (Ethernet + IPv4/IPv6 + UDP/TCP,
   configurable size) and accept raw packet files.
 - **FR-RUN-013** Each sample MUST record its index, phase (`warmup` | `measure`), start timestamp

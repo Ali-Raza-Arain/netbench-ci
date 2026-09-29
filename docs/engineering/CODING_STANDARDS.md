@@ -125,7 +125,7 @@ def read_jit_enable(root: Path = Path("/")) -> int | Unavailable: ...
 - Don't swallow exceptions. When adding context, use `raise … from err`.
 
 ### Resources and side effects
-- Register a resource with the tracker in the same block that creates it.
+- Register a resource with the tracker before creating it (FR-SAFE-004).
 - Cleanup callables are idempotent and never raise (they return an outcome).
 - Write files atomically: temp file in the same directory, then `os.replace`.
 - When running under sudo (`SUDO_UID`/`SUDO_GID` set), `chown` created output files and dirs in

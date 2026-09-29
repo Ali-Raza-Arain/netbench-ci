@@ -137,22 +137,23 @@ sequenceDiagram
     Runner->>Runner: load + validate scenario (no side effects)
     Runner->>Adapter: probe() (read-only)
     Runner->>Adapter: plan(scenario) -> RunPlan
-    Runner->>Safety: check privileges + opt-ins against plan
     alt --dry-run
         Runner-->>CLI: plan (exit 0)
     end
-    Runner->>Runner: environment snapshot (start)
+    Runner->>Safety: check privileges, opt-ins, confirmation against plan
+    Runner->>Runner: pin the CPU, environment snapshot (start)
     Runner->>Tracker: install signal handlers
     Runner->>Adapter: setup(ctx)  (registers resources)
     loop warmup + measured samples
         Runner->>Adapter: run_sample(ctx, index, phase)
         Adapter-->>Runner: SampleOutcome(values, raw refs)
     end
-    Runner->>Runner: functional checks, stats summaries
     Runner->>Adapter: teardown(ctx)
     Runner->>Tracker: cleanup_all() (LIFO, idempotent)
     Runner->>Runner: environment snapshot (end, volatile fields)
+    Runner->>Runner: functional checks, stats summaries
     Runner->>FS: atomic write result JSON
+    Runner->>Runner: restore the CPU affinity
     Runner-->>CLI: Result -> exit code
 ```
 
@@ -166,7 +167,11 @@ Rules:
    4 backend > 3 environment > 2 input > (compare-only: 1 regression > 5 inconclusive) > 0.
    One exception: a cleanup aborted by a third signal is always 6 (FR-SAFE-005), because resources
    left behind are what the user must act on.
-5. A signal handler never skips its action because of logging: a handler can run in the middle of
+5. The first signal raises `KeyboardInterrupt` only inside an adapter call (`SignalState.stoppable`).
+   Anywhere else it is only counted, and the run stops at its next check. So no signal can land between
+   two statements of the runner and skip cleanup or the result. Python checks for signals at every
+   function entry, so "the gap is too small" is not a safe argument.
+6. A signal handler never skips its action because of logging: a handler can run in the middle of
    another log write, and the nested write raises. From the first signal on, a 100 ms timer
    (`ITIMER_REAL`) wakes blocking calls, because a signal landing just before a blocking call does
    not wake it. The timer stays off until then so it cannot disturb a measurement. So a first
@@ -177,7 +182,8 @@ Rules:
 
 ```
 cli ──► runner, compare, report, doctor, results.io, scenario
-runner ──► adapters.base/registry, resources, safety, environment, stats, results.models, scenario
+runner ──► adapters.base/registry, resources, safety, environment, stats, results.models, results.io,
+           scenario, procs, fsread, logsetup, errors, exit_codes
 adapters/* ──► adapters.base, procs, fsread, toolversions, packets, resources, doctor (probe reuses its checks), scenario (types)
 compare ──► stats, results.models
 report ──► results.models
@@ -251,8 +257,7 @@ the traceback; it is the only file a read-only command can create, and only when
 ├── comparisons/<ts>-<id8>.json             # optional, when --output not given
 └── runs/<run_id>/                          # raw artifacts per run
     ├── packets/<name>.bin
-    ├── samples/<idx>-<phase>.stdout|stderr
-    └── netbench.log
+    └── samples/<idx>-<phase>-<case>.stdout|stderr
 ```
 
 ## 10. Architecture decisions

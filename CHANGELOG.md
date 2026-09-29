@@ -69,6 +69,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   terminal. `--dry-run`, which will show this, does not exist yet.
 - Internal: per-metric statistics summaries: median, mean, standard deviation, quartiles, IQR, MAD and
   CV, with outliers reported by index and never removed. Empty lists, NaN and infinity are refused.
+- Internal: the run engine. It refuses a run before any side effect when something is missing, pins the
+  CPU, runs warm-up and measured samples, checks functional expectations, cleans up on every path and
+  always writes a result, also after a failure or a signal. `netbench run`, which will use it, does not
+  exist yet, and it has only run against a test backend so far.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `bpf/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

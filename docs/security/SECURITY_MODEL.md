@@ -31,7 +31,7 @@ defines what we protect, from whom, and how.
 | T2 | Scenario tricks NetBench into touching host interfaces | Lab topology is created and owned by NetBench. Live interfaces need scenario flag **and** CLI flag | FR-SAFE-002 |
 | T3 | Cleanup deletes resources NetBench did not create | Tracker removes only registered resources. Run-scoped prefix. Stale cleanup needs `--yes` | FR-SAFE-004, NFR-SEC-006 |
 | T4 | Malicious BPF object from a pull request exploits the kernel on a persistent runner | Policy: never benchmark untrusted pull requests on persistent self-hosted runners. Use ephemeral VMs. Documented in CI guide and SECURITY.md | NFR-SEC-003 |
-| T5 | Secrets leak into results (env vars, argv tokens) | Never record env. Redact token-like argv values. Hostname opt-in. Canary test | FR-ENV-003, NFR-SEC-004 |
+| T5 | Secrets leak into results (env vars, argv tokens, labels) | Never record env. Redact token-like argv values. Refuse labels that look like a credential. Hostname opt-in. Canary test | FR-ENV-003, FR-RUN-011, NFR-SEC-004 |
 | T6 | Malicious YAML (huge file, alias bombs, custom tags, deep nesting, impossible values) | Safe loader only. 1 MiB limit. Aliases refused. Everything else that cannot be read is exit 2. PyYAML is slow, so a file at the limit can still take about 90 s to refuse (measured worst case, one laptop) | FR-CFG-008 |
 | T7 | Malicious result JSON crashes or misleads compare | Strict Pydantic validation. Size limit (64 MiB). Reject unknown major, very long numbers and lone surrogates | FR-RES-003, FR-RES-005 |
 | T15 | A hostile value in an error message floods the terminal or sends it escape codes | `DocumentError` escapes and shortens every text, and lists at most 100 issues | CLI_SPEC § 3.2 |
@@ -54,8 +54,8 @@ defines what we protect, from whom, and how.
 ## 5. Security review checklist (per pull request touching runner, adapters, procs, safety)
 
 - [ ] No new subprocess path outside `procs`. No string commands.
-- [ ] Every new resource is registered right after creation, with an idempotent cleanup and a
-      manual hint.
+- [ ] Every new resource is registered before it is created, with an idempotent cleanup that reports
+      `already_gone` if it never appeared, and a manual hint.
 - [ ] Any host-changing action appears in `plan()` and is gated by the right opt-in.
 - [ ] New result fields hold no secrets or identifying data by default.
 - [ ] Inputs from files are validated before use.

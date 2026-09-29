@@ -32,6 +32,8 @@ class MetricSpec:
     direction: Direction
     derived: bool
     method: str
+    derive_from: str | None = None     # the metric a derived one is computed from
+    derive: Callable[[float], float] | None = None   # computed by the runner, per sample
 
 
 @dataclass(frozen=True)
@@ -117,6 +119,10 @@ class Adapter(ABC):
         """Optional extra teardown. The tracker's LIFO cleanup always runs afterwards."""
 ```
 
+The runner calls `teardown()` even when `setup()` failed halfway, so it must cope with a partial setup.
+A metric with `derived=True` and a `derive` function is computed by the runner per sample
+(`derive(value of derive_from)`); an arithmetic error gives status `invalid`, never a number.
+
 ### Rules
 
 1. `plan()` is pure and must list **every** command that `setup`/`run_sample` will run, with
@@ -125,11 +131,17 @@ class Adapter(ABC):
    an attach. Set `requires_opt_in` on anything that changes state the run does not own: every
    sysctl (`--allow-sysctl`, FR-SAFE-003) and a pre-existing interface (`--allow-live-interface`,
    FR-SAFE-002). `safety.py` refuses a plan that breaks these rules, as a bug in the adapter.
-2. `setup()` registers each resource with the tracker in the same step it creates it, before
-   doing anything else that could fail. Its cleanup callable returns `removed`, `restored` or
-   `already_gone`; raising means the resource may remain.
+2. `setup()` registers each resource with the tracker **before** creating it. Ctrl-C can kill a
+   command after it created the resource and before the adapter hears about it, for as long as the
+   command runs. Its cleanup callable returns `removed`, `restored` or `already_gone` (it never
+   appeared); raising means the resource may remain. The name carries the run's id, so cleanup of
+   something that was never created cannot hit anything else.
 3. `run_sample()` returns values. It never raises for an expected backend failure: it returns
-   `ok=False` with `error`. It raises `BackendError` only for unrecoverable conditions.
+   `ok=False` with `error`. It raises `BackendError` only for unrecoverable conditions. The runner stops
+   at the first sample that has `ok=False`, or a value with status `invalid` or `error`. `unsupported`
+   and `unavailable` do not stop the run: that metric simply has no numbers, though a case with no numbers
+   in any selected metric fails. Only a metric of unit `action` may report text; numbers and text in the
+   wrong kind of metric are `invalid`.
 4. Parsing lives in **pure functions** (`parse_prog_run_json(text) -> ProgRunOutput`) tested
    against captured real output.
 5. Adapters never import `stats`, `compare` or `report`.
@@ -182,9 +194,9 @@ cleanup unlink pins in /sys/fs/bpf/netbench-<id8>, rmdir it
 
 ### Setup
 1. Write each packet's bytes to `run_dir/packets/<case>.bin`.
-2. `os.mkdir("/sys/fs/bpf/netbench-<id8>", 0o700)`, then **immediately** register a resource
-   whose cleanup unlinks every entry inside and removes the dir. The manual hint is
-   `sudo rm -rf /sys/fs/bpf/netbench-<id8>`.
+2. Register a resource for `/sys/fs/bpf/netbench-<id8>` whose cleanup unlinks every entry inside and
+   removes the dir, or returns `already_gone`. The manual hint is
+   `sudo rm -rf /sys/fs/bpf/netbench-<id8>`. Then `os.mkdir(..., 0o700)`.
 3. Run `bpftool prog loadall <object> <pin_dir> type xdp` (timeout 60 s). On failure, raise
    `BackendError` with bpftool's stderr. Verifier logs go to the run dir and the error hint.
 4. List `pin_dir`. Find the program pin by `program.name`. If it is missing, raise `BackendError`
@@ -192,8 +204,9 @@ cleanup unlink pins in /sys/fs/bpf/netbench-<id8>, rmdir it
    in spike T2.2.)
 
 ### Run one sample (one case)
-1. Apply CPU affinity if configured (`os.sched_setaffinity(0, {cpu})` once for the sample loop;
-   children inherit it. Restore the original affinity afterwards).
+1. CPU affinity is already applied: the runner pins itself to `run.cpu` for the whole run, children
+   inherit it, and it restores the affinity afterwards. So every backend gets it, and the environment
+   snapshot records the effective value (FR-RUN-008).
 2. Run `bpftool -j prog run pinned <pin> data_in <pkt.bin> repeat <N>` with timeout
    `run.sample_timeout_s`.
 3. Save stdout and stderr to `run_dir/samples/<idx:04d>-<phase>-<case>.{stdout,stderr}`.
@@ -216,7 +229,7 @@ cleanup unlink pins in /sys/fs/bpf/netbench-<id8>, rmdir it
 
 Outline only; finalize with an ADR after the M5 spike.
 1. Create namespaces `nb<id6>g` and `nb<id6>d`, and a veth pair `nb<id6>a` ↔ `nb<id6>b` (names
-   ≤ 15 characters), each registered immediately.
+   ≤ 15 characters), each registered first.
 2. Bring links up. Assign addresses. Attach the program to the DUT veth in native mode
    (`ip -n nb<id6>d link set dev nb<id6>b xdpdrv obj … sec …` or `xdp-loader`).
 3. Optional, only with `--allow-sysctl`: enable `kernel.bpf_stats_enabled`, record the old value,

@@ -219,7 +219,7 @@ def test_first_signal_stops_the_run_then_cleanup_completes(signum: int) -> None:
     tracker = tracker_with("a", "b", calls=calls)
 
     with signal_policy(tracker) as signals:
-        with pytest.raises(KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
             send(signum)
         outcomes = tracker.cleanup_all()
 
@@ -238,7 +238,7 @@ def test_second_signal_during_cleanup_is_logged_and_ignored(
     tracker.register(pin_dir("b", calls, action=send))
 
     with caplog.at_level(logging.WARNING), signal_policy(tracker) as signals:
-        with pytest.raises(KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
             send()
         outcomes = tracker.cleanup_all()
 
@@ -294,7 +294,7 @@ def test_third_signal_aborts_cleanup_with_exit_6(order: tuple[int, int, int]) ->
     tracker.register(pin_dir("c", calls, action=two_more_signals))
 
     with signal_policy(tracker) as signals:
-        with pytest.raises(KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
             send(order[0])
         outcomes = tracker.cleanup_all()  # never raises, even when aborted
 
@@ -310,8 +310,8 @@ def test_three_signals_before_cleanup_mean_nothing_is_attempted() -> None:
     calls: list[str] = []
     tracker = tracker_with("a", calls=calls)
 
-    with signal_policy(tracker):
-        with pytest.raises(KeyboardInterrupt):
+    with signal_policy(tracker) as signals:
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
             send()
         send()
         send()
@@ -320,6 +320,49 @@ def test_three_signals_before_cleanup_mean_nothing_is_attempted() -> None:
     assert calls == []
     assert outcomes[0].status == "failed"
     assert outcomes[0].manual_hint == f"sudo rm -rf {PIN_DIR}-a"
+
+
+def test_a_first_signal_outside_a_stoppable_block_is_only_counted() -> None:
+    tracker = tracker_with("a")
+
+    with signal_policy(tracker) as signals:
+        send()  # must not raise: the runner's own code never sees KeyboardInterrupt
+
+        assert signals.interrupted
+        assert signals.first_signal == "SIGINT"
+        with signals.stoppable():
+            send()  # the second signal never raises either
+        outcomes = tracker.cleanup_all()
+
+    assert outcomes[0].status == "removed"
+
+
+def test_a_stoppable_block_ends_with_the_flag_cleared_even_when_it_raises() -> None:
+    with signal_policy(ResourceTracker(RUN_ID)) as signals:
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
+            send()
+        send()  # the second signal: nothing to raise
+
+    assert signals.count == 2
+
+
+def test_after_a_stoppable_block_a_first_signal_no_longer_raises() -> None:
+    with signal_policy(ResourceTracker(RUN_ID)) as signals:
+        with signals.stoppable():
+            pass
+        send()  # must not raise
+
+    assert signals.interrupted
+
+
+def test_a_stoppable_block_does_not_raise_for_a_signal_taken_before_it() -> None:
+    # Teardown must still run after a signal: the caller decides what to skip.
+    with signal_policy(ResourceTracker(RUN_ID)) as signals:
+        send()
+        with signals.stoppable():
+            finished = True
+
+    assert finished
 
 
 def test_previous_signal_handlers_are_restored() -> None:
@@ -350,9 +393,9 @@ def test_an_abort_landing_while_a_failure_is_being_handled_is_still_recorded(
 def test_the_wake_up_timer_starts_at_the_first_signal_and_is_removed_afterwards() -> None:
     before = signal.getsignal(signal.SIGALRM)
 
-    with signal_policy(ResourceTracker(RUN_ID)):
+    with signal_policy(ResourceTracker(RUN_ID)) as signals:
         assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)  # never during a measurement
-        with pytest.raises(KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
             send()
         assert signal.getitimer(signal.ITIMER_REAL)[1] > 0
 
@@ -406,7 +449,11 @@ def test_a_first_signal_landing_inside_a_log_write_still_stops_the_run(
 ) -> None:
     stream = signal_during_write("working")
 
-    with signal_policy(ResourceTracker(RUN_ID)) as signals, pytest.raises(KeyboardInterrupt):
+    with (
+        signal_policy(ResourceTracker(RUN_ID)) as signals,
+        pytest.raises(KeyboardInterrupt),
+        signals.stoppable(),
+    ):
         logging.getLogger("netbench_ci.test").warning("working")
 
     assert signals.interrupted
@@ -427,7 +474,7 @@ def test_a_third_signal_landing_inside_the_second_signals_log_line_still_aborts(
     tracker.register(pin_dir("a", action=second_signal))
 
     with signal_policy(tracker) as signals:
-        with pytest.raises(KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
             send()
         outcomes = tracker.cleanup_all()
 
@@ -450,13 +497,88 @@ def test_a_third_signal_that_does_not_wake_a_blocking_call_still_aborts() -> Non
     tracker.register(pin_dir("a", action=second_signal_then_block))
     started = time.monotonic()
 
-    with signal_policy(tracker):
-        with pytest.raises(KeyboardInterrupt):
+    with signal_policy(tracker) as signals:
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
             send()
         tracker.cleanup_all()
 
     assert time.monotonic() - started < 4  # the sleep was cut short, not waited out
     assert tracker.aborted
+
+
+# --- misbehaving cleanup callables ---------------------------------------------------------------
+
+
+class BadStrError(Exception):
+    def __str__(self) -> str:
+        raise ValueError("cannot be shown")
+
+
+def test_an_exception_that_cannot_be_shown_does_not_stop_cleanup() -> None:
+    calls: list[str] = []
+
+    def fail() -> None:
+        raise BadStrError
+
+    tracker = ResourceTracker(RUN_ID)
+    tracker.register(pin_dir("a", calls))
+    tracker.register(pin_dir("b", calls, action=fail))
+
+    outcomes = tracker.cleanup_all()
+
+    assert calls == ["b", "a"]
+    assert [o.status for o in outcomes] == ["failed", "removed"]
+    assert outcomes[0].error == "BadStrError"
+
+
+def test_a_callable_that_registers_a_resource_fails_and_the_others_still_run() -> None:
+    calls: list[str] = []
+    tracker = ResourceTracker(RUN_ID)
+
+    def registers() -> None:
+        tracker.register(pin_dir("late", calls))
+
+    tracker.register(pin_dir("a", calls))
+    tracker.register(pin_dir("b", calls, action=registers))
+
+    outcomes = tracker.cleanup_all()
+
+    assert calls == ["b", "a"]  # each once; the late one never entered, so the loop always ends
+    assert [o.id for o in outcomes] == [f"{PIN_DIR}-b", f"{PIN_DIR}-a"]
+    assert [o.status for o in outcomes] == ["failed", "removed"]
+
+
+def test_a_third_signal_after_everything_is_clean_aborts_nothing() -> None:
+    tracker = tracker_with("a")
+
+    with signal_policy(tracker) as signals:
+        tracker.cleanup_all()
+        send()
+        send()
+        send()
+
+    assert not tracker.aborted
+    assert final_exit_code(ExitCode.OK, signals, tracker) == ExitCode.INTERRUPTED
+
+
+def test_a_third_signal_during_the_last_resource_still_stops_it() -> None:
+    calls: list[str] = []
+
+    def blocked() -> None:
+        send()
+        send()
+        send()
+        calls.append("survived")
+
+    tracker = ResourceTracker(RUN_ID)
+    tracker.register(pin_dir("a", action=blocked))
+
+    with signal_policy(tracker):
+        outcomes = tracker.cleanup_all()
+
+    assert calls == []
+    assert tracker.aborted
+    assert outcomes[0].status == "failed"
 
 
 # --- exit code rule ----------------------------------------------------------------------------
@@ -552,8 +674,9 @@ PROGRAM = textwrap.dedent(
         with signal_policy(tracker) as signals:
             try:
                 print("running", flush=True)
-                while True:
-                    time.sleep(0.05)
+                with signals.stoppable():
+                    while not signals.interrupted:
+                        time.sleep(0.05)
             except KeyboardInterrupt:
                 pass
             outcomes = tracker.cleanup_all()

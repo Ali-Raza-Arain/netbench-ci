@@ -25,12 +25,26 @@ class FakeAdapter(Adapter):
     ``fail_in``: ``"setup"``, ``"teardown"`` or ``"sample:N"``. Setup and teardown raise
     ``BackendError``; a failing sample returns ``ok=False`` like a real expected failure.
     ``interrupt_at``: the same names; raises ``KeyboardInterrupt`` there (simulated Ctrl-C).
+    ``actions``: the ``fake_action`` value by sample index.
     """
 
     info = AdapterInfo(
         name="fake",
         adapter_version="test",
-        metrics=(MetricSpec("fake_ns", "ns", Direction.LOWER_IS_BETTER, False, "scripted"),),
+        metrics=(
+            MetricSpec("fake_ns", "ns", Direction.LOWER_IS_BETTER, False, "scripted"),
+            MetricSpec(
+                "fake_mpps",
+                "Mpps",
+                Direction.HIGHER_IS_BETTER,
+                True,
+                "1000 / fake_ns per sample",
+                derive_from="fake_ns",
+                derive=lambda ns: 1000 / ns,
+            ),
+            MetricSpec("fake_action", "action", Direction.INFORMATIONAL, False, "scripted"),
+            MetricSpec("fake_extra", "ns", Direction.LOWER_IS_BETTER, False, "scripted"),
+        ),
         required_tools=(),
         required_capabilities=frozenset(),
         min_kernel="0",
@@ -42,8 +56,10 @@ class FakeAdapter(Adapter):
         *,
         fail_in: str | None = None,
         interrupt_at: str | None = None,
+        actions: Sequence[str] = ("XDP_PASS",),
     ) -> None:
         self.values = list(values)
+        self.actions = list(actions)
         self.fail_in = fail_in
         self.interrupt_at = interrupt_at
         self.calls: list[str] = []
@@ -97,8 +113,12 @@ class FakeAdapter(Adapter):
             error = f"injected failure in sample {index}"
             value = MeasuredValue("fake_ns", None, "error", error)
             return SampleOutcome(case, (value,), stdout, stderr, 0.001, ok=False, error=error)
-        value = MeasuredValue("fake_ns", self.values[index % len(self.values)], "available")
-        return SampleOutcome(case, (value,), stdout, stderr, 0.001, ok=True)
+        measured = (
+            MeasuredValue("fake_ns", self.values[index % len(self.values)], "available"),
+            MeasuredValue("fake_action", self.actions[index % len(self.actions)], "available"),
+            MeasuredValue("fake_extra", 1.0, "available"),
+        )
+        return SampleOutcome(case, measured, stdout, stderr, 0.001, ok=True)
 
     def teardown(self, ctx: RunContext) -> None:
         self._step("teardown")

@@ -1,0 +1,365 @@
+# Covers: FR-CMP-010, NFR-PERF-002
+"""The bootstrap interval of the relative median difference (BENCHMARK_METHODOLOGY § 4.3)."""
+
+import math
+import random
+import statistics
+import time
+from collections.abc import Callable
+
+import pytest
+
+from netbench_ci.stats import (
+    BOOTSTRAP_CONFIDENCE,
+    BOOTSTRAP_RESAMPLES,
+    BOOTSTRAP_SEED,
+    _resampled_median,
+    relative_delta_interval,
+)
+
+BASE = [18.0, 18.0, 19.0, 18.0, 18.0, 18.0, 17.0, 18.0, 18.0, 18.0]
+SLOWER = [20.0, 20.0, 21.0, 20.0, 19.0, 20.0, 20.0, 21.0, 20.0, 20.0]
+SMOOTH_B = [101.3, 98.7, 103.1, 99.2, 100.4, 97.8, 102.6, 100.9, 96.5, 104.2, 99.9, 101.7]
+SMOOTH_C = [104.8, 101.2, 99.6, 107.3, 103.5, 105.1, 100.7, 102.4, 106.6, 98.9, 103.9]
+
+
+def test_the_documented_settings() -> None:
+    assert BOOTSTRAP_RESAMPLES == 2000
+    assert BOOTSTRAP_SEED == 20261030
+    assert BOOTSTRAP_CONFIDENCE == 0.95
+
+
+# --- what the interval means -------------------------------------------------------------------
+
+
+def test_identical_constant_sides_give_exactly_zero() -> None:
+    assert relative_delta_interval([18.0] * 10, [18.0] * 10) == (0.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    ("baseline", "current", "expected"),
+    [
+        ([100.0] * 10, [110.0] * 10, 10.0),
+        ([100.0] * 10, [90.0] * 10, -10.0),
+        ([100.0], [110.0], 10.0),
+        ([100.0] * 3, [110.0] * 7, 10.0),
+    ],
+)
+def test_a_clean_change_gives_exactly_that_change(
+    baseline: list[float], current: list[float], expected: float
+) -> None:
+    assert relative_delta_interval(baseline, current) == (expected, expected)
+
+
+def test_a_slower_current_lies_above_zero_and_a_faster_one_below() -> None:
+    above = relative_delta_interval(BASE, SLOWER)
+    below = relative_delta_interval(SLOWER, BASE)
+
+    assert above is not None
+    assert below is not None
+    assert 0 < above[0] <= above[1]
+    assert below[0] <= below[1] < 0
+
+
+def test_a_negative_baseline_keeps_the_sign_of_the_change() -> None:
+    # § 4.2: Δ% divides by |median(b)|. Current is higher here, so Δ% must be positive.
+    assert relative_delta_interval([-20.0] * 5, [-10.0] * 5) == (50.0, 50.0)
+
+
+def test_more_noise_gives_a_wider_interval() -> None:
+    rng = random.Random(1)
+    quiet_b = [rng.gauss(100, 1) for _ in range(30)]
+    quiet_c = [rng.gauss(100, 1) for _ in range(30)]
+    noisy_b = [rng.gauss(100, 20) for _ in range(30)]
+    noisy_c = [rng.gauss(100, 20) for _ in range(30)]
+
+    quiet = relative_delta_interval(quiet_b, quiet_c)
+    noisy = relative_delta_interval(noisy_b, noisy_c)
+
+    assert quiet is not None
+    assert noisy is not None
+    assert noisy[1] - noisy[0] > 5 * (quiet[1] - quiet[0])
+
+
+def test_the_interval_is_not_grossly_wrong_about_how_often_it_holds_the_truth() -> None:
+    # A smoke test: 200 trials cannot tell 95 % from 90 %. The T3.1 note has the measured coverage.
+    rng = random.Random(2)
+    true_delta = 10.0
+    held = 0
+    trials = 200
+    for _ in range(trials):
+        baseline = [rng.gauss(100, 5) for _ in range(31)]
+        current = [rng.gauss(110, 5) for _ in range(31)]
+        interval = relative_delta_interval(baseline, current, resamples=400)
+        assert interval is not None
+        held += interval[0] <= true_delta <= interval[1]
+
+    assert 0.88 <= held / trials <= 0.995
+
+
+# --- determinism (FR-CMP-010) ------------------------------------------------------------------
+
+
+def test_the_same_input_gives_an_identical_interval() -> None:
+    assert relative_delta_interval(BASE, SLOWER) == relative_delta_interval(BASE, SLOWER)
+
+
+def test_only_the_values_count_not_their_order() -> None:
+    rng = random.Random(3)
+    shuffled_base = SMOOTH_B[:]
+    shuffled_current = SMOOTH_C[:]
+    rng.shuffle(shuffled_base)
+    rng.shuffle(shuffled_current)
+
+    assert relative_delta_interval(shuffled_base, shuffled_current) == relative_delta_interval(
+        SMOOTH_B, SMOOTH_C
+    )
+
+
+def test_the_global_random_state_is_neither_used_nor_touched() -> None:
+    saved = random.getstate()
+    try:
+        random.seed(1)
+        before = random.getstate()
+        first = relative_delta_interval(SMOOTH_B, SMOOTH_C)
+        assert random.getstate() == before
+
+        random.seed(2)
+        assert relative_delta_interval(SMOOTH_B, SMOOTH_C) == first
+    finally:
+        random.setstate(saved)
+
+
+def test_the_input_lists_are_not_changed() -> None:
+    baseline = [3.0, 1.0, 2.0]
+    current = [6.0, 4.0, 5.0]
+
+    relative_delta_interval(baseline, current)
+
+    assert baseline == [3.0, 1.0, 2.0]
+    assert current == [6.0, 4.0, 5.0]
+
+
+def test_another_seed_gives_another_interval() -> None:
+    first = relative_delta_interval(SMOOTH_B, SMOOTH_C)
+
+    assert relative_delta_interval(SMOOTH_B, SMOOTH_C, seed=1) != first
+
+
+# Pinned on Python 3.11, 3.12 and 3.13: the T3.1 note has the runs. If these change on a new Python,
+# stored verdicts could change too, so this test is what catches it.
+PINNED = [
+    (BASE, SLOWER, (11.11111111111111, 13.88888888888889)),
+    (SLOWER, BASE, (-12.195121951219512, -10.0)),
+    (SMOOTH_B, SMOOTH_C, (-0.4916420845624385, 5.341766958948857)),
+]
+
+
+@pytest.mark.parametrize(("baseline", "current", "expected"), PINNED)
+def test_pinned_numbers_never_change(
+    baseline: list[float], current: list[float], expected: tuple[float, float]
+) -> None:
+    assert relative_delta_interval(baseline, current) == expected
+
+
+def by_hand(baseline: list[float], current: list[float], resamples: int) -> tuple[float, float]:
+    """§ 4.3 written out differently: explicit median, explicit exclusive quantile."""
+    draw = random.Random(BOOTSTRAP_SEED).random
+
+    def median(values: list[float]) -> float:
+        ordered = sorted(values)
+        middle = len(ordered) // 2
+        if len(ordered) % 2:
+            return ordered[middle]
+        return (ordered[middle - 1] + ordered[middle]) / 2
+
+    def resampled(values: list[float]) -> list[float]:
+        ordered = sorted(values)
+        picked = []
+        for _ in ordered:
+            picked.append(ordered[math.floor(draw() * len(ordered))])
+        return picked
+
+    deltas = []
+    for _ in range(resamples):
+        b_star = median(resampled(baseline))
+        c_star = median(resampled(current))
+        if b_star != 0:
+            deltas.append((c_star - b_star) / abs(b_star) * 100)
+    deltas.sort()
+
+    def cut(index: int) -> float:
+        position = index * (len(deltas) + 1) / 40
+        whole = max(1, min(math.floor(position), len(deltas) - 1))
+        return deltas[whole - 1] + (position - whole) * (deltas[whole] - deltas[whole - 1])
+
+    return cut(1), cut(39)
+
+
+@pytest.mark.parametrize(
+    ("baseline", "current"),
+    [
+        (BASE, SLOWER),
+        (SLOWER, BASE),
+        (SMOOTH_B, SMOOTH_C),
+        ([10.0, 12.0, 11.0], [13.0, 12.0, 14.0, 15.0, 13.0, 12.0, 16.0]),
+        ([1.0, 3.0], [4.0, 9.0]),
+        ([7.0], [1.0, 2.0]),
+        ([0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 2.0, 2.0, 2.0, 3.0]),
+        ([-5.0, -6.0, -7.0, -5.0], [-4.0, -3.0, -5.0, -4.0]),
+    ],
+)
+def test_a_second_implementation_agrees(baseline: list[float], current: list[float]) -> None:
+    interval = relative_delta_interval(baseline, current)
+
+    assert interval is not None
+    expected = by_hand(baseline, current, BOOTSTRAP_RESAMPLES)
+    assert interval[0] == pytest.approx(expected[0], abs=1e-9)
+    assert interval[1] == pytest.approx(expected[1], abs=1e-9)
+
+
+def test_it_is_what_statistics_quantiles_gives_on_the_resampled_differences() -> None:
+    # Pins the documented method: exclusive, n=40, indices 0 and 38.
+    # The BASE data would not do: its bounds fall between equal values, where all methods agree.
+    draw = random.Random(BOOTSTRAP_SEED).random
+    baseline = sorted(SMOOTH_B)
+    current = sorted(SMOOTH_C)
+    deltas = []
+    for _ in range(BOOTSTRAP_RESAMPLES):
+        b_star = statistics.median([baseline[int(draw() * len(baseline))] for _ in baseline])
+        c_star = statistics.median([current[int(draw() * len(current))] for _ in current])
+        deltas.append((c_star - b_star) / abs(b_star) * 100)
+    cuts = statistics.quantiles(deltas, n=40, method="exclusive")
+
+    assert relative_delta_interval(SMOOTH_B, SMOOTH_C) == (cuts[0], cuts[38])
+
+
+@pytest.mark.parametrize("size", range(1, 21))
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda i: float(i),
+        lambda i: float(i % 3),
+        lambda i: float(i) - 10.0,
+        lambda i: 0.1 * i,
+    ],
+    ids=["distinct", "duplicates", "negatives", "fractions"],
+)
+def test_sorting_the_draws_gives_exactly_the_median_of_the_drawn_values(
+    size: int, make: Callable[[int], float]
+) -> None:
+    data = sorted(make(index) for index in range(size))
+    fast = random.Random(5).random
+    plain = random.Random(5).random
+
+    for _ in range(50):
+        drawn = [data[int(plain() * size)] for _ in range(size)]
+
+        assert _resampled_median(data, fast) == statistics.median(drawn)
+
+
+# --- when there is no interval -----------------------------------------------------------------
+
+
+def test_a_baseline_of_zeros_has_no_interval() -> None:
+    assert relative_delta_interval([0.0] * 5, [1.0] * 5) is None
+
+
+def test_a_few_skipped_resamples_are_left_out_not_counted_as_zero() -> None:
+    # About 1 % of the baseline medians are 0. All the others are 1, so the change is +100 %.
+    interval = relative_delta_interval([0.0] + [1.0] * 6, [2.0] * 7)
+
+    assert interval == (100.0, 100.0)
+
+
+def test_too_many_skipped_resamples_mean_no_interval() -> None:
+    # The median is 10, yet about 32 % of the resamples have a baseline median of 0. Those are all
+    # on one side, so what is left would look certain: (-50, -50). More than 2.5 % skipped is more
+    # than the tail the interval leaves out, so it could no longer claim 95 %.
+    assert relative_delta_interval([0.0, 0.0, 10.0, 10.0, 10.0], [5.0] * 5) is None
+    assert relative_delta_interval([0.0, 10.0, 10.0, 10.0, 10.0], [5.0] * 5) is None
+    # About 3 %: this one holds the limit at 2.5 %, not somewhere higher.
+    assert relative_delta_interval([0.0, 0.0] + [10.0] * 7, [5.0] * 9) is None
+
+
+def test_a_baseline_median_of_zero_has_no_interval_since_the_change_is_undefined() -> None:
+    # § 4.2: Δ% is undefined here, so an interval of it must not appear beside a null change.
+    assert relative_delta_interval([0.0, 0.0, 0.0, 0.0, 1.0], [2.0] * 5) is None
+    # About 2 % of these 1001 resampled medians are 0: few enough to pass the rule above.
+    wide = [float(value) for value in range(-500, 501)]
+    assert relative_delta_interval(wide, [2.0] * 1001, resamples=200) is None
+
+
+@pytest.mark.parametrize(("resamples", "has_interval"), [(1, False), (38, False), (39, True)])
+def test_fewer_than_39_resamples_cannot_reach_the_2_5_percent_cut(
+    resamples: int, has_interval: bool
+) -> None:
+    # Below 39 the cut points fall outside the data and quantiles would extrapolate.
+    interval = relative_delta_interval(SMOOTH_B, SMOOTH_C, resamples=resamples)
+
+    assert (interval is not None) is has_interval
+
+
+@pytest.mark.parametrize(
+    ("baseline", "current"),
+    [([1e-300] * 5, [1e300] * 5), ([1e308] * 2, [1e308] * 2)],
+    ids=["overflow to infinity", "overflow to nan"],
+)
+def test_numbers_too_extreme_to_compare_have_no_interval(
+    baseline: list[float], current: list[float]
+) -> None:
+    assert relative_delta_interval(baseline, current) is None
+
+
+def test_a_current_of_zeros_is_a_change_of_minus_100_percent() -> None:
+    # A collapse to zero must be seen as one (§ 4.2 rule 4).
+    assert relative_delta_interval([100.0] * 5, [0.0] * 5) == (-100.0, -100.0)
+
+
+# --- bad input ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("baseline", "current"),
+    [
+        ([], [1.0]),
+        ([1.0], []),
+        ([math.nan], [1.0]),
+        ([1.0], [math.inf]),
+        ([-math.inf, 1.0], [1.0]),
+    ],
+)
+def test_empty_or_non_finite_input_is_refused(baseline: list[float], current: list[float]) -> None:
+    with pytest.raises(ValueError, match="cannot summarize"):
+        relative_delta_interval(baseline, current)
+
+
+def test_a_number_too_large_for_a_float_is_refused() -> None:
+    with pytest.raises(ValueError, match="cannot summarize"):
+        relative_delta_interval([10**400], [1.0])
+
+
+def test_text_is_refused() -> None:
+    with pytest.raises(TypeError):
+        relative_delta_interval(["1"], [1.0])  # type: ignore[list-item]
+
+
+@pytest.mark.parametrize("resamples", [0, -1])
+def test_resamples_must_be_positive(resamples: int) -> None:
+    with pytest.raises(ValueError, match="resamples"):
+        relative_delta_interval(BASE, SLOWER, resamples=resamples)
+
+
+# --- speed (NFR-PERF-002) ----------------------------------------------------------------------
+
+
+def test_the_largest_supported_input_takes_seconds_not_minutes() -> None:
+    # A soft guard: the 2 s budget itself was measured in T3.1, on an idle machine.
+    rng = random.Random(4)
+    baseline = [rng.gauss(100, 5) for _ in range(1000)]
+    current = [rng.gauss(101, 5) for _ in range(1000)]
+    started = time.monotonic()
+
+    relative_delta_interval(baseline, current)
+
+    assert time.monotonic() - started < 10

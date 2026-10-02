@@ -319,7 +319,7 @@ def test_the_summaries_in_the_result_fixture_match() -> None:
 
 
 def test_invariants_hold_on_random_data() -> None:
-    rng = random.Random(20261102)  # noqa: S311  (seeded test data, not security)
+    rng = random.Random(20261102)
     for _ in range(300):
         count = rng.randint(1, 40)
         scale = 10 ** rng.randint(-3, 6)

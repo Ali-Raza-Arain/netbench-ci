@@ -106,12 +106,22 @@ verdict. Overall verdict precedence: `error` > `regression` > `inconclusive` > `
 ### 4.3 Bootstrap
 - Resamples: `B = 2000` (configurable later). RNG: `random.Random(20261030)`, a fixed, documented
   seed, so results are deterministic (FR-CMP-010).
-- For each resample: draw `n_b` values from `b` and `n_c` values from `c` with replacement, then
-  compute `Δ%*` from their medians. Skip resamples where the baseline median is 0.
-- CI = 2.5th and 97.5th percentiles of `Δ%*` (`statistics.quantiles(…, n=40)` → indices 0 and 38,
-  or an explicit sorted-index method; document whichever is implemented and test it).
-- If every resample was skipped, the CI is `null` and rule 6 cannot produce `regression` →
-  `inconclusive`.
+- Sort `b` and `c` first, so only the values count, not their order.
+- For each resample: draw `n_b` values from `b`, then `n_c` values from `c`, with replacement, each as
+  `values[int(rng.random() * n)]`. Then compute `Δ%*` from their medians. Skip resamples where the
+  baseline median is 0. `random()` is the one method whose sequence Python guarantees across versions;
+  `choices` and `randrange` have no such guarantee. The whole calculation is pinned by a test on Python
+  3.11 to 3.13, so a change on a Python added to CI gets caught, not silently taken over.
+- CI = 2.5th and 97.5th percentiles of `Δ%*`: `statistics.quantiles(deltas, n=40, method="exclusive")`,
+  indices 0 and 38.
+- The CI is `null`, so rule 6 cannot produce `regression` → `inconclusive`, when:
+  - `median(b) = 0`: `Δ%` is undefined;
+  - over 2.5 % of the resamples were skipped. That is more than the tail the interval leaves out, and all
+    of them lie on one side, so what is left can look certain: `[0, 0, 10, 10, 10]` against `[5]*5` would
+    give `(-50, -50)`. At a sensible `max_cv_pct` this never happens: a baseline with a CV of 5 % does not
+    reach 0 in a resample in practice;
+  - fewer than 39 resamples are left: below that the cuts fall outside the data;
+  - the numbers are too extreme to compare (overflow).
 
 ### 4.4 Why these choices
 - The **median** resists the occasional scheduler spike. The **CV gate** keeps verdicts from being

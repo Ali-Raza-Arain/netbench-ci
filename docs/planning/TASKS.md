@@ -287,7 +287,7 @@ for the owner.
 
 ## M3 — Baselines and regression evaluation
 
-### [ ] T3.1 Bootstrap confidence interval
+### [x] T3.1 Bootstrap confidence interval
 - **Depends:** T2.7 · **Covers:** FR-CMP-010
 - **Do:** implement [METHODOLOGY § 4.3](../engineering/BENCHMARK_METHODOLOGY.md#43-bootstrap):
   B=2000, seed 20261030, local RNG, skip zero-median resamples.

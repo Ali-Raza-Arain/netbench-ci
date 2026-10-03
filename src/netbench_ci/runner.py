@@ -83,6 +83,7 @@ from netbench_ci.safety import (
 )
 from netbench_ci.scenario import LoadedScenario, NormalizedPacket
 from netbench_ci.stats import summarize, summary_warnings
+from netbench_ci.workspace import DEFAULT_WORKDIR, check_workdir, portable_path
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +131,7 @@ class Host:
 class RunOptions:
     """What the command line asks of one run (CLI_SPEC § 3.3)."""
 
-    workdir: Path = Path(".netbench")
+    workdir: Path = DEFAULT_WORKDIR
     output: Path | None = None
     labels: Mapping[str, str] = field(default_factory=dict)
     argv: Sequence[str] = ()
@@ -173,11 +174,6 @@ class RunOutcome:
 def redact_argv(argv: Sequence[str]) -> list[str]:
     """``argv`` for the result: any argument that looks like a credential becomes ``***``."""
     return ["***" if _SECRET_ARGUMENT.search(arg) else printable(arg) for arg in argv]
-
-
-def foreign_owner(owner: int, *, euid: int, sudo_uid: int | None) -> bool:
-    """Whether a workdir belongs to another non-root user (SECURITY_MODEL T8)."""
-    return owner not in (euid, 0, sudo_uid)
 
 
 def prepare(scenario: LoadedScenario, adapter: Adapter, host: Host | None = None) -> PreparedRun:
@@ -238,7 +234,7 @@ def execute(
     host = Host() if host is None else host
     scenario = prepared.scenario
     _check_labels(options.labels)
-    _check_workdir(options.workdir, host)
+    check_workdir(options.workdir, euid=host.euid(), environ=host.environ)
     # The file name needs the start time, which must not include waiting for an answer below.
     _check_result_path(options.output or options.workdir / "results" / "result.json")
     cpu = scenario.normalized.run.cpu
@@ -295,23 +291,6 @@ def _check_labels(labels: Mapping[str, str]) -> None:
         raise InputError("invalid --label", hint=hint) from err
     except UnicodeEncodeError as err:
         raise InputError("invalid --label: the value is not valid UTF-8", hint=hint) from err
-
-
-def _check_workdir(workdir: Path, host: Host) -> None:
-    try:
-        owner = workdir.stat().st_uid
-    except FileNotFoundError:
-        return
-    except OSError as err:
-        raise HostEnvironmentError(f"cannot use workdir {workdir}: {err.strerror or err}") from err
-    sudo_uid = host.environ.get("SUDO_UID", "")
-    if foreign_owner(
-        owner, euid=host.euid(), sudo_uid=int(sudo_uid) if sudo_uid.isdecimal() else None
-    ):
-        raise HostEnvironmentError(
-            f"workdir {workdir} is owned by another user (uid {owner})",
-            hint="use a directory of your own with --workdir",
-        )
 
 
 def _check_result_path(path: Path) -> None:
@@ -424,8 +403,7 @@ class _Identity:
             program = ResultProgram(
                 name=normalized.program.name,
                 type=normalized.program.type,
-                # FR-RES-004: relative, so a result does not carry the user's home directory.
-                object_path=_safe_text(os.path.relpath(loaded.object_path, host.cwd())),
+                object_path=_safe_text(portable_path(loaded.object_path, host.cwd())),
                 object_sha256=normalized.program.object_sha256,
             )
         info = prepared.adapter.info

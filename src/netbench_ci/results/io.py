@@ -84,6 +84,11 @@ def _parse_json(data: bytes, source: str) -> dict[str, Any]:
     return document
 
 
+def is_newer_minor(schema_version: str) -> bool:
+    """Whether a valid ``MAJOR.MINOR`` of this major is newer than what this NetBench writes."""
+    return int(schema_version.split(".")[1]) > _MINOR
+
+
 def _check_kind(document: Mapping[str, Any], path: str, allowed: Sequence[str]) -> Issue | None:
     if "kind" not in document:
         return Issue(f"{path}kind", "required field is missing")

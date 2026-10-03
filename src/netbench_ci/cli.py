@@ -16,6 +16,7 @@ from netbench_ci import __version__
 from netbench_ci.errors import InputError, NetbenchError
 from netbench_ci.exit_codes import ExitCode
 from netbench_ci.logsetup import LEVELS, configure_logging, use_color
+from netbench_ci.workspace import DEFAULT_WORKDIR
 
 if TYPE_CHECKING:
     from netbench_ci.scenario import LoadedScenario
@@ -50,7 +51,37 @@ examples:
   netbench schema result
   netbench schema scenario > scenario.schema.json
 """
-SCHEMA_KINDS = ("result", "baseline", "comparison", "scenario", "doctor", "validation", "plan")
+BASELINE_EPILOG = """\
+examples:
+  netbench baseline save .netbench/results/current.json --name main
+  netbench baseline list
+  netbench baseline show main
+"""
+BASELINE_SAVE_EPILOG = """\
+examples:
+  netbench baseline save .netbench/results/current.json --name main
+  netbench baseline save .netbench/results/current.json --name main --force
+"""
+BASELINE_LIST_EPILOG = """\
+examples:
+  netbench baseline list
+  netbench baseline list --json
+"""
+BASELINE_SHOW_EPILOG = """\
+examples:
+  netbench baseline show main
+  netbench baseline show ./some-result.json --json
+"""
+SCHEMA_KINDS = (
+    "result",
+    "baseline",
+    "comparison",
+    "scenario",
+    "doctor",
+    "validation",
+    "plan",
+    "baseline_list",
+)
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 
@@ -108,7 +139,63 @@ def build_parser() -> argparse.ArgumentParser:
     schema.add_argument("kind", choices=SCHEMA_KINDS, help="which schema to print")
     _add_global_options(schema, suppress_defaults=True)
     schema.set_defaults(handler=_schema)
+    _add_baseline_commands(commands)
     return parser
+
+
+def _add_baseline_commands(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    baseline = commands.add_parser(
+        "baseline",
+        help="save, list and show baselines to compare against",
+        description="A baseline is a successful result, saved under a name.",
+        epilog=BASELINE_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    _add_global_options(baseline, suppress_defaults=True)
+    actions = baseline.add_subparsers(
+        dest="baseline_action", title="actions", metavar="ACTION", required=True
+    )
+
+    save = actions.add_parser(
+        "save",
+        help="store a successful result under a name",
+        description="Store a successful result in <workdir>/baselines/NAME.json. Exit 2 if the "
+        "result did not succeed, or if NAME exists and --force is not given.",
+        epilog=BASELINE_SAVE_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    save.add_argument("result", metavar="RESULT", type=Path, help="path of a result file")
+    save.add_argument("--name", required=True, metavar="NAME", help="name of the baseline")
+    save.add_argument("--force", action="store_true", help="replace a baseline of that name")
+    _add_global_options(save, suppress_defaults=True)
+    save.set_defaults(handler=_baseline_save)
+
+    listing = actions.add_parser(
+        "list",
+        help="list the stored baselines",
+        description="List the baselines in <workdir>/baselines. Writes nothing. A broken file is "
+        "listed as invalid, with the reason.",
+        epilog=BASELINE_LIST_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    listing.add_argument("--json", action="store_true", help="print the list as JSON")
+    _add_global_options(listing, suppress_defaults=True)
+    listing.set_defaults(handler=_baseline_list)
+
+    show = actions.add_parser(
+        "show",
+        help="show what a baseline holds",
+        description="Show a stored baseline, or the baseline or result file at a path. Writes "
+        "nothing. A value with a / is always a path; ./NAME means a file, not a stored baseline.",
+        epilog=BASELINE_SHOW_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    show.add_argument("reference", metavar="NAME|PATH", help="a baseline name or a file path")
+    show.add_argument("--json", action="store_true", help="print the document as JSON")
+    _add_global_options(show, suppress_defaults=True)
+    show.set_defaults(handler=_baseline_show)
 
 
 def _add_global_options(parser: argparse.ArgumentParser, *, suppress_defaults: bool) -> None:
@@ -146,6 +233,13 @@ def _add_global_options(parser: argparse.ArgumentParser, *, suppress_defaults: b
         action="store_true",
         default=default(False),
         help="disable ANSI colors (same as setting NO_COLOR)",
+    )
+    group.add_argument(
+        "--workdir",
+        type=Path,
+        metavar="DIR",
+        default=default(DEFAULT_WORKDIR),
+        help="root for runtime data (default: ./.netbench)",
     )
 
 
@@ -323,6 +417,40 @@ def _schema(args: argparse.Namespace) -> int:
 
         schema = DOCUMENT_MODELS[f"netbench.{args.kind}"].model_json_schema(mode="serialization")
     print(json.dumps({"$schema": JSON_SCHEMA_DIALECT, **schema}, indent=2, ensure_ascii=False))
+    return ExitCode.OK
+
+
+def _baseline_save(args: argparse.Namespace) -> int:
+    """Store a successful result as a baseline."""
+    from netbench_ci.baselines import save_baseline  # lazy imports: pydantic is slow to import
+    from netbench_ci.issues import printable
+
+    _, path = save_baseline(args.result, args.name, args.workdir, force=args.force)
+    print(f"Baseline {args.name} saved: {printable(str(path))}")
+    return ExitCode.OK
+
+
+def _baseline_list(args: argparse.Namespace) -> int:
+    """List the stored baselines as text or JSON."""
+    from netbench_ci.baselines import list_baselines, render_list_text  # lazy imports: pydantic
+
+    listing = list_baselines(args.workdir)
+    if args.json:
+        print(listing.to_json())
+    else:
+        print(render_list_text(listing, args.workdir), end="")
+    return ExitCode.OK
+
+
+def _baseline_show(args: argparse.Namespace) -> int:
+    """Show a baseline, found by name or path, as text or JSON."""
+    from netbench_ci.baselines import render_text, resolve_baseline  # lazy imports: pydantic
+
+    found = resolve_baseline(args.reference, args.workdir)
+    if args.json:
+        print(found.document.to_json())
+    else:
+        print(render_text(found), end="")
     return ExitCode.OK
 
 

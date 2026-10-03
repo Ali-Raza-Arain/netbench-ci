@@ -631,6 +631,34 @@ class BaselineEnvelope(_Section):
         return self
 
 
+class BaselineEntry(_Section):
+    """One line of ``netbench baseline list``. A broken file says why, and has no details."""
+
+    name: str
+    status: Literal["ok", "invalid"]
+    reason: str | None
+    saved_at: Timestamp | None
+    scenario: str | None
+    backend: str | None
+
+    @model_validator(mode="after")
+    def _status_rules(self) -> Self:
+        details = (self.saved_at, self.scenario, self.backend)
+        if self.status == "ok" and (self.reason is not None or None in details):
+            raise ValueError("an ok baseline has its details and no reason")
+        if self.status == "invalid" and (not self.reason or any(d is not None for d in details)):
+            raise ValueError("an invalid baseline has a reason and no details")
+        return self
+
+
+class BaselineList(_Section):
+    """``netbench baseline list --json`` (RESULT_SCHEMA § 3)."""
+
+    kind: Literal["netbench.baseline_list"] = "netbench.baseline_list"
+    schema_version: SchemaVersion = SCHEMA_VERSION
+    baselines: list[BaselineEntry]
+
+
 # --- comparison ---------------------------------------------------------------------------------
 
 
@@ -736,7 +764,15 @@ class Comparison(_Section):
     warnings: list[ResultWarning]
 
 
-Document = Result | BaselineEnvelope | Comparison | DoctorReport | ValidationReport | PlanReport
+Document = (
+    Result
+    | BaselineEnvelope
+    | Comparison
+    | DoctorReport
+    | ValidationReport
+    | PlanReport
+    | BaselineList
+)
 
 DOCUMENT_MODELS: dict[str, type[Document]] = {
     "netbench.result": Result,
@@ -745,5 +781,6 @@ DOCUMENT_MODELS: dict[str, type[Document]] = {
     "netbench.doctor": DoctorReport,
     "netbench.validation": ValidationReport,
     "netbench.plan": PlanReport,
+    "netbench.baseline_list": BaselineList,
 }
 """Every document kind NetBench writes, by its ``kind`` value."""

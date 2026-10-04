@@ -15,7 +15,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   deselected by default and skipped unless opted in and running as root.
 - `python -m netbench_ci` behaves exactly like `netbench`.
 - `netbench --help` and `netbench doctor --help` show usage examples.
-- `netbench schema result|baseline|comparison|scenario|doctor|validation|plan`: prints the JSON Schema.
+- `netbench schema result|baseline|comparison|scenario|doctor|validation|plan|baseline_list`: prints the JSON Schema.
+- `netbench baseline save|list|show`: store a successful result under a name, list what is stored, and show it.
+  `show` also takes the path of a baseline or result file. `save` refuses a run that did not succeed, and will
+  not overwrite without `--force`. Results to save come from `netbench run`, which does not exist yet.
+- `--workdir DIR`: the root for runtime data (default `./.netbench`), before or after the command.
 - Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.
 - `netbench validate SCENARIO [--json]`: checks a scenario file without running anything,

@@ -126,11 +126,11 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
 ## Results
 
 - **FR-RES-001** Every result MUST include `kind` and `schema_version`.
-- **FR-RES-002** `netbench schema result|baseline|comparison|scenario|doctor|validation|plan` MUST print
+- **FR-RES-002** `netbench schema result|baseline|comparison|scenario|doctor|validation|plan|baseline_list` MUST print
   the JSON Schema.
 - **FR-RES-003** Loading a result MUST validate it. Errors are reported with field paths (exit 2).
 - **FR-RES-004** Results MUST be portable: UTC RFC 3339 timestamps, UTF-8, paths relative to the
-  working directory where possible, stable key order, 2-space indentation.
+  working directory, or only the file name for a file outside it, stable key order, 2-space indentation.
 - **FR-RES-005** An unknown **major** schema version MUST be rejected. A newer minor version of
   the same major MUST load with a warning, and unknown fields are ignored.
 - **FR-RES-006** The default result path is

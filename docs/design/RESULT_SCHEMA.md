@@ -11,7 +11,8 @@ Fixtures for every document kind live in `tests/fixtures/results/`.
 - Every number has a unit (metric level) and comes with its sample count.
 - Missing data: `null` + reason (`collection_errors`, metric `reason`). Never a fake `0`.
 - Timestamps: UTC, RFC 3339 with `Z`, millisecond precision.
-- Paths: relative to the working directory where possible.
+- Paths: relative to the working directory. A file outside it is only its name: `../../home/you/x.o`
+  would give away the home directory. Hashes identify what the name cannot.
 - No environment variables, secrets or hostname (unless `--record-hostname`).
 - Key order follows the model field order. Indentation is 2 spaces. UTF-8.
 
@@ -245,7 +246,25 @@ encoded as UTF-8, then SHA-256 in hex.
 }
 ```
 
-`name` matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`. A baseline holds only a `success` result.
+`name` matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`. A baseline holds only a `success` result. `source_path`
+follows the path rule in § 1.
+
+`netbench baseline list --json`:
+
+```json
+{
+  "kind": "netbench.baseline_list",
+  "schema_version": "1.0",
+  "baselines": [
+    { "name": "broken", "status": "invalid", "reason": "JSON: line 1, column 3: Expecting property name",
+      "saved_at": null, "scenario": null, "backend": null },
+    { "name": "main", "status": "ok", "reason": null, "saved_at": "2026-11-15T10:20:00.000Z",
+      "scenario": "micro-xdp-parse-drop", "backend": "bpf_test_run" }
+  ]
+}
+```
+
+Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its details and no reason.
 
 ## 4. Comparison (`kind: netbench.comparison`)
 

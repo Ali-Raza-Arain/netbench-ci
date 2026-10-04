@@ -2,8 +2,8 @@
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
-`validate` (T1.6) and `schema` (T1.7). Plan checks and rendering exist inside the package (T2.5),
-with no command using them yet. Everything else is planned.
+`validate` (T1.6), `schema` (T1.7) and `baseline` (T3.2). Plan checks and rendering (T2.5) and the run
+engine (T2.8) exist inside the package, with no command using them yet. Everything else is planned.
 
 ## 1. Conventions
 
@@ -32,9 +32,9 @@ with no command using them yet. Everything else is planned.
 | `--log-level LEVEL` | `error` · `warning` (default) · `info` · `debug`. With `-v` too, the more verbose wins | Implemented (T0.7) |
 | `--log-file PATH` | Also append a debug log to PATH, whatever the console level (ISO UTC time and logger name per line). If PATH cannot be opened: exit 2 | Implemented (T0.7) |
 | `--no-color` | Disable ANSI colors. A non-empty `NO_COLOR`, `TERM=dumb`, or output that is not a terminal also disables them | Implemented (T0.7) |
-| `--workdir DIR` | Root for runtime data. Default `./.netbench` | Planned |
+| `--workdir DIR` | Root for runtime data. Default `./.netbench` | Implemented (T3.2) |
 
-`-v`, `--log-level`, `--log-file` and `--no-color` work before or after the command
+`-v`, `--log-level`, `--log-file`, `--no-color` and `--workdir` work before or after the command
 (`netbench -vv doctor` = `netbench doctor -vv`). Console log lines look like `warning: message`;
 during a run the run id follows the level: `warning [1a2b3c4d]: message`.
 
@@ -207,10 +207,23 @@ check failure · 6 cleanup failure · 130 interrupted · 70 internal error.
 ```
 netbench baseline save RESULT --name NAME [--force]
 netbench baseline list [--json]
-netbench baseline show NAME [--json]
+netbench baseline show NAME|PATH [--json]
 ```
 `NAME` matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`. Stored at `<workdir>/baselines/NAME.json`.
-`save` refuses results whose `run.status` is not `success` (exit 2).
+
+`save` exits 2 when the result did not succeed (`run.status` is not `success`), is broken or of another
+kind, or is of a newer minor schema version: fields this NetBench does not know would be lost, and a
+baseline holds the result unchanged. It also exits 2 when `NAME` exists and `--force` is not given. A
+workdir owned by another non-root user or one that cannot be written is exit 3.
+
+`list` and `show` write nothing. `list` shows one line per baseline; a broken file is listed as `invalid`
+with the reason, hides nothing, and `list` still exits 0. With `--json`, stdout holds one
+`netbench.baseline_list` document ([RESULT_SCHEMA § 3](RESULT_SCHEMA.md#3-baseline-envelope-kind-netbenchbaseline)).
+
+Wherever a baseline is expected, including `show`, `NAME|PATH` works the same way (FR-BASE-003): a value
+with a `/` is always a path, to an envelope or a plain result. Otherwise a stored baseline of that name wins
+over a file of that name, with a warning; write `./NAME` for the file. A plain result must have succeeded.
+A stored file holding a baseline of another name is refused. `show --json` prints the document as loaded.
 
 ### 3.5 `netbench compare`
 ```
@@ -241,7 +254,7 @@ FILE can be a result, baseline or comparison JSON. Rendering only, no recomputat
 
 ### 3.7 `netbench schema`
 ```
-netbench schema result|baseline|comparison|scenario|doctor|validation|plan
+netbench schema result|baseline|comparison|scenario|doctor|validation|plan|baseline_list
 ```
 Prints the JSON Schema (draft 2020-12) generated from the Pydantic models. It starts no process and
 writes no file; an unknown kind exits 2. For a document NetBench writes, every field is required,

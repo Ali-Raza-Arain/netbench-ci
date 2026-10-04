@@ -56,6 +56,8 @@ netbench-ci/
 │   ├── safety.py                 # privilege/capability checks, opt-in policy, plan validation
 │   ├── resources.py              # ResourceTracker (LIFO, idempotent), signal handling
 │   ├── runner.py                 # orchestrator: lifecycle of a run
+│   ├── baselines.py              # save, list, find baselines by name or path
+│   ├── workspace.py              # default workdir, who may write there
 │   ├── stats.py                  # median, quantiles, IQR, CV, MAD, seeded bootstrap
 │   ├── adapters/
 │   │   ├── __init__.py
@@ -181,9 +183,11 @@ Rules:
 ## 6. Dependency rules (layering)
 
 ```
-cli ──► runner, compare, report, doctor, results.io, scenario
+cli ──► runner, compare, report, doctor, baselines, results.io, scenario
 runner ──► adapters.base/registry, resources, safety, environment, stats, results.models, results.io,
-           scenario, procs, fsread, logsetup, errors, exit_codes
+           scenario, procs, fsread, logsetup, errors, exit_codes, workspace
+baselines ──► results.io, results.models, issues, errors, workspace
+workspace ──► errors
 adapters/* ──► adapters.base, procs, fsread, toolversions, packets, resources, doctor (probe reuses its checks), scenario (types)
 compare ──► stats, results.models
 report ──► results.models

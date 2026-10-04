@@ -294,7 +294,7 @@ for the owner.
 - **Acceptance:** same input gives an identical CI across runs and Python versions 3.11–3.13
   (pin the expected numbers in a test). Performance within NFR-PERF-002.
 
-### [ ] T3.2 Baseline save/list/show
+### [x] T3.2 Baseline save/list/show
 - **Depends:** T1.7 · **Covers:** FR-BASE-001..003
 - **Acceptance:** refuses failed results and overwrite without `--force`. Name validation.
   Resolves a name or path.

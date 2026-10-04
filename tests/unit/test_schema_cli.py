@@ -16,7 +16,16 @@ from netbench_ci import cli
 
 SCHEMAS = RESULTS / "schema"
 SCENARIOS = Path(__file__).parents[1] / "fixtures" / "scenarios"
-KINDS = ["result", "baseline", "comparison", "scenario", "doctor", "validation", "plan"]
+KINDS = [
+    "result",
+    "baseline",
+    "comparison",
+    "scenario",
+    "doctor",
+    "validation",
+    "plan",
+    "baseline_list",
+]
 
 
 def schema_of(kind: str, capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
@@ -83,6 +92,7 @@ def test_unknown_kind_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> No
         ("doctor", "doctor-v1.json"),
         ("validation", "validation-v1.json"),
         ("plan", "plan-v1.json"),
+        ("baseline_list", "baseline-list-v1.json"),
     ],
 )
 def test_fixtures_validate_against_the_exported_schema(

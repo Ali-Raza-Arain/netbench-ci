@@ -90,6 +90,16 @@ def test_stats_is_pure() -> None:
     }  # fmt: skip
 
 
+def test_baselines_cannot_start_a_process() -> None:
+    path = SRC / "baselines.py"
+    assert "netbench_ci.procs" not in internal_modules(path)
+    assert "subprocess" not in {name.split(".")[0] for name in imports_of(path)}
+
+
+def test_workspace_imports_only_errors() -> None:
+    assert internal_modules(SRC / "workspace.py") <= {"netbench_ci.errors"}
+
+
 def test_issues_imports_only_errors() -> None:
     assert internal_modules(SRC / "issues.py") <= {"netbench_ci.errors"}
 

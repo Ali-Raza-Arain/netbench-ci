@@ -474,6 +474,31 @@ def plan_document() -> Doc:
     }  # fmt: skip
 
 
+def baseline_list() -> Doc:
+    return {
+        "kind": "netbench.baseline_list",
+        "schema_version": "1.0",
+        "baselines": [
+            {
+                "name": "broken",
+                "status": "invalid",
+                "reason": "JSON: line 1, column 3: Expecting property name",
+                "saved_at": None,
+                "scenario": None,
+                "backend": None,
+            },
+            {
+                "name": "main",
+                "status": "ok",
+                "reason": None,
+                "saved_at": "2026-11-15T10:20:00.000Z",
+                "scenario": "micro-xdp-parse-drop",
+                "backend": "bpf_test_run",
+            },
+        ],
+    }
+
+
 def newer_minor(success: Doc) -> Doc:
     doc = copy.deepcopy(success)
     doc["schema_version"] = "1.9"
@@ -504,6 +529,7 @@ def build_fixtures() -> dict[str, str]:
         "doctor-v1.json": _as_written(doctor_report()),
         "validation-v1.json": _as_written(validation_report(success)),
         "plan-v1.json": _as_written(plan_document()),
+        "baseline-list-v1.json": _as_written(baseline_list()),
         "result-v1-newer-minor.json": _raw(newer_minor(success)),
         "result-v2-unknown-major.json": _raw(
             {

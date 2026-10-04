@@ -1,0 +1,22 @@
+{
+  "kind": "netbench.baseline_list",
+  "schema_version": "1.0",
+  "baselines": [
+    {
+      "name": "broken",
+      "status": "invalid",
+      "reason": "JSON: line 1, column 3: Expecting property name",
+      "saved_at": null,
+      "scenario": null,
+      "backend": null
+    },
+    {
+      "name": "main",
+      "status": "ok",
+      "reason": null,
+      "saved_at": "2026-11-15T10:20:00.000Z",
+      "scenario": "micro-xdp-parse-drop",
+      "backend": "bpf_test_run"
+    }
+  ]
+}

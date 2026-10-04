@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "BaselineEntry": {
+      "additionalProperties": false,
+      "description": "One line of ``netbench baseline list``. A broken file says why, and has no details.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "invalid"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "saved_at": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Saved At"
+        },
+        "scenario": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scenario"
+        },
+        "backend": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Backend"
+        }
+      },
+      "required": [
+        "name",
+        "status",
+        "reason",
+        "saved_at",
+        "scenario",
+        "backend"
+      ],
+      "title": "BaselineEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``netbench baseline list --json`` (RESULT_SCHEMA § 3).",
+  "properties": {
+    "kind": {
+      "const": "netbench.baseline_list",
+      "default": "netbench.baseline_list",
+      "title": "Kind",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "pattern": "^\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "baselines": {
+      "items": {
+        "$ref": "#/$defs/BaselineEntry"
+      },
+      "title": "Baselines",
+      "type": "array"
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "baselines"
+  ],
+  "title": "BaselineList",
+  "type": "object"
+}

@@ -31,6 +31,7 @@ from netbench_ci.results.models import CheckResult, Result
 from netbench_ci.runner import Host, RunOptions, execute, prepare, redact_argv
 from netbench_ci.safety import PRIVILEGES_CHECK_ID, Grants
 from netbench_ci.scenario import LoadedScenario, Overrides, load_scenario
+from netbench_ci.workspace import foreign_owner
 
 FS = Path(__file__).parents[1] / "fixtures" / "fs"
 RUN_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
@@ -702,7 +703,7 @@ def test_under_sudo_the_invoking_users_workdir_is_fine(
 def test_who_may_own_the_workdir(
     owner: int, euid: int, sudo_uid: int | None, foreign: bool
 ) -> None:
-    assert runner.foreign_owner(owner, euid=euid, sudo_uid=sudo_uid) is foreign
+    assert foreign_owner(owner, euid=euid, sudo_uid=sudo_uid) is foreign
 
 
 # --- the CPU -------------------------------------------------------------------------------------
@@ -1926,6 +1927,19 @@ def test_it_refuses_nothing_when_the_workdir_does_not_exist_yet(
     assert not (tmp_path / "work").exists()
 
     assert run(scenario, tmp_path).exit_code == ExitCode.OK
+
+
+def test_an_object_outside_the_working_directory_leaks_no_path(tmp_path: Path) -> None:
+    # A relative path from here to there would spell out the home directory. The hash identifies it.
+    (tmp_path / "x.bpf.o").write_bytes(b"\x7fELF" + b"\0" * 16)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    loaded = scenario_from(tmp_path, SCENARIO + "program:\n  object: x.bpf.o\n  name: p\n")
+
+    outcome = run(loaded, tmp_path, host=fake_host(cwd=lambda: elsewhere))
+
+    assert outcome.result.program is not None
+    assert outcome.result.program.object_path == "x.bpf.o"
 
 
 def test_the_object_path_is_relative_to_the_working_directory(tmp_path: Path) -> None:

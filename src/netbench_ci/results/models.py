@@ -705,13 +705,14 @@ class ComparisonPolicy(_Section):
 
 
 class Mismatch(_Section):
-    """One field that differs between baseline and current."""
+    """One field that differs between baseline and current. A value missing on one side says why."""
 
     field: str
     baseline: Any  # Any: the compared field's JSON value, or null when missing on that side
     current: Any  # Any: as above
     severity: Literal["blocking", "strict", "warn", "info"]
     allowed: bool
+    reason: str | None
 
 
 class Compatibility(_Section):

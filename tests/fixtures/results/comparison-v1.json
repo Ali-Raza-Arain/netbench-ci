@@ -52,7 +52,8 @@
         "baseline": "6.8.0-45-generic",
         "current": "6.12.1",
         "severity": "strict",
-        "allowed": true
+        "allowed": true,
+        "reason": null
       },
       {
         "field": "environment.cpu.governors",
@@ -63,7 +64,8 @@
           "performance": "0-15"
         },
         "severity": "warn",
-        "allowed": false
+        "allowed": false,
+        "reason": null
       }
     ]
   },

@@ -303,7 +303,7 @@
     },
     "Mismatch": {
       "additionalProperties": false,
-      "description": "One field that differs between baseline and current.",
+      "description": "One field that differs between baseline and current. A value missing on one side says why.",
       "properties": {
         "field": {
           "title": "Field",
@@ -328,6 +328,17 @@
         "allowed": {
           "title": "Allowed",
           "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
         }
       },
       "required": [
@@ -335,7 +346,8 @@
         "baseline",
         "current",
         "severity",
-        "allowed"
+        "allowed",
+        "reason"
       ],
       "title": "Mismatch",
       "type": "object"

@@ -314,6 +314,7 @@ def comparison(success: Doc) -> Doc:
                     "current": "6.12.1",
                     "severity": "strict",
                     "allowed": True,
+                    "reason": None,
                 },
                 {
                     "field": "environment.cpu.governors",
@@ -321,6 +322,7 @@ def comparison(success: Doc) -> Doc:
                     "current": {"performance": "0-15"},
                     "severity": "warn",
                     "allowed": False,
+                    "reason": None,
                 },
             ],
         },

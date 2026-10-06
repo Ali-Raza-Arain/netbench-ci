@@ -284,10 +284,10 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
     "bootstrap": { "resamples": 2000, "seed": 20261030, "confidence": 0.95 }
   },
   "compatibility": {
-    "status": "compatible",
+    "status": "compatible_with_warnings",
     "mismatches": [
-      { "field": "environment.kernel.release", "baseline": "6.8.0-45-generic", "current": "6.12.1", "severity": "strict", "allowed": true },
-      { "field": "environment.cpu.governors", "baseline": {"powersave": "0-15"}, "current": {"performance": "0-15"}, "severity": "warn", "allowed": false }
+      { "field": "environment.kernel.release", "baseline": "6.8.0-45-generic", "current": "6.12.1", "severity": "strict", "allowed": true, "reason": null },
+      { "field": "environment.cpu.governors", "baseline": {"powersave": "0-15"}, "current": {"performance": "0-15"}, "severity": "warn", "allowed": false, "reason": null }
     ]
   },
   "metrics": [
@@ -314,7 +314,8 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
 ```
 
 - `compatibility.status`: `compatible` | `compatible_with_warnings` | `incompatible`.
-  `incompatible` → every gating metric is `inconclusive`.
+  `incompatible` → every gating metric is `inconclusive`. `mismatches[].reason` says why a value is missing on
+  one side, from that side's `collection_errors`, for example `current: cpufreq not available`.
 - `metrics[].verdict`: `pass` | `regression` | `improvement` | `inconclusive` | `error` | `info`
   (`info` for non-gating metrics).
 - `verdict` (overall): precedence `error` > `regression` > `inconclusive` > `improvement` > `pass`.

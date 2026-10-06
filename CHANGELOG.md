@@ -73,6 +73,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   terminal. `--dry-run`, which will show this, does not exist yet.
 - Internal: per-metric statistics summaries: median, mean, standard deviation, quartiles, IQR, MAD and
   CV, with outliers reported by index and never removed. Empty lists, NaN and infinity are refused.
+- Internal: the compatibility check between two results, as one table: blocking and strict differences make them
+  incompatible, a strict one can be allowed, and everything stays reported. `netbench compare`, which will use
+  it, does not exist yet.
 - Internal: the bootstrap interval of the relative median difference (2000 resamples, fixed seed). The same
   values give the same interval on any Python version.
 - Internal: the run engine. It refuses a run before any side effect when something is missing, pins the

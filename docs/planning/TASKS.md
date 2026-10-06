@@ -299,7 +299,7 @@ for the owner.
 - **Acceptance:** refuses failed results and overwrite without `--force`. Name validation.
   Resolves a name or path.
 
-### [ ] T3.3 Compatibility evaluator
+### [x] T3.3 Compatibility evaluator
 - **Depends:** T1.7 · **Covers:** FR-CMP-002, FR-CMP-003, NFR-REP-003
 - **Do:** apply the table in [METHODOLOGY § 5](../engineering/BENCHMARK_METHODOLOGY.md#5-compatibility-rules)
   as data (one table in code, not scattered `if`s).

@@ -147,10 +147,17 @@ Evaluated before any metric verdict (FR-CMP-002). Field names below are what
 | `virtualization` | strict | `incompatible` unless allowed |
 | `cpu.affinity`, `cpu.smt_active`, `cpu.boost`, `cpu.governors`, `cpu.logical_count` | warn | Shown |
 | `security.mitigations`, `kernel.cmdline`, `bpf.jit_harden`, `bpf.stats_enabled` | warn | Shown |
-| `tools.*`, `backend.adapter_version`, `os.distro_version`, netbench major.minor | warn | Shown |
-| `python.*`, `memory.total_bytes`, `load_avg`, `hostname`, labels | info | JSON only, or with `-v` |
+| `tools.*`, `backend.adapter_version`, `os.distro_version`, `tool.version` (major.minor) | warn | Shown |
+| `python.*`, `memory.total_bytes`, `load_avg`, `hostname`, `labels.*` | info | JSON only, or with `-v` |
 
-Missing on one side (`null`): treated as a mismatch at the same severity, with the reason shown.
+Missing on one side (`null`): treated as a mismatch at the same severity, with the reason shown. Missing on
+both sides: no mismatch.
+
+`--allow-mismatch` takes these names, also with the `environment.` prefix that reports show. `tools.*` allows
+the whole family, `tools.bpftool` one member. A blocking field or an unknown name is exit 2, so a typo cannot
+leave someone believing a mismatch was allowed. A metric whose `unit` or `direction` changed is reported as
+`metrics.<case>.<metric>.unit`: that metric is `error`, and the status is `incompatible` as for any blocking
+mismatch, since the numbers now mean something else. Other environment fields are not compared.
 
 Status: any non-allowed `strict` or any `blocking` mismatch → `incompatible`. Otherwise
 `compatible_with_warnings` if there is any `warn` or allowed mismatch, else `compatible`.

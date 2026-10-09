@@ -6,6 +6,7 @@ fields, for example that a metric which is not ``available`` carries no numbers 
 """
 
 import math
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 
@@ -16,6 +17,7 @@ from pydantic import (
     Field,
     PlainValidator,
     StringConstraints,
+    ValidationError,
     ValidationInfo,
     WithJsonSchema,
     model_validator,
@@ -426,6 +428,26 @@ class ResultScenario(_Section):
     comparability_sha256: Sha256
     normalized: dict[str, Any]  # Any: the normalized scenario as JSON (SCENARIO_SPEC § 3)
 
+    @model_validator(mode="after")
+    def _compare_can_use_it(self, info: ValidationInfo) -> Self:
+        """``compare`` reads these three, so a damaged file must fail here, with its field path."""
+        metrics = self.normalized.get("metrics")
+        if not isinstance(metrics, list) or not all(isinstance(name, str) for name in metrics):
+            raise ValueError("normalized.metrics must be a list of metric names")
+        thresholds = self.normalized.get("thresholds")
+        if not isinstance(thresholds, dict) or "default" not in thresholds:
+            raise ValueError("normalized.thresholds must have a default")
+        for name, threshold in thresholds.items():
+            try:
+                ThresholdPolicy.model_validate(threshold, context=info.context)
+            except ValidationError as err:
+                raise ValueError(f"normalized.thresholds.{name} is not usable") from err
+        try:
+            NoisePolicy.model_validate(self.normalized.get("noise"), context=info.context)
+        except ValidationError as err:
+            raise ValueError("normalized.noise is not usable") from err
+        return self
+
 
 class ResultProgram(_Section):
     """``result.program``."""
@@ -480,9 +502,15 @@ class Metric(_Section):
     method: str
     status: Literal["available", "unsupported", "unavailable", "invalid", "error"]
     reason: str | None
-    warmup_values: list[MetricValue]
-    values: list[MetricValue]
+    # The limits of run.warmup_samples and run.samples: a huge file must not mean a huge bootstrap.
+    warmup_values: list[MetricValue] = Field(max_length=100)
+    values: list[MetricValue] = Field(max_length=1000)
     summary: MetricSummary | None
+
+    @property
+    def is_primary(self) -> bool:
+        """Whether this metric can gate (FR-CMP-009)."""
+        return not self.derived and self.direction != "informational"
 
     @model_validator(mode="after")
     def _status_rules(self) -> Self:
@@ -523,6 +551,13 @@ class Case(_Section):
     packet_size: int
     checks: list[CaseCheck]
     metrics: list[Metric]
+
+    @model_validator(mode="after")
+    def _metric_names_are_unique(self) -> Self:
+        names = [metric.name for metric in self.metrics]
+        if len(set(names)) != len(names):
+            raise ValueError(f"case {self.name}: a metric name appears more than once")
+        return self
 
 
 class RawOutput(_Section):
@@ -603,13 +638,21 @@ class Result(_Section):
     cleanup: CleanupReport
 
     @model_validator(mode="after")
-    def _success_rules(self) -> Self:
+    def _case_rules(self) -> Self:
+        names = [case.name for case in self.cases]
+        if len(set(names)) != len(names):
+            raise ValueError("a case name appears more than once")
         if self.run.status != "success":
             return self
         if not self.cases:
             raise ValueError("a successful run has at least one case")
         if any(check.status == "fail" for case in self.cases for check in case.checks):
             raise ValueError("a successful run cannot have a failed check")
+        for case in self.cases:
+            held = {metric.name for metric in case.metrics}
+            for name in self.scenario.normalized["metrics"]:
+                if name not in held:
+                    raise ValueError(f"case {case.name} lacks the selected metric {name}")
         return self
 
 
@@ -747,6 +790,45 @@ class MetricComparison(_Section):
     verdict: Literal["pass", "regression", "improvement", "inconclusive", "error", "info"]
     reasons: list[str]
 
+    @model_validator(mode="after")
+    def _verdict_fits_gating(self) -> Self:
+        if self.gating and self.verdict == "info":
+            raise ValueError("a gating metric needs a verdict other than info")
+        if not self.gating and self.verdict not in ("info", "error"):
+            raise ValueError(f"a metric that does not gate cannot be {self.verdict}")
+        return self
+
+
+OverallVerdict = Literal["error", "regression", "inconclusive", "improvement", "pass"]
+_VERDICT_PRECEDENCE: tuple[OverallVerdict, ...] = (
+    "error",
+    "regression",
+    "inconclusive",
+    "improvement",
+    "pass",
+)
+
+
+def overall_verdict(metric_verdicts: Iterable[str]) -> OverallVerdict:
+    """The verdict of a comparison (FR-CMP-008). With no gating metric: ``pass`` would be untrue."""
+    verdicts = set(metric_verdicts)
+    return next((v for v in _VERDICT_PRECEDENCE if v in verdicts), "inconclusive")
+
+
+def comparison_exit_code(verdict: OverallVerdict, *, allow_inconclusive: bool, judged: bool) -> int:
+    """The exit code a comparison must have (CLI_SPEC § 3.5).
+
+    ``--allow-inconclusive`` tolerates noise. If no metric gated, nothing was judged, and that
+    stays exit 5: a green check on nothing is what it must never become.
+    """
+    if verdict == "regression":
+        return 1
+    if verdict == "error":
+        return 4
+    if verdict == "inconclusive" and not (allow_inconclusive and judged):
+        return 5
+    return 0
+
 
 class Comparison(_Section):
     """``kind: netbench.comparison`` (RESULT_SCHEMA § 4)."""
@@ -760,9 +842,23 @@ class Comparison(_Section):
     policy: ComparisonPolicy
     compatibility: Compatibility
     metrics: list[MetricComparison]
-    verdict: Literal["error", "regression", "inconclusive", "improvement", "pass"]
+    verdict: OverallVerdict
     exit_code: int
     warnings: list[ResultWarning]
+
+    @model_validator(mode="after")
+    def _verdict_follows_the_metrics(self) -> Self:
+        expected = overall_verdict(metric.verdict for metric in self.metrics)
+        if self.verdict != expected:
+            raise ValueError(f"verdict {self.verdict} does not follow its metrics: {expected}")
+        code = comparison_exit_code(
+            self.verdict,
+            allow_inconclusive=self.policy.allow_inconclusive,
+            judged=any(metric.gating for metric in self.metrics),
+        )
+        if self.exit_code != code:
+            raise ValueError(f"exit code {self.exit_code} does not follow verdict {self.verdict}")
+        return self
 
 
 Document = (

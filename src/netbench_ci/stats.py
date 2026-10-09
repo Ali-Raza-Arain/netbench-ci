@@ -121,14 +121,15 @@ def relative_delta_interval(
         baseline_median = _resampled_median(baseline_data, draw)
         current_median = _resampled_median(current_data, draw)
         if baseline_median != 0:
-            deltas.append((current_median - baseline_median) / abs(baseline_median) * 100)
+            deltas.append((current_median - baseline_median) * 100 / abs(baseline_median))
     skipped = resamples - len(deltas)
     if skipped * 40 > resamples or len(deltas) < _MIN_DELTAS_FOR_THE_CUTS:
         return None
     if not all(map(math.isfinite, deltas)):
         return None
     cuts = statistics.quantiles(deltas, n=40, method="exclusive")
-    return cuts[0], cuts[38]
+    low, high = cuts[0], cuts[38]
+    return (low, high) if math.isfinite(low) and math.isfinite(high) else None
 
 
 def _resampled_median(data: Sequence[float], draw: Callable[[], float]) -> float:

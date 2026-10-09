@@ -171,7 +171,7 @@ def _mismatches_of(
 
 
 def _metric_mismatches(baseline: Result, current: Result) -> list[Mismatch]:
-    """A metric whose unit or direction changed now means something else. Always blocking."""
+    """A metric that changed what it is. Blocking if it can gate; a warning if it never does."""
     before = {
         (case.name, metric.name): metric for case in baseline.cases for metric in case.metrics
     }
@@ -181,9 +181,12 @@ def _metric_mismatches(baseline: Result, current: Result) -> list[Mismatch]:
             old = before.get((case.name, metric.name))
             if old is None:
                 continue  # missing on one side: BENCHMARK_METHODOLOGY § 4.2, rule 1
-            for key, was, now in (
-                ("unit", old.unit, metric.unit),
-                ("direction", old.direction, metric.direction),
+            meaning: Severity = "blocking" if old.is_primary or metric.is_primary else "warn"
+            for key, was, now, severity in (
+                ("unit", old.unit, metric.unit, meaning),
+                ("direction", old.direction, metric.direction, meaning),
+                ("derived", old.derived, metric.derived, meaning),
+                ("method", old.method, metric.method, "warn"),
             ):
                 if was != now:
                     found.append(
@@ -191,7 +194,7 @@ def _metric_mismatches(baseline: Result, current: Result) -> list[Mismatch]:
                             field=f"metrics.{case.name}.{metric.name}.{key}",
                             baseline=was,
                             current=now,
-                            severity="blocking",
+                            severity=severity,
                             allowed=False,
                             reason=None,
                         )

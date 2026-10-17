@@ -39,7 +39,7 @@ Caveats (also in BENCHMARK_METHODOLOGY):
   are optimistic compared with real traffic.
 - Excludes the driver, DMA, NIC, IRQ and NAPI costs. This is **program cost**, not throughput.
 - Integer-ns resolution. For programs under ~20 ns, quantization is 5% or more. Use
-  `regression_abs ≥ 1` ns and do not over-interpret sub-ns differences.
+  `regression_abs` above 1 ns, such as 1.5, if one step should not count, and do not over-interpret sub-ns differences.
 - Programs that rewrite packets may see their own output on later iterations. Verify behavior
   for such programs and document it in the scenario description.
 

@@ -25,7 +25,7 @@ in `stats.py` and `compare/` must implement exactly this. Change this document f
 | Speculative-execution mitigations | Kernel-path overhead differs | `security.mitigations` recorded (`warn`) |
 | Cold caches / first run | First samples slower | Warm-up samples, excluded from aggregates |
 | Thermal throttling | Slow drift within a run | `cpu.freq_mhz` start/end. Interleaved A/B (§ 6) cancels drift |
-| Measurement quantization (integer ns in test-run) | Coarse steps for fast programs | `regression_abs ≥ 1 ns`. See § 9 |
+| Measurement quantization (integer ns in test-run) | Coarse steps for fast programs | Set `regression_abs` above one step, such as 1.5 ns. See § 9 |
 | Tool and kernel versions | Different code paths | Recorded. Kernel `strict`, tools `warn` |
 
 ## 3. Measurement procedure (per run)
@@ -76,7 +76,7 @@ Inputs: baseline values `b`, current values `c`, direction, threshold
 
 ```
 Δ      = median(c) − median(b)
-Δ%     = Δ / |median(b)| × 100        (undefined if median(b) = 0)
+Δ%     = Δ × 100 / |median(b)|        (undefined if median(b) = 0)
 worse  = (direction == lower_is_better and Δ > 0) or (direction == higher_is_better and Δ < 0)
 better = the opposite non-zero case
 CI     = 95% bootstrap percentile interval of Δ% (§ 4.3)
@@ -84,15 +84,19 @@ CI     = 95% bootstrap percentile interval of Δ% (§ 4.3)
 
 Decision, in order. The first match wins:
 
-1. Metric status not `available` on either side → `error` if current errored, else
-   `inconclusive` (reason: missing on baseline/current).
+0. Either run did not succeed (`run.status`) → `error` on every row, gating or not, with no deltas: its numbers
+   must not be compared (FR-RUN-009), and a failed functional check leaves its metrics `available`.
+1. Metric status not `available` on either side → `error` if current has status `error` or `invalid`, else
+   `inconclusive` (reason: missing on baseline/current). A gating metric holding text, or numbers too extreme to
+   summarize, counts as not available.
+   1b. `unit`, `direction` or `derived` differs → `error`, with no deltas: the numbers now mean something else (§ 5).
 2. Compatibility `incompatible` → `inconclusive`.
 3. `n_b < min_samples` or `n_c < min_samples` → `inconclusive`.
 4. `cv_b > max_cv_pct` or `cv_c > max_cv_pct`, or a side has a `null` CV although its values differ
    (they cancel out to mean 0) → `inconclusive` (too noisy, or noise cannot be judged). An all-zero
    side has no noise and goes on to the next rules: a throughput that collapsed to 0 must still be a
    `regression`, not hidden as `inconclusive`.
-5. `median(b) = 0` → `inconclusive` (relative change undefined).
+5. `median(b) = 0` → `inconclusive` (relative change undefined). Also numbers too extreme to compute with.
 6. `worse` and `|Δ%| ≥ regression_pct` and `|Δ| ≥ regression_abs`:
    - CI lies entirely on the worse side of 0 → **`regression`**
    - otherwise → `inconclusive` ("exceeds threshold but not distinguishable from noise")
@@ -100,8 +104,14 @@ Decision, in order. The first match wins:
    better side of 0 → **`improvement`**
 8. Otherwise → **`pass`**.
 
-Non-gating metrics (derived or informational) get verdict `info` and never affect the overall
-verdict. Overall verdict precedence: `error` > `regression` > `inconclusive` > `improvement` > `pass`.
+`Δ` and the CV come from `values`, recomputed: a summary stored in a file is not trusted.
+
+A metric gates if it is primary (not derived, not informational) on **either** side and selected by **either**
+scenario's `metrics`. So a later file or release cannot turn a regression into `info` by changing a flag or dropping
+the metric: it becomes `error` or `inconclusive`. Other metrics get verdict `info` and never affect the overall
+verdict. They report deltas, without a CI. Overall verdict precedence: `error` > `regression` > `inconclusive` >
+`improvement` > `pass`. A comparison with no gating metric is `inconclusive`: `pass` would be a green check on nothing.
+It stays exit 5 even with `--allow-inconclusive`, which tolerates noise, not having judged nothing.
 
 ### 4.3 Bootstrap
 - Resamples: `B = 2000` (configurable later). RNG: `random.Random(20261030)`, a fixed, documented
@@ -125,8 +135,11 @@ verdict. Overall verdict precedence: `error` > `regression` > `inconclusive` > `
 
 ### 4.4 Why these choices
 - The **median** resists the occasional scheduler spike. The **CV gate** keeps verdicts from being
-  issued on noisy hosts. The **double threshold** (relative and absolute) avoids flagging 1 ns
-  quantization steps on tiny programs as 6% regressions. The **CI** requirement makes a
+  issued on noisy hosts. The **double threshold** (relative and absolute) can keep 1 ns quantization steps on tiny
+  programs from counting as 6% regressions: `[18]*10` to `[19]*10` is one step with a CI of no width, and the true
+  change could be 18.99 to 19.00. That needs `regression_abs` above one step, such as 1.5 ns. The default of 0 knows no
+  unit, so it catches them. A series of one-step changes then passes each time: that is the price, and a
+  baseline kept from before them still sees the sum. The **CI** requirement makes a
   threshold-crossing that is within noise come out `inconclusive` instead of a false failure.
 - Stdlib only (`statistics`, `random`): no SciPy dependency (ADR-0007).
 
@@ -138,8 +151,8 @@ Evaluated before any metric verdict (FR-CMP-002). Field names below are what
 | Field | Severity | Effect of mismatch |
 |---|---|---|
 | `schema_version` (major) | blocking | Comparison refused (exit 2) |
-| `scenario.comparability_sha256` | blocking | `incompatible`: all gating metrics `inconclusive`. Cannot be allowed |
-| metric `unit` / `direction` | blocking | That metric `error` |
+| `scenario.comparability_sha256` | blocking | `incompatible`: gating metrics `inconclusive`, unless rule 0, 1 or 1b already said `error`. Cannot be allowed |
+| metric `unit` / `direction` / `derived` | blocking if primary | That metric `error` |
 | `arch` | blocking | `incompatible` |
 | `kernel.release` | strict | `incompatible` unless allowed |
 | `cpu.model` | strict | `incompatible` unless allowed |
@@ -155,9 +168,12 @@ both sides: no mismatch.
 
 `--allow-mismatch` takes these names, also with the `environment.` prefix that reports show. `tools.*` allows
 the whole family, `tools.bpftool` one member. A blocking field or an unknown name is exit 2, so a typo cannot
-leave someone believing a mismatch was allowed. A metric whose `unit` or `direction` changed is reported as
-`metrics.<case>.<metric>.unit`: that metric is `error`, and the status is `incompatible` as for any blocking
-mismatch, since the numbers now mean something else. Other environment fields are not compared.
+leave someone believing a mismatch was allowed. Other environment fields are not compared.
+
+A metric whose `unit`, `direction` or `derived` flag changed is reported as `metrics.<case>.<metric>.unit`. If it is primary
+on either side this is blocking, and that metric is `error` (§ 4.2 rule 1b), since the numbers now mean something else. If
+not, it is a warning, so renaming a derived unit does not stop every comparison. A changed `method` is a warning:
+METRICS says methods must not be mixed, yet a change of wording must not stop a comparison. Read it when it appears.
 
 Status: any non-allowed `strict` or any `blocking` mismatch → `incompatible`. Otherwise
 `compatible_with_warnings` if there is any `warn` or allowed mismatch, else `compatible`.

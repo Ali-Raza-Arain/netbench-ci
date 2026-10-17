@@ -73,6 +73,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   terminal. `--dry-run`, which will show this, does not exist yet.
 - Internal: per-metric statistics summaries: median, mean, standard deviation, quartiles, IQR, MAD and
   CV, with outliers reported by index and never removed. Empty lists, NaN and infinity are refused.
+- Internal: the regression verdict for each metric: thresholds, noise, sample count and the interval, in a fixed order,
+  each with its reason. A failed run is never compared, and a metric cannot escape by changing a flag or leaving the
+  scenario. Result files are also checked for what a comparison needs: unique names, every selected metric, usable
+  thresholds, and at most 1,000 values. `netbench compare`, which will use this, does not exist yet.
 - Internal: the compatibility check between two results, as one table: blocking and strict differences make them
   incompatible, a strict one can be allowed, and everything stays reported. `netbench compare`, which will use
   it, does not exist yet.

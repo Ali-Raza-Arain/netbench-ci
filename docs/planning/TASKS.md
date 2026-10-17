@@ -306,7 +306,7 @@ for the owner.
 - **Acceptance:** blocking fields cannot be allowed. Strict fields can. Missing-on-one-side
   handling. Status calculation.
 
-### [ ] T3.4 Regression evaluator
+### [x] T3.4 Regression evaluator
 - **Depends:** T3.1, T3.3 · **Covers:** FR-CMP-004..009
 - **Do:** implement the decision list in [METHODOLOGY § 4.2](../engineering/BENCHMARK_METHODOLOGY.md#42-comparison-of-one-metric-for-one-case)
   exactly, in order, and attach a reason string for every verdict.

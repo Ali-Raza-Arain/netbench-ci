@@ -141,7 +141,7 @@ Per metric (or `default`):
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `regression_pct` | float > 0 | `5.0` | Relative change in the worse direction that counts as regression |
-| `regression_abs` | float ≥ 0 | `0` | Minimum absolute change (metric unit) that counts as regression |
+| `regression_abs` | float ≥ 0 | `0` | Minimum absolute change (metric unit) that counts as regression. Above one step (1.5 for integer ns) to ignore a single step |
 | `improvement_pct` | float > 0 \| null | `null` | If set, report `improvement` when better by at least this much |
 
 A regression requires **both** `|Δ%| ≥ regression_pct` and `|Δ| ≥ regression_abs` in the worse

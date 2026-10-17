@@ -189,7 +189,7 @@ runner ──► adapters.base/registry, resources, safety, environment, stats, 
 baselines ──► results.io, results.models, issues, errors, workspace
 workspace ──► errors
 adapters/* ──► adapters.base, procs, fsread, toolversions, packets, resources, doctor (probe reuses its checks), scenario (types)
-compare ──► stats, results.models, issues, errors
+compare ──► stats, results.models, issues, errors, exit_codes
 report ──► results.models
 stats, results.models ──► (stdlib, pydantic only)
 results.io ──► results.models, issues, errors

@@ -154,7 +154,7 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
 - **FR-CMP-003** `--allow-mismatch FIELD` (repeatable) MUST downgrade the listed mismatches to
   allowed. Allowed mismatches are still reported.
 - **FR-CMP-004** Thresholds come from the current result's scenario and MAY be overridden with
-  `--threshold METRIC=PCT[:ABS]`. A regression requires exceeding both the relative and the
+  `--threshold METRIC=PCT[:ABS]`. A regression requires reaching both the relative and the
   absolute threshold in the worse direction.
 - **FR-CMP-005** If the CV of either side exceeds `noise.max_cv_pct`, or cannot be computed although
   the values differ, that metric's verdict MUST be `inconclusive`.
@@ -165,8 +165,9 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
   relative delta, threshold, verdict and reasons.
 - **FR-CMP-008** Overall verdict precedence: `error` > `regression` > `inconclusive` >
   `improvement` > `pass`.
-- **FR-CMP-009** Only primary metrics (`derived: false`, direction not `informational`) produce
-  gating verdicts. Others are reported as `info`.
+- **FR-CMP-009** Only metrics that are primary (`derived: false`, direction not `informational`) on either
+  side and selected by either scenario produce gating verdicts. Others are reported as `info`. With no gating
+  metric the overall verdict is `inconclusive`, and exit 5 even with `--allow-inconclusive`.
 - **FR-CMP-010** Comparisons MUST be deterministic: same inputs give the same output. The
   bootstrap uses a fixed, documented seed.
 - **FR-CMP-011** `compare --output PATH` MUST write the comparison JSON.

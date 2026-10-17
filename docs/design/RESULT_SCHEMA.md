@@ -136,7 +136,10 @@ Field notes:
   `available`: `reason` is `null`, `values` is not empty, and `summary.n` equals its length.
 - `metrics[].values`: numbers, or text for a metric of unit `action` (`xdp_action`, values like
   `XDP_DROP`), never a mix. A text metric has `summary: null`. NaN and infinity are never valid. A finished
-  run in which a case has no selected metric with numbers is `failed` (FR-RUN-006).
+  run in which a case has no selected metric with numbers is `failed` (FR-RUN-006). At most 1,000 values and
+  100 warm-up values, the limits of `run.samples` and `run.warmup_samples`.
+- `cases[]`: names are unique, and so are metric names within a case. A `success` holds every metric its scenario
+  selects. `scenario.normalized` must have `metrics`, `thresholds` with `default`, and `noise`: `compare` uses them.
 - `summary.outliers`: indices into `values` beyond Tukey fences (1.5×IQR). Reported only, never removed.
 - `summary.cv_pct`: never negative. `null` when the mean is 0, with a `cv_undefined` entry in `warnings`
   naming the case and metric (BENCHMARK_METHODOLOGY § 4.1).
@@ -304,7 +307,7 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
       "rel_delta_ci95_pct": [5.56, 16.67],
       "threshold": { "regression_pct": 5.0, "regression_abs": 1.0, "improvement_pct": null },
       "verdict": "regression",
-      "reasons": ["worse by 11.11% (≥ 5.0%) and 2.0 ns (≥ 1.0 ns); CI excludes 0"]
+      "reasons": ["worse by 11.11% (≥ 5%) and 2 ns (≥ 1 ns); CI excludes 0"]
     }
   ],
   "verdict": "regression",
@@ -314,11 +317,14 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
 ```
 
 - `compatibility.status`: `compatible` | `compatible_with_warnings` | `incompatible`.
-  `incompatible` → every gating metric is `inconclusive`. `mismatches[].reason` says why a value is missing on
+  `incompatible` → gating metrics are `inconclusive`, unless rule 0, 1 or 1b of METHODOLOGY § 4.2 said `error`.
+  `mismatches[].reason` says why a value is missing on
   one side, from that side's `collection_errors`, for example `current: cpufreq not available`.
 - `metrics[].verdict`: `pass` | `regression` | `improvement` | `inconclusive` | `error` | `info`
-  (`info` for non-gating metrics).
-- `verdict` (overall): precedence `error` > `regression` > `inconclusive` > `improvement` > `pass`.
+  (`info` for non-gating metrics; `error` is possible on any row if a run failed).
+- `verdict` (overall): precedence `error` > `regression` > `inconclusive` > `improvement` > `pass`, over the
+  gating metrics; with none, `inconclusive`. A document whose verdict does not follow its metrics, or whose
+  `exit_code` does not follow its verdict, is refused.
 - `metrics[]`: `baseline` or `current` is `null` when the metric is missing on that side.
   `rel_delta_pct` is `null` when the baseline median is 0. `rel_delta_ci95_pct` is `null` when no
   interval exists. `threshold` is `null` for a non-gating metric.

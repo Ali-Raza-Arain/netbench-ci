@@ -361,6 +361,37 @@ def metric_changed(key: str, value: str) -> Result:
     return result_from(document)
 
 
+def test_a_primary_metric_marked_derived_on_one_side_is_blocking() -> None:
+    document = copy.deepcopy(SUCCESS)
+    document["cases"][0]["metrics"][0]["derived"] = True
+
+    mismatch = evaluate_compatibility(BASELINE, result_from(document)).mismatches[0]
+
+    assert mismatch.field == "metrics.udp-64.prog_ns_per_packet.derived"
+    assert mismatch.severity == "blocking"
+
+
+def test_a_derived_metric_that_changed_its_unit_is_only_a_warning() -> None:
+    # It gates nothing, and blocking could never be allowed: every comparison would stop.
+    document = copy.deepcopy(SUCCESS)
+    document["cases"][0]["metrics"][1]["unit"] = "kpps"
+
+    compatibility = evaluate_compatibility(BASELINE, result_from(document))
+
+    assert compatibility.status == "compatible_with_warnings"
+    assert compatibility.mismatches[0].severity == "warn"
+
+
+def test_a_changed_method_is_only_a_warning() -> None:
+    document = copy.deepcopy(SUCCESS)
+    document["cases"][0]["metrics"][0]["method"] = "reworded"
+
+    compatibility = evaluate_compatibility(BASELINE, result_from(document))
+
+    assert compatibility.status == "compatible_with_warnings"
+    assert compatibility.mismatches[0].field == "metrics.udp-64.prog_ns_per_packet.method"
+
+
 @pytest.mark.parametrize(
     ("key", "value"), [("unit", "ms"), ("direction", "higher_is_better")], ids=["unit", "direction"]
 )

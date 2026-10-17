@@ -185,7 +185,7 @@ def by_hand(baseline: list[float], current: list[float], resamples: int) -> tupl
         b_star = median(resampled(baseline))
         c_star = median(resampled(current))
         if b_star != 0:
-            deltas.append((c_star - b_star) / abs(b_star) * 100)
+            deltas.append((c_star - b_star) * 100 / abs(b_star))
     deltas.sort()
 
     def cut(index: int) -> float:
@@ -228,7 +228,7 @@ def test_it_is_what_statistics_quantiles_gives_on_the_resampled_differences() ->
     for _ in range(BOOTSTRAP_RESAMPLES):
         b_star = statistics.median([baseline[int(draw() * len(baseline))] for _ in baseline])
         c_star = statistics.median([current[int(draw() * len(current))] for _ in current])
-        deltas.append((c_star - b_star) / abs(b_star) * 100)
+        deltas.append((c_star - b_star) * 100 / abs(b_star))
     cuts = statistics.quantiles(deltas, n=40, method="exclusive")
 
     assert relative_delta_interval(SMOOTH_B, SMOOTH_C) == (cuts[0], cuts[38])
@@ -302,8 +302,8 @@ def test_fewer_than_39_resamples_cannot_reach_the_2_5_percent_cut(
 
 @pytest.mark.parametrize(
     ("baseline", "current"),
-    [([1e-300] * 5, [1e300] * 5), ([1e308] * 2, [1e308] * 2)],
-    ids=["overflow to infinity", "overflow to nan"],
+    [([1e-300] * 5, [1e300] * 5), ([1e308] * 2, [1e308] * 2), ([1.0] * 5, [1e305] * 5)],
+    ids=["overflow to infinity", "overflow to nan", "only the cut points overflow"],
 )
 def test_numbers_too_extreme_to_compare_have_no_interval(
     baseline: list[float], current: list[float]
@@ -332,6 +332,12 @@ def test_a_current_of_zeros_is_a_change_of_minus_100_percent() -> None:
 def test_empty_or_non_finite_input_is_refused(baseline: list[float], current: list[float]) -> None:
     with pytest.raises(ValueError, match="cannot summarize"):
         relative_delta_interval(baseline, current)
+
+
+def test_a_few_resamples_that_overflow_mean_no_interval() -> None:
+    # Under 2.5 % of the resamples overflow, too few to reach the cut points, which would look
+    # fine. NaN also breaks sorting, so they could even be wrong.
+    assert relative_delta_interval([1e308, 1e308] + [1.0] * 10, [1.0] * 12) is None
 
 
 def test_a_number_too_large_for_a_float_is_refused() -> None:

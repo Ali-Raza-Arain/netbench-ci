@@ -340,7 +340,7 @@ def comparison(success: Doc) -> Doc:
                 "rel_delta_ci95_pct": [5.56, 16.67],
                 "threshold": threshold,
                 "verdict": "regression",
-                "reasons": ["worse by 11.11% (≥ 5.0%) and 2.0 ns (≥ 1.0 ns); CI excludes 0"],
+                "reasons": ["worse by 11.11% (≥ 5%) and 2 ns (≥ 1 ns); CI excludes 0"],
             },
             {
                 "case": "udp-64",

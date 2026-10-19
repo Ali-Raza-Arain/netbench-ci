@@ -1,6 +1,8 @@
 """Command-line entry point for ``netbench``."""
 
 import argparse
+import contextlib
+import io
 import json
 import logging
 import os
@@ -10,15 +12,16 @@ import tempfile
 import traceback
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TextIO, cast
 
 from netbench_ci import __version__
-from netbench_ci.errors import InputError, NetbenchError
-from netbench_ci.exit_codes import ExitCode
+from netbench_ci.errors import HostEnvironmentError, InputError, NetbenchError
+from netbench_ci.exit_codes import ExitCode, most_severe
 from netbench_ci.logsetup import LEVELS, configure_logging, use_color
 from netbench_ci.workspace import DEFAULT_WORKDIR
 
 if TYPE_CHECKING:
+    from netbench_ci.results.models import Result
     from netbench_ci.scenario import LoadedScenario
 
 Handler = Callable[[argparse.Namespace], int]
@@ -71,6 +74,12 @@ BASELINE_SHOW_EPILOG = """\
 examples:
   netbench baseline show main
   netbench baseline show ./some-result.json --json
+"""
+COMPARE_EPILOG = """\
+examples:
+  netbench compare --baseline main --current .netbench/results/current.json
+  netbench compare --baseline ./old.json --current new.json --threshold prog_ns_per_packet=5:1.5
+  netbench compare --baseline main --current new.json --allow-mismatch kernel.release --json
 """
 SCHEMA_KINDS = (
     "result",
@@ -140,6 +149,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_global_options(schema, suppress_defaults=True)
     schema.set_defaults(handler=_schema)
     _add_baseline_commands(commands)
+    _add_compare_command(commands)
     return parser
 
 
@@ -198,6 +208,51 @@ def _add_baseline_commands(
     show.set_defaults(handler=_baseline_show)
 
 
+def _add_compare_command(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    compare = commands.add_parser(
+        "compare",
+        help="compare a result against a baseline and give a verdict",
+        description="Check that two results can be compared, then judge every metric that gates. "
+        "Runs nothing, and writes a file only with --output. Exit 0 pass or improvement, "
+        "1 regression, 2 invalid input, 4 comparison error, 5 inconclusive.",
+        epilog=COMPARE_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    compare.add_argument(
+        "--baseline", required=True, metavar="NAME|PATH", help="a baseline name or a file path"
+    )
+    compare.add_argument(
+        "--current", required=True, type=Path, metavar="PATH", help="the result to judge"
+    )
+    compare.add_argument(
+        "--allow-mismatch",
+        action="append",
+        default=[],
+        metavar="FIELD",
+        help="accept a difference in this field, e.g. kernel.release; it stays reported",
+    )
+    compare.add_argument(
+        "--threshold",
+        action="append",
+        default=[],
+        metavar="METRIC=PCT[:ABS]",
+        help="override a metric's regression threshold, or default's",
+    )
+    compare.add_argument(
+        "--allow-inconclusive",
+        action="store_true",
+        help="exit 0, with a warning, when the result is inconclusive",
+    )
+    compare.add_argument(
+        "--output", type=Path, metavar="PATH", help="also write the comparison JSON to PATH"
+    )
+    compare.add_argument("--json", action="store_true", help="print the comparison as JSON")
+    _add_global_options(compare, suppress_defaults=True)
+    compare.set_defaults(handler=_compare)
+
+
 def _add_global_options(parser: argparse.ArgumentParser, *, suppress_defaults: bool) -> None:
     """Add the options accepted both before and after the command name.
 
@@ -249,6 +304,20 @@ def main(argv: list[str] | None = None) -> int:
     This is the only place that maps errors to exit codes. A traceback is never printed: an
     unexpected exception is written to a crash log whose path is shown instead.
     """
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        # A locale without these characters gets them escaped. It must not change an exit code.
+        sys.stdout.reconfigure(errors="backslashreplace")
+    try:
+        return _main(argv)
+    finally:
+        # Python flushes stderr again at exit, and a failure there would be exit 120.
+        try:
+            sys.stderr.flush()
+        except OSError:
+            _discard(sys.stderr)
+
+
+def _main(argv: list[str] | None) -> int:
     parser = build_parser()
     try:
         args = parser.parse_args(argv)
@@ -283,7 +352,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         _print_error(err.message, err.hint)
         return err.exit_code
     except KeyboardInterrupt:
-        print("interrupted", file=sys.stderr)
+        _print_err("interrupted")
         return ExitCode.INTERRUPTED
     except Exception as err:
         # Debug level: the console shows it only at -vv; a --log-file always gets it.
@@ -299,10 +368,44 @@ def _dispatch(args: argparse.Namespace) -> int:
         return ExitCode.INTERNAL_ERROR
 
 
+def _discard(stream: TextIO) -> None:
+    """Point a standard stream at /dev/null: Python flushes it again at exit."""
+    os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+
+
+def _print_out(text: str) -> None:
+    """Print to stdout. A reader that went away (``| head``) must not change the exit code.
+
+    Raises:
+        HostEnvironmentError: exit 3: stdout cannot be written for any other reason.
+    """
+    try:
+        print(text, end="", flush=True)
+    except OSError as err:
+        _discard(sys.stdout)
+        if not isinstance(err, BrokenPipeError):
+            raise HostEnvironmentError(
+                f"cannot write to standard output: {err.strerror or err}"
+            ) from err
+
+
+def _print_json(text: str) -> None:
+    """Print one JSON document. It is UTF-8 whatever the locale says (RESULT_SCHEMA § 1)."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+    _print_out(f"{text}\n")
+
+
+def _print_err(text: str) -> None:
+    """Print to stderr. Not being able to must not change the exit code."""
+    with contextlib.suppress(OSError):
+        print(text, file=sys.stderr)
+
+
 def _print_error(message: str, hint: str | None) -> None:
-    print(f"error: {message}", file=sys.stderr)
+    _print_err(f"error: {message}")
     if hint:
-        print(f"hint: {hint}", file=sys.stderr)
+        _print_err(f"hint: {hint}")
 
 
 def _write_crash_log(err: BaseException) -> Path | None:
@@ -328,11 +431,9 @@ def _doctor(args: argparse.Namespace) -> int:
         doctor.CheckContext.from_host(), backend=args.backend, strict=args.strict
     )
     if args.json:
-        print(report.to_json())
+        _print_json(report.to_json())
     else:
-        print(
-            doctor.render_text(report, color=use_color(sys.stdout, disabled=args.no_color)), end=""
-        )
+        _print_out(doctor.render_text(report, color=use_color(sys.stdout, disabled=args.no_color)))
     return report.exit_code
 
 
@@ -364,7 +465,7 @@ def _validate(args: argparse.Namespace) -> int:
             warnings=[],
             errors=errors,
         )
-        print(report.to_json())
+        _print_json(report.to_json())
         return err.exit_code
 
     for warning in loaded.warnings:
@@ -379,9 +480,9 @@ def _validate(args: argparse.Namespace) -> int:
             warnings=list(loaded.warnings),
             errors=[],
         )
-        print(report.to_json())
+        _print_json(report.to_json())
     else:
-        print(_validation_text(loaded), end="")
+        _print_out(_validation_text(loaded))
     return ExitCode.OK
 
 
@@ -416,7 +517,9 @@ def _schema(args: argparse.Namespace) -> int:
         from netbench_ci.results.models import DOCUMENT_MODELS
 
         schema = DOCUMENT_MODELS[f"netbench.{args.kind}"].model_json_schema(mode="serialization")
-    print(json.dumps({"$schema": JSON_SCHEMA_DIALECT, **schema}, indent=2, ensure_ascii=False))
+    _print_json(
+        json.dumps({"$schema": JSON_SCHEMA_DIALECT, **schema}, indent=2, ensure_ascii=False)
+    )
     return ExitCode.OK
 
 
@@ -426,7 +529,7 @@ def _baseline_save(args: argparse.Namespace) -> int:
     from netbench_ci.issues import printable
 
     _, path = save_baseline(args.result, args.name, args.workdir, force=args.force)
-    print(f"Baseline {args.name} saved: {printable(str(path))}")
+    _print_out(f"Baseline {args.name} saved: {printable(str(path))}\n")
     return ExitCode.OK
 
 
@@ -436,9 +539,9 @@ def _baseline_list(args: argparse.Namespace) -> int:
 
     listing = list_baselines(args.workdir)
     if args.json:
-        print(listing.to_json())
+        _print_json(listing.to_json())
     else:
-        print(render_list_text(listing, args.workdir), end="")
+        _print_out(render_list_text(listing, args.workdir))
     return ExitCode.OK
 
 
@@ -448,10 +551,72 @@ def _baseline_show(args: argparse.Namespace) -> int:
 
     found = resolve_baseline(args.reference, args.workdir)
     if args.json:
-        print(found.document.to_json())
+        _print_json(found.document.to_json())
     else:
-        print(render_text(found), end="")
+        _print_out(render_text(found))
     return ExitCode.OK
+
+
+def _is_one_of(path: Path, *others: Path) -> bool:
+    """Whether ``path`` leads to one of ``others``. Handles links, loops and a removed cwd."""
+    try:
+        return os.path.realpath(path) in {os.path.realpath(other) for other in others}
+    except OSError:
+        return False
+
+
+def _code_of_step(step: Callable[[], None]) -> ExitCode:
+    """Run a step after the verdict. If it fails, it must not hide the verdict or the next step."""
+    try:
+        step()
+    except HostEnvironmentError as err:
+        _print_error(err.message, err.hint)
+        return err.exit_code
+    return ExitCode.OK
+
+
+def _compare(args: argparse.Namespace) -> int:
+    """Compare a result with a baseline. The exit code is the verdict's (CLI_SPEC § 3.5)."""
+    from netbench_ci.baselines import resolve_baseline  # lazy imports: pydantic is slow to import
+    from netbench_ci.compare.comparison import compare_results
+    from netbench_ci.issues import printable
+    from netbench_ci.report.text import render_comparison
+    from netbench_ci.results.io import check_writable, load_document, save_document
+    from netbench_ci.workspace import portable_from_here
+
+    if args.output is not None:
+        check_writable(args.output)
+    found = resolve_baseline(args.baseline, args.workdir)
+    if args.output is not None and _is_one_of(args.output, found.path, args.current):
+        raise InputError(
+            f"--output {printable(str(args.output))} is one of the files being compared",
+            hint="choose another path, so the input is not overwritten",
+        )
+    current = load_document(
+        args.current, expect=["netbench.result"], source=printable(str(args.current))
+    )
+    comparison = compare_results(
+        found.result,
+        cast("Result", current),
+        baseline_ref=found.name or printable(portable_from_here(found.path)),
+        current_ref=printable(portable_from_here(args.current)),
+        allow_mismatch=args.allow_mismatch,
+        thresholds=args.threshold,
+        allow_inconclusive=args.allow_inconclusive,
+    )
+    for warning in comparison.warnings:
+        logger.warning("%s", warning.message)
+
+    def show() -> None:
+        if args.json:
+            _print_json(comparison.to_json())
+        else:
+            _print_out(render_comparison(comparison, verbose=args.verbose > 0))
+
+    codes = [ExitCode(comparison.exit_code), _code_of_step(show)]
+    if args.output is not None:
+        codes.append(_code_of_step(lambda: save_document(comparison, args.output)))
+    return most_severe(codes)
 
 
 if __name__ == "__main__":

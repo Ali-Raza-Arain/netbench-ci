@@ -24,7 +24,7 @@ from netbench_ci.results.models import (
     Result,
     format_timestamp,
 )
-from netbench_ci.workspace import check_workdir, portable_path
+from netbench_ci.workspace import check_workdir, portable_from_here
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +93,7 @@ def save_baseline(
         name=name,
         saved_at=format_timestamp(now()),
         saved_by_tool_version=__version__,
-        source_path=printable(portable_path(result_path, Path.cwd())),
+        source_path=printable(portable_from_here(result_path)),
         result=result,
     )
     save_document(envelope, target)

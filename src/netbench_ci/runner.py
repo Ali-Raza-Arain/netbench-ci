@@ -48,7 +48,7 @@ from netbench_ci.resources import (
     final_exit_code,
     signal_policy,
 )
-from netbench_ci.results.io import default_result_path, save_document
+from netbench_ci.results.io import check_writable, default_result_path, save_document
 from netbench_ci.results.models import (
     Case,
     CaseCheck,
@@ -236,7 +236,7 @@ def execute(
     _check_labels(options.labels)
     check_workdir(options.workdir, euid=host.euid(), environ=host.environ)
     # The file name needs the start time, which must not include waiting for an answer below.
-    _check_result_path(options.output or options.workdir / "results" / "result.json")
+    check_writable(options.output or options.workdir / "results" / "result.json")
     cpu = scenario.normalized.run.cpu
     with _pinned(cpu, host):
         # Last of the refusals: nobody should answer a question and then be refused anyway.
@@ -291,25 +291,6 @@ def _check_labels(labels: Mapping[str, str]) -> None:
         raise InputError("invalid --label", hint=hint) from err
     except UnicodeEncodeError as err:
         raise InputError("invalid --label: the value is not valid UTF-8", hint=hint) from err
-
-
-def _check_result_path(path: Path) -> None:
-    """Find out before the run, not after it, that the result could not be written. Only reads."""
-    hint = "check that the directory exists or can be created, and is writable"
-    try:
-        if path.is_dir():
-            raise HostEnvironmentError(f"cannot write {path}: it is a directory", hint=hint)
-        existing = path.parent
-        while not existing.exists():
-            existing = existing.parent
-        if not existing.is_dir() or not os.access(existing, os.W_OK):
-            raise HostEnvironmentError(
-                f"cannot write {path}: {existing} is not writable", hint=hint
-            )
-    except OSError as err:
-        raise HostEnvironmentError(
-            f"cannot write {path}: {err.strerror or err}", hint=hint
-        ) from err
 
 
 def _created_run_dir(workdir: Path, run_id: str) -> Path:

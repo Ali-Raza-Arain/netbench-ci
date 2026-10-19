@@ -16,6 +16,7 @@ from netbench_ci.results.models import Compatibility, Mismatch, Result
 Severity = Literal["blocking", "strict", "warn", "info"]
 _ENVIRONMENT = "environment."
 _NOT_DOCUMENTS = {"cases", "samples"}
+_FAMILY_MEMBER = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 
 
 def _major_minor(version: Any) -> Any:
@@ -75,7 +76,7 @@ RULES: tuple[Rule, ...] = (
 )
 
 
-def _allowed_names(names: Iterable[str]) -> frozenset[str]:
+def allowed_names(names: Iterable[str]) -> frozenset[str]:
     """``--allow-mismatch`` values as table names.
 
     Raises:
@@ -97,7 +98,10 @@ def _allowed_names(names: Iterable[str]) -> frozenset[str]:
                 f"--allow-mismatch {shown(written)}: this field cannot be allowed",
                 hint="results that differ there are not comparable (BENCHMARK_METHODOLOGY § 5)",
             )
-        member = any(name.startswith(family) and name != family for family in families)
+        member = any(
+            name.startswith(family) and _FAMILY_MEMBER.fullmatch(name.removeprefix(family))
+            for family in families
+        )
         if rule is None and not member:
             known = ", ".join(rule.name for rule in RULES if rule.severity != "blocking")
             raise InputError(
@@ -116,10 +120,10 @@ def _dig(document: Mapping[str, Any], path: str) -> Any:
     return node
 
 
-def _reason(name: str, baseline: Mapping[str, Any], current: Mapping[str, Any]) -> str | None:
+def _reason(name: str, *sides: tuple[str, Any, Mapping[str, Any]]) -> str | None:
     """Why a value is missing on one side, if that side's snapshot recorded a reason."""
-    for side, document in (("baseline", baseline), ("current", current)):
-        if _dig(document, f"{_ENVIRONMENT}{name}") is None:
+    for side, value, document in sides:
+        if value is None:
             why = _dig(document, "environment.collection_errors") or {}
             if name in why:
                 return f"{side}: {why[name]}"
@@ -147,14 +151,18 @@ def _mismatches_of(
 ) -> list[Mismatch]:
     if rule.is_family:
         family = rule.path[:-2]
-        keys = {*(_dig(baseline, family) or {}), *(_dig(current, family) or {})}
-        rows = [(f"{rule.name[:-1]}{key}", f"{family}.{key}") for key in sorted(keys)]
+        members = (_dig(baseline, family) or {}, _dig(current, family) or {})
+        # By key, not by path: a key may hold a dot, such as the label ci.job.
+        rows = [
+            (f"{rule.name[:-1]}{key}", f"{family}.{key}", members[0].get(key), members[1].get(key))
+            for key in sorted({*members[0], *members[1]})
+        ]
     else:
-        rows = [(rule.name, rule.path)]
+        rows = [(rule.name, rule.path, _dig(baseline, rule.path), _dig(current, rule.path))]
     found = []
-    for name, path in rows:
-        before = rule.compared(_dig(baseline, path))
-        after = rule.compared(_dig(current, path))
+    for name, path, old, new in rows:
+        before = rule.compared(old)
+        after = rule.compared(new)
         if before == after:
             continue
         found.append(
@@ -164,7 +172,11 @@ def _mismatches_of(
                 current=after,
                 severity=rule.severity,
                 allowed=rule.severity != "blocking" and (name in allowed or rule.name in allowed),
-                reason=_reason(name, baseline, current) if rule.in_environment else None,
+                reason=(
+                    _reason(name, ("baseline", old, baseline), ("current", new, current))
+                    if rule.in_environment
+                    else None
+                ),
             )
         )
     return found
@@ -215,7 +227,7 @@ def evaluate_compatibility(
             f"cannot compare schema versions {baseline.schema_version} and "
             f"{current.schema_version}: the major versions differ"
         )
-    allowed = _allowed_names(allow_mismatch)
+    allowed = allowed_names(allow_mismatch)
     before = baseline.model_dump(by_alias=True, exclude=_NOT_DOCUMENTS)
     after = current.model_dump(by_alias=True, exclude=_NOT_DOCUMENTS)
     mismatches = [

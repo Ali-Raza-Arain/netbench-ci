@@ -54,15 +54,16 @@ class DocumentError(InputError):
 
 def _cleaned(issue: Issue) -> Issue:
     return Issue(
-        _short_and_printable(issue.path),
-        _short_and_printable(issue.problem),
-        None if issue.hint is None else _short_and_printable(issue.hint),
+        short_and_printable(issue.path),
+        short_and_printable(issue.problem),
+        None if issue.hint is None else short_and_printable(issue.hint),
     )
 
 
-def _short_and_printable(text: str) -> str:
-    shortened = printable(text[:_MAX_ISSUE_TEXT])
-    return f"{shortened}…" if len(text) > _MAX_ISSUE_TEXT else shortened
+def short_and_printable(text: str, limit: int = _MAX_ISSUE_TEXT) -> str:
+    """``text`` escaped and cut, so a value from a file can neither forge a line nor flood one."""
+    shortened = printable(text[:limit])
+    return f"{shortened}…" if len(text) > limit else shortened
 
 
 def format_path(loc: Sequence[int | str]) -> str:

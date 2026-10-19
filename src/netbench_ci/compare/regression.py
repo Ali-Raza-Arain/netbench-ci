@@ -28,7 +28,7 @@ _BASELINE_ZERO = "the baseline median is 0, so the relative change is undefined"
 
 
 def exit_code_of(verdict: OverallVerdict, *, allow_inconclusive: bool, judged: bool) -> ExitCode:
-    """The exit code of a comparison (CLI_SPEC § 3.5). ``judged``: did any metric gate?"""
+    """The exit code of a comparison (CLI_SPEC § 3.5). ``judged``: was anything compared?"""
     return ExitCode(
         comparison_exit_code(verdict, allow_inconclusive=allow_inconclusive, judged=judged)
     )

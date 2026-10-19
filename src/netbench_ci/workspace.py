@@ -21,6 +21,14 @@ def portable_path(path: Path, cwd: Path) -> str:
     return resolved.name
 
 
+def portable_from_here(path: Path) -> str:
+    """``portable_path`` from the working directory. If that was removed, only the file name."""
+    try:
+        return portable_path(path, Path.cwd())
+    except OSError:
+        return path.name
+
+
 def foreign_owner(owner: int, *, euid: int, sudo_uid: int | None) -> bool:
     """Whether a workdir belongs to another non-root user (SECURITY_MODEL T8)."""
     return owner not in (euid, 0, sudo_uid)

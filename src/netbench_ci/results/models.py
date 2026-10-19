@@ -550,7 +550,7 @@ class Case(_Section):
     packet_sha256: Sha256
     packet_size: int
     checks: list[CaseCheck]
-    metrics: list[Metric]
+    metrics: list[Metric] = Field(max_length=32)  # with 16 cases: bounds the bootstrap's work
 
     @model_validator(mode="after")
     def _metric_names_are_unique(self) -> Self:
@@ -632,7 +632,7 @@ class Result(_Section):
     program: ResultProgram | None
     backend: ResultBackend
     environment: Environment
-    cases: list[Case]
+    cases: list[Case] = Field(max_length=16)  # one per packet, and a scenario has at most 16
     samples: list[Sample]
     warnings: list[ResultWarning]
     cleanup: CleanupReport
@@ -711,7 +711,7 @@ class ComparisonSide(_Section):
     ref: str
     run_id: RunId
     labels: Labels
-    program_sha256: Sha256
+    program_sha256: Sha256 | None  # null: the backend ran no program
 
 
 class ThresholdPolicy(_Section):
@@ -815,10 +815,18 @@ def overall_verdict(metric_verdicts: Iterable[str]) -> OverallVerdict:
     return next((v for v in _VERDICT_PRECEDENCE if v in verdicts), "inconclusive")
 
 
+def comparison_judged(compatibility: Compatibility, metrics: Iterable[MetricComparison]) -> bool:
+    """Whether anything was compared: comparable results, and a gating metric with two sides."""
+    return compatibility.status != "incompatible" and any(
+        metric.gating and metric.baseline is not None and metric.current is not None
+        for metric in metrics
+    )
+
+
 def comparison_exit_code(verdict: OverallVerdict, *, allow_inconclusive: bool, judged: bool) -> int:
     """The exit code a comparison must have (CLI_SPEC § 3.5).
 
-    ``--allow-inconclusive`` tolerates noise. If no metric gated, nothing was judged, and that
+    ``--allow-inconclusive`` tolerates noise. If nothing was compared (``comparison_judged``), that
     stays exit 5: a green check on nothing is what it must never become.
     """
     if verdict == "regression":
@@ -854,7 +862,7 @@ class Comparison(_Section):
         code = comparison_exit_code(
             self.verdict,
             allow_inconclusive=self.policy.allow_inconclusive,
-            judged=any(metric.gating for metric in self.metrics),
+            judged=comparison_judged(self.compatibility, self.metrics),
         )
         if self.exit_code != code:
             raise ValueError(f"exit code {self.exit_code} does not follow verdict {self.verdict}")

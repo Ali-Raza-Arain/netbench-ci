@@ -32,6 +32,9 @@ logger = logging.getLogger(__name__)
 MAX_DOCUMENT_BYTES = 64 * 1024 * 1024
 """Larger files are refused before parsing (SECURITY_MODEL T7)."""
 
+MAX_DOCUMENT_DEPTH = 64
+"""A real document nests about 10 levels. Pydantic's JSON writer gives up at about 255 (T7)."""
+
 _MAJOR, _MINOR = (int(part) for part in SCHEMA_VERSION.split("."))
 
 
@@ -50,6 +53,18 @@ def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def _no_constants(name: str) -> None:
     raise _BadJsonError(f"JSON: {name} is not valid JSON")
+
+
+def _too_deep(document: Any) -> bool:  # Any: arbitrary JSON
+    """Whether JSON nests deeper than the limit. Without recursion: the point is hostile depth."""
+    pending = [(document, 1)]
+    while pending:
+        node, depth = pending.pop()
+        children = node.values() if isinstance(node, dict) else node
+        if depth > MAX_DOCUMENT_DEPTH:
+            return True
+        pending += [(child, depth + 1) for child in children if isinstance(child, dict | list)]
+    return False
 
 
 def _parse_json(data: bytes, source: str) -> dict[str, Any]:
@@ -81,6 +96,8 @@ def _parse_json(data: bytes, source: str) -> dict[str, Any]:
         raise fail("JSON: a number has too many digits") from err
     if not isinstance(document, dict):
         raise fail(f"a document must be a JSON object, not a {type(document).__name__}")
+    if _too_deep(document):
+        raise fail("JSON: the document is nested too deeply")
     return document
 
 
@@ -176,6 +193,35 @@ def load_document(
         problem = f"cannot read {path}: {err.strerror or err}"
         raise DocumentError(source, [Issue("", problem)]) from err
     return parse_document(data, source=source, expect=expect)
+
+
+def check_writable(path: Path) -> None:
+    """Find out before the work, not after it, that ``path`` could not be written. Only reads.
+
+    Raises:
+        HostEnvironmentError: the file could not be written.
+    """
+    hint = "check that the directory exists or can be created, and is writable"
+    try:
+        if path.is_dir():
+            raise HostEnvironmentError(f"cannot write {path}: it is a directory", hint=hint)
+        # The write is a rename: as root, it would turn /dev/null into a file. A link is replaced.
+        if os.path.lexists(path) and not (path.is_symlink() or path.is_file()):
+            raise HostEnvironmentError(
+                f"cannot write {path}: it is not a regular file",
+                hint="choose a path that does not exist yet, or a regular file",
+            )
+        existing = path.parent
+        while not existing.exists():
+            existing = existing.parent
+        if not existing.is_dir() or not os.access(existing, os.W_OK):
+            raise HostEnvironmentError(
+                f"cannot write {path}: {existing} is not writable", hint=hint
+            )
+    except OSError as err:
+        raise HostEnvironmentError(
+            f"cannot write {path}: {err.strerror or err}", hint=hint
+        ) from err
 
 
 def write_atomic(path: Path, data: bytes) -> None:

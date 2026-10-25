@@ -186,7 +186,8 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
   Before 1.0, changes need an ADR and a CHANGELOG entry. After 1.0 they are frozen within a major
   version.
 - **FR-CI-002** A regression verdict MUST produce exit 1.
-- **FR-CI-003** `--allow-inconclusive` MUST map exit 5 to 0 and print a warning.
+- **FR-CI-003** `--allow-inconclusive` MUST map exit 5 to 0 and print a warning, unless nothing was compared
+  (incompatible results, no gating metric, or no gating metric with numbers on both sides): that stays exit 5.
 - **FR-CI-004** Documentation MUST explain runner requirements, privileges and trust boundaries.
 
 ## Extensibility

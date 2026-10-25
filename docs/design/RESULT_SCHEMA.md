@@ -138,6 +138,8 @@ Field notes:
   `XDP_DROP`), never a mix. A text metric has `summary: null`. NaN and infinity are never valid. A finished
   run in which a case has no selected metric with numbers is `failed` (FR-RUN-006). At most 1,000 values and
   100 warm-up values, the limits of `run.samples` and `run.warmup_samples`.
+- `cases[]`: at most 16, as a scenario's packets, and at most 32 metrics in a case. Each gating metric costs a
+  bootstrap in `compare`, so a hostile file must not be able to ask for hours of work.
 - `cases[]`: names are unique, and so are metric names within a case. A `success` holds every metric its scenario
   selects. `scenario.normalized` must have `metrics`, `thresholds` with `default`, and `noise`: `compare` uses them.
 - `summary.outliers`: indices into `values` beyond Tukey fences (1.5×IQR). Reported only, never removed.
@@ -316,15 +318,25 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
 }
 ```
 
+- `baseline.ref`, `current.ref`: a saved baseline's name, or a path relative to the working directory. A file
+  outside it is named by file name only, since comparisons get shared.
+- `baseline.program_sha256`, `current.program_sha256`: `null` when the backend ran no program.
+- `policy.thresholds`: as used, after any `--threshold`. `policy.allow_mismatch`: names without the `environment.`
+  prefix, sorted, each once.
+- `policy.thresholds`, `policy.noise` come from the current result's scenario.
+- `warnings[].code`: `same_run` (both sides are the same run), `policy_differs` (the current scenario's thresholds or
+  noise limits differ from the baseline's), `summary_differs` (a stored summary does not match its values; verdicts
+  use the values), `nothing_judged` (inconclusive, and nothing was compared, so exit 5 stays even with
+  `--allow-inconclusive`), `inconclusive_allowed` (exit 5 became 0 through `--allow-inconclusive`).
 - `compatibility.status`: `compatible` | `compatible_with_warnings` | `incompatible`.
   `incompatible` → gating metrics are `inconclusive`, unless rule 0, 1 or 1b of METHODOLOGY § 4.2 said `error`.
   `mismatches[].reason` says why a value is missing on
   one side, from that side's `collection_errors`, for example `current: cpufreq not available`.
 - `metrics[].verdict`: `pass` | `regression` | `improvement` | `inconclusive` | `error` | `info`
   (`info` for non-gating metrics; `error` is possible on any row if a run failed).
-- `verdict` (overall): precedence `error` > `regression` > `inconclusive` > `improvement` > `pass`, over the
-  gating metrics; with none, `inconclusive`. A document whose verdict does not follow its metrics, or whose
-  `exit_code` does not follow its verdict, is refused.
+- `verdict` (overall): precedence `error` > `regression` > `inconclusive` > `improvement` > `pass`. An `error` counts
+  on any row; the others exist only on gating metrics. With none of them, `inconclusive`. A document whose verdict does
+  not follow its metrics, or whose `exit_code` does not follow its verdict, is refused.
 - `metrics[]`: `baseline` or `current` is `null` when the metric is missing on that side.
   `rel_delta_pct` is `null` when the baseline median is 0. `rel_delta_ci95_pct` is `null` when no
   interval exists. `threshold` is `null` for a non-gating metric.

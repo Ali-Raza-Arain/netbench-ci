@@ -313,7 +313,7 @@ for the owner.
 - **Acceptance:** each rule has a dedicated test. Direction handling for both directions.
   Precedence of the overall verdict.
 
-### [ ] T3.5 `netbench compare`
+### [x] T3.5 `netbench compare`
 - **Depends:** T3.2, T3.4 · **Covers:** FR-CMP-001, FR-CMP-011, FR-CI-002, FR-CI-003
 - **Acceptance:** exit 0/1/2/4/5 reachable. `--allow-inconclusive`. `--threshold` override parsing.
   Comparison JSON validates.

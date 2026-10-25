@@ -100,7 +100,8 @@ same job, and `netbench compare` them.
   upload as an artifact (or commit to a `perf-baselines` branch).
 - On a pull request: download the baseline **for the same runner**, run, then `netbench compare`.
 - Expect more `inconclusive` and `warn` results than with A/B. Kernel updates on the runner will
-  show up as `strict` mismatches. That is intended.
+  show up as `strict` mismatches. That is intended. `--allow-inconclusive` does not cover them, since nothing was
+  compared: save a new baseline, or accept the difference with `--allow-mismatch kernel.release`.
 
 ### B.4 Exit-code handling
 
@@ -108,7 +109,7 @@ same job, and `netbench compare` them.
 |---|---|
 | 0 | pass |
 | 1 | fail the job (regression) |
-| 5 | fail, or pass with a warning (`--allow-inconclusive`) per your policy |
+| 5 | fail, or pass with a warning (`--allow-inconclusive`, for noise only) per your policy |
 | 2, 3, 4, 6, 70 | fail (setup or tooling problem). Investigate before merging |
 
 ### B.5 GitLab / others

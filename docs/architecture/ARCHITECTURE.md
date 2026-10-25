@@ -71,7 +71,8 @@ netbench-ci/
 │   │   └── io.py                 # atomic save, load+validate, version handling, default result path
 │   ├── compare/
 │   │   ├── compatibility.py      # field severity table, allow-mismatch
-│   │   └── regression.py         # per-metric verdicts, overall verdict
+│   │   ├── regression.py         # per-metric verdicts
+│   │   └── comparison.py         # policy, --threshold, warnings, the Comparison document
 │   └── report/
 │       ├── text.py
 │       ├── markdown.py
@@ -190,7 +191,7 @@ baselines ──► results.io, results.models, issues, errors, workspace
 workspace ──► errors
 adapters/* ──► adapters.base, procs, fsread, toolversions, packets, resources, doctor (probe reuses its checks), scenario (types)
 compare ──► stats, results.models, issues, errors, exit_codes
-report ──► results.models
+report ──► results.models, issues
 stats, results.models ──► (stdlib, pydantic only)
 results.io ──► results.models, issues, errors
 doctor, environment ──► results.models (plus fsread, toolversions, procs)
@@ -258,7 +259,6 @@ the traceback; it is the only file a read-only command can create, and only when
 .netbench/
 ├── results/<scenario>-<ts>-<id8>.json      # canonical Result
 ├── baselines/<name>.json                   # BaselineEnvelope
-├── comparisons/<ts>-<id8>.json             # optional, when --output not given
 └── runs/<run_id>/                          # raw artifacts per run
     ├── packets/<name>.bin
     └── samples/<idx>-<phase>-<case>.stdout|stderr

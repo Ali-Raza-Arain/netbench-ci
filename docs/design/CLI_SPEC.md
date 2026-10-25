@@ -2,8 +2,9 @@
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
-`validate` (T1.6), `schema` (T1.7) and `baseline` (T3.2). Plan checks and rendering (T2.5) and the run
-engine (T2.8) exist inside the package, with no command using them yet. Everything else is planned.
+`validate` (T1.6), `schema` (T1.7), `baseline` (T3.2) and `compare` (T3.5). Plan checks and rendering
+(T2.5) and the run engine (T2.8) exist inside the package, with no command using them yet. Everything else
+is planned.
 
 ## 1. Conventions
 
@@ -13,7 +14,11 @@ engine (T2.8) exist inside the package, with no command using them yet. Everythi
   exits 2. In v0.1.0 it ran `doctor`. stderr because this is a usage error and stdout carries
   only results. Recorded in CHANGELOG.
 - stdout carries results. stderr carries logs, progress and warnings.
-- With `--json`, stdout is exactly one JSON document, with no colors and no progress.
+- With `--json`, stdout is exactly one JSON document in UTF-8, whatever the locale, with no colors and no progress.
+  A command that fails before it has a document prints nothing there; the error is on stderr.
+- What happens to stdout or stderr does not change a verdict's exit code. A reader that went away (`| head`) is
+  ignored, as is a stderr that cannot be written. Characters a text stream's encoding cannot show are escaped. Any
+  other failure to write stdout is exit 3, or the verdict's code if that goes first (§ Exit codes).
 - Colors only when the stream written to is a terminal (stdout for results, stderr for logs).
   `--no-color`, a non-empty `NO_COLOR` or `TERM=dumb` disables them.
 - No interactive prompts when stdin is not a TTY or `CI` is set (FR-CLI-006).
@@ -232,18 +237,50 @@ netbench compare --baseline NAME|PATH --current PATH
     [--allow-inconclusive] [--output PATH] [--json]
 ```
 Evaluates compatibility, then per-metric verdicts
-([BENCHMARK_METHODOLOGY.md](../engineering/BENCHMARK_METHODOLOGY.md)).
+([BENCHMARK_METHODOLOGY.md](../engineering/BENCHMARK_METHODOLOGY.md)). It starts no process, and writes a
+file only with `--output`.
 
 ```
-Compatibility  OK — 1 allowed mismatch: environment.kernel.release 6.8.0-45-generic → 6.12.1
-               warn: environment.cpu.governor powersave → performance
-case       metric              baseline  current   Δ        Δ%      95% CI            threshold     verdict
-udp-64     prog_ns_per_packet  18.0 ns   20.0 ns   +2.0 ns  +11.1%  [+5.6%, +16.7%]   5% & 1.0 ns   REGRESSION
-udp-1500   prog_ns_per_packet  18.0 ns   18.0 ns    0.0 ns   0.0%   [-5.6%, +5.6%]    5% & 1.0 ns   pass
+Baseline       main (run 1a2b3c4d)
+Current        .netbench/results/current.json (run 9f8e7d6c)
+Compatibility  OK with warnings
+               strict, allowed: environment.kernel.release 6.8.0-45-generic → 6.12.1
+               warn: environment.cpu.boost disabled → enabled
+Noise limits   CV up to 5%, at least 5 samples
+case      metric              baseline  current  Δ      Δ%      95% CI           threshold  verdict
+udp-64    prog_ns_per_packet  18 ns     20 ns    +2 ns  +11.1%  [+5.3%, +16.7%]  5% & 1 ns  REGRESSION
+udp-1500  prog_ns_per_packet  18 ns     18 ns    0 ns   0.0%    [-5.3%, +5.3%]   5% & 1 ns  pass
+Why
+  udp-64 prog_ns_per_packet: worse by 11.11% (≥ 5%) and 2 ns (≥ 1 ns); CI excludes 0
+  udp-1500 prog_ns_per_packet: no change
 Overall REGRESSION → exit 1
 ```
 Exit: 0 pass/improvement · 1 regression · 2 invalid input · 5 inconclusive (unless
-`--allow-inconclusive`) · 4 comparison error.
+`--allow-inconclusive`) · 4 comparison error · 3 `--output` cannot be written. That is found before comparing
+when possible, so no verdict is shown. If the write fails at the end, the verdict stays on stdout, and exit 4 still
+goes before exit 3 (§ Exit codes).
+
+- `--baseline`: as in `baseline show`. A saved baseline's name goes in the document; a file outside the working
+  directory goes in by file name only. A result that did not succeed is refused: exit 2.
+- `--current`: must be a `netbench.result`. A run that did not succeed is compared, and gives verdict `error`,
+  exit 4: that is what happened, whereas a failed baseline is a wrong argument.
+- `--threshold METRIC=PCT[:ABS]` replaces `regression_pct`, and `regression_abs` if given. Anything not given
+  stays as the current result's scenario has it for that metric, or else for `default`, and
+  `improvement_pct` is never changed. METRIC is a metric that gates this comparison, or `default` if a metric that
+  gates has no threshold of its own. Anything else is exit 2: a typo, a derived metric that can never gate, or a
+  `default` nothing uses would look like protection and be none.
+  The last one given for a metric replaces earlier ones; `default` is applied first, in any order.
+- Thresholds and noise limits come from the current result's scenario (FR-CMP-004). If they differ from the
+  baseline's, a warning says so: a change can loosen its own gate.
+- `--allow-mismatch FIELD`: `kernel.release` or `environment.kernel.release`. Blocking or unknown fields are
+  exit 2. What is allowed stays reported, with its severity, as `strict, allowed:`.
+- `--allow-inconclusive`: exit 5 becomes 0 and a warning is printed (FR-CI-003). It tolerates noise. If nothing was
+  compared, it stays exit 5: the results are incompatible, no metric gates, or no metric that gates has numbers on
+  both sides. After a kernel update, use `--allow-mismatch` or a new baseline.
+- `--output PATH`: it may not be one of the input files (exit 2), and an existing target must be a regular file or
+  a link (exit 3), since the write is a rename: as root, `--output /dev/null` would replace `/dev/null`.
+- Warnings go to stderr, and into `warnings` in the document. `-v` adds `info` mismatches, and the metrics that
+  never gate, to the text.
 
 ### 3.6 `netbench report`
 ```

@@ -19,6 +19,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - `netbench baseline save|list|show`: store a successful result under a name, list what is stored, and show it.
   `show` also takes the path of a baseline or result file. `save` refuses a run that did not succeed, and will
   not overwrite without `--force`. Results to save come from `netbench run`, which does not exist yet.
+- `netbench compare --baseline NAME|PATH --current PATH`: compatibility first, then a verdict per metric, with the
+  thresholds, noise limits, interval and reason shown; exit 0, 1, 2, 4 or 5. Options: `--threshold METRIC=PCT[:ABS]`,
+  `--allow-mismatch FIELD`, `--allow-inconclusive`, `--output PATH`, `--json`. `--allow-inconclusive` tolerates noise,
+  not a comparison where nothing was compared. Results to compare come from `netbench run`, which does not exist yet.
 - `--workdir DIR`: the root for runtime data (default `./.netbench`), before or after the command.
 - Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.
@@ -38,6 +42,16 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   log whatever the console level.
 
 ### Changed
+- A result holds at most 16 cases, as a scenario has at most 16 packets, and at most 32 metrics in a case: each
+  gating metric costs a bootstrap, and a hostile file must not be able to ask for hours of work.
+- A comparison's `program_sha256` may be `null`, for a backend that ran no program.
+- A document nested over 64 levels is refused with exit 2, on every command. `baseline show --json` crashed on one.
+- An existing `--output` target must be a regular file or a link: the write is a rename, and as root it would have
+  replaced a device such as `/dev/null`. This also protects `run`.
+- What happens to stdout or stderr no longer changes an exit code: a closed pipe, a locale that cannot show a
+  character, or a full disk. `--json` is always UTF-8.
+- NFR-PERF-002 now states what was measured: `compare` takes under 2 s for one gating metric at 1,000 samples per
+  side, or for 16 cases at 100.
 - **Behavior change:** bare `netbench` (no command) prints help to stderr and exits 2. In
   v0.1.0 it ran `doctor`.
 - `netbench --version` reads the version from the installed package metadata instead of a

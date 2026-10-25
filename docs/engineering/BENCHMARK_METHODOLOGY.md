@@ -111,7 +111,8 @@ scenario's `metrics`. So a later file or release cannot turn a regression into `
 the metric: it becomes `error` or `inconclusive`. Other metrics get verdict `info` and never affect the overall
 verdict. They report deltas, without a CI. Overall verdict precedence: `error` > `regression` > `inconclusive` >
 `improvement` > `pass`. A comparison with no gating metric is `inconclusive`: `pass` would be a green check on nothing.
-It stays exit 5 even with `--allow-inconclusive`, which tolerates noise, not having judged nothing.
+It stays exit 5 even with `--allow-inconclusive`, which tolerates noise, not having judged nothing. The same goes
+for incompatible results, and for gating metrics none of which has numbers on both sides: nothing was compared.
 
 ### 4.3 Bootstrap
 - Resamples: `B = 2000` (configurable later). RNG: `random.Random(20261030)`, a fixed, documented
@@ -168,7 +169,9 @@ both sides: no mismatch.
 
 `--allow-mismatch` takes these names, also with the `environment.` prefix that reports show. `tools.*` allows
 the whole family, `tools.bpftool` one member. A blocking field or an unknown name is exit 2, so a typo cannot
-leave someone believing a mismatch was allowed. Other environment fields are not compared.
+leave someone believing a mismatch was allowed. A member of a family can only be checked for its form, since its
+names come from the results. A typo there allows nothing, and is harmless: those fields never gate, and a report
+marks as allowed only what matched. Other environment fields are not compared.
 
 A metric whose `unit`, `direction` or `derived` flag changed is reported as `metrics.<case>.<metric>.unit`. If it is primary
 on either side this is blocking, and that metric is `error` (§ 4.2 rule 1b), since the numbers now mean something else. If

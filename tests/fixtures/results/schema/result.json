@@ -87,6 +87,7 @@
           "items": {
             "$ref": "#/$defs/Metric"
           },
+          "maxItems": 32,
           "title": "Metrics",
           "type": "array"
         }
@@ -1365,6 +1366,7 @@
       "items": {
         "$ref": "#/$defs/Case"
       },
+      "maxItems": 16,
       "title": "Cases",
       "type": "array"
     },

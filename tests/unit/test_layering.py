@@ -64,6 +64,12 @@ def internal_modules(path: Path) -> set[str]:
     return names
 
 
+def test_report_computes_nothing_again() -> None:
+    # T4.1: rendering only. The document holds every number a report shows.
+    for path in module_files("netbench_ci.report"):
+        assert internal_modules(path) <= {"netbench_ci.results.models", "netbench_ci.issues"}
+
+
 def test_scenario_imports_only_packets_and_issues() -> None:
     assert internal_modules(SRC / "scenario.py") <= {"netbench_ci.packets", "netbench_ci.issues"}
 

@@ -1,0 +1,555 @@
+{
+  "kind": "netbench.result",
+  "schema_version": "1.0",
+  "tool": {
+    "name": "netbench-ci",
+    "version": "0.2.0"
+  },
+  "run": {
+    "id": "2b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d6e",
+    "started_at": "2026-11-15T10:15:00.123Z",
+    "finished_at": "2026-11-15T10:15:42.456Z",
+    "status": "success",
+    "exit_code": 0,
+    "error": null,
+    "overrides": {
+      "samples": 5,
+      "warmup_samples": 1,
+      "repeat": null,
+      "cpu": null
+    },
+    "argv_redacted": [
+      "netbench",
+      "run",
+      "scenarios/micro-xdp-parse-drop.yaml",
+      "--samples",
+      "5",
+      "--warmup",
+      "1"
+    ]
+  },
+  "labels": {
+    "git_sha": "def5678",
+    "branch": "main"
+  },
+  "scenario": {
+    "name": "micro-xdp-parse-drop",
+    "file": "scenarios/micro-xdp-parse-drop.yaml",
+    "config_sha256": "23a5eefedf176267ad290fd93501dd44595805adaa91db004294d4ebd6b47b52",
+    "comparability_sha256": "2f04a8e51026f99f30397c027f280865f92033843a597aba20501a0a82f16278",
+    "normalized": {
+      "schema_version": 1,
+      "name": "micro-xdp-parse-drop",
+      "description": "Parse Ethernet/IPv4/UDP and drop UDP to port 9.",
+      "backend": "bpf_test_run",
+      "program": {
+        "object": "../objects/xdp_dummy.bpf.o",
+        "name": "xdp_parse_drop",
+        "type": "xdp",
+        "object_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918"
+      },
+      "packets": [
+        {
+          "name": "udp-64",
+          "template": "ipv4_udp",
+          "size": 64,
+          "fields": {
+            "src_mac": "02:00:00:00:00:01",
+            "dst_mac": "02:00:00:00:00:02",
+            "src_ip": "10.0.0.1",
+            "dst_ip": "10.0.0.2",
+            "src_port": 12345,
+            "dst_port": 9,
+            "ttl": 64,
+            "payload_byte": 0
+          },
+          "file": null,
+          "expect_action": "XDP_DROP",
+          "sha256": "080911d77845e2f07a8a0eee029ca4c88ebfa6496fc37a637a0a8165a8f8e062"
+        },
+        {
+          "name": "udp-1500",
+          "template": "ipv4_udp",
+          "size": 1500,
+          "fields": {
+            "src_mac": "02:00:00:00:00:01",
+            "dst_mac": "02:00:00:00:00:02",
+            "src_ip": "10.0.0.1",
+            "dst_ip": "10.0.0.2",
+            "src_port": 12345,
+            "dst_port": 9,
+            "ttl": 64,
+            "payload_byte": 0
+          },
+          "file": null,
+          "expect_action": "XDP_DROP",
+          "sha256": "e6b6f908e4d7e9fb460a82ef110e37eafde62c4f2de0a6da962310c54c3897b8"
+        },
+        {
+          "name": "udp-other-port",
+          "template": "ipv4_udp",
+          "size": 64,
+          "fields": {
+            "src_mac": "02:00:00:00:00:01",
+            "dst_mac": "02:00:00:00:00:02",
+            "src_ip": "10.0.0.1",
+            "dst_ip": "10.0.0.2",
+            "src_port": 12345,
+            "dst_port": 53,
+            "ttl": 64,
+            "payload_byte": 0
+          },
+          "file": null,
+          "expect_action": "XDP_PASS",
+          "sha256": "4c1d6b27230697ee82b69d0e81f54d028b1d4cc8aa1463c24e9fc062a94a5e9e"
+        }
+      ],
+      "run": {
+        "warmup_samples": 1,
+        "samples": 5,
+        "repeat": 1000000,
+        "sample_timeout_s": 30.0,
+        "cpu": 2,
+        "order": "round_robin"
+      },
+      "metrics": [
+        "prog_ns_per_packet"
+      ],
+      "thresholds": {
+        "default": {
+          "regression_pct": 5.0,
+          "regression_abs": 1.0,
+          "improvement_pct": null
+        },
+        "prog_ns_per_packet": {
+          "regression_pct": 5.0,
+          "regression_abs": 1.0,
+          "improvement_pct": 5.0
+        }
+      },
+      "noise": {
+        "max_cv_pct": 5.0,
+        "min_samples": 5
+      },
+      "safety": {
+        "allow_live_interface": false
+      }
+    }
+  },
+  "program": {
+    "name": "xdp_parse_drop",
+    "type": "xdp",
+    "object_path": "bpf/build/xdp_parse_drop.bpf.o",
+    "object_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918"
+  },
+  "backend": {
+    "name": "bpf_test_run",
+    "adapter_version": "1",
+    "tools": {
+      "bpftool": "7.7.0",
+      "libbpf": "1.7"
+    }
+  },
+  "environment": {
+    "os": {
+      "name": "Linux",
+      "distro_id": "ubuntu",
+      "distro_version": "24.04",
+      "pretty_name": "Ubuntu 24.04.1 LTS"
+    },
+    "kernel": {
+      "release": "6.8.0-45-generic",
+      "version": "#45-Ubuntu SMP PREEMPT_DYNAMIC",
+      "cmdline": "BOOT_IMAGE=/vmlinuz-6.8.0-45-generic root=UUID=00000000-0000-0000-0000-000000000000 ro quiet splash"
+    },
+    "arch": "x86_64",
+    "cpu": {
+      "model": "Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz",
+      "logical_count": 4,
+      "online": "0-3",
+      "smt_active": true,
+      "governors": {
+        "performance": "0-3"
+      },
+      "boost": "disabled",
+      "freq_mhz": 2000,
+      "affinity": [
+        1
+      ]
+    },
+    "numa": {
+      "nodes": "0"
+    },
+    "memory": {
+      "total_bytes": 67104260096
+    },
+    "virtualization": "none",
+    "bpf": {
+      "jit_enable": 1,
+      "jit_harden": 0,
+      "stats_enabled": 0,
+      "unprivileged_disabled": 2
+    },
+    "security": {
+      "mitigations": {
+        "mds": "Not affected",
+        "meltdown": "Not affected",
+        "spectre_v1": "Mitigation",
+        "spectre_v2": "Mitigation"
+      }
+    },
+    "load_avg": [
+      0.12,
+      0.3,
+      0.25
+    ],
+    "tools": {
+      "bpftool": "7.7.0",
+      "libbpf": "1.7",
+      "clang": "18.1.3",
+      "iproute2": "6.1.0",
+      "xdp_tools": "1.4.2"
+    },
+    "python": {
+      "version": "3.12.3",
+      "implementation": "CPython"
+    },
+    "hostname": null,
+    "collection_errors": {},
+    "end": {
+      "cpu.governors": {
+        "performance": "0-3"
+      },
+      "cpu.freq_mhz": 2000,
+      "load_avg": [
+        1.22,
+        0.6,
+        0.3
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "udp-64",
+      "packet_sha256": "080911d77845e2f07a8a0eee029ca4c88ebfa6496fc37a637a0a8165a8f8e062",
+      "packet_size": 64,
+      "checks": [
+        {
+          "id": "expect_action",
+          "expected": "XDP_DROP",
+          "observed": [
+            "XDP_DROP"
+          ],
+          "status": "pass"
+        }
+      ],
+      "metrics": [
+        {
+          "name": "prog_ns_per_packet",
+          "unit": "ns",
+          "direction": "lower_is_better",
+          "derived": false,
+          "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            120.0,
+            120.0,
+            121.0,
+            120.0,
+            120.0
+          ],
+          "summary": {
+            "n": 5,
+            "median": 120.0,
+            "mean": 120.2,
+            "stdev": 0.4472135954999579,
+            "min": 120.0,
+            "max": 121.0,
+            "q1": 120.0,
+            "q3": 120.0,
+            "iqr": 0.0,
+            "mad": 0.0,
+            "cv_pct": 0.37205789975038095,
+            "outliers": [
+              2
+            ]
+          }
+        },
+        {
+          "name": "prog_mpps_single_core",
+          "unit": "Mpps",
+          "direction": "higher_is_better",
+          "derived": true,
+          "method": "1000 / prog_ns_per_packet per sample",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            8.333333333333334,
+            8.333333333333334,
+            8.264462809917354,
+            8.333333333333334,
+            8.333333333333334
+          ],
+          "summary": {
+            "n": 5,
+            "median": 8.333333333333334,
+            "mean": 8.319559228650139,
+            "stdev": 0.03079983440082421,
+            "min": 8.264462809917354,
+            "max": 8.333333333333334,
+            "q1": 8.333333333333334,
+            "q3": 8.333333333333334,
+            "iqr": 0.0,
+            "mad": 0.0,
+            "cv_pct": 0.3702099300496419,
+            "outliers": [
+              2
+            ]
+          }
+        },
+        {
+          "name": "xdp_action",
+          "unit": "action",
+          "direction": "informational",
+          "derived": false,
+          "method": "retval mapped to the XDP action name",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            "XDP_DROP",
+            "XDP_DROP",
+            "XDP_DROP",
+            "XDP_DROP",
+            "XDP_DROP"
+          ],
+          "summary": null
+        }
+      ]
+    },
+    {
+      "name": "udp-1500",
+      "packet_sha256": "e6b6f908e4d7e9fb460a82ef110e37eafde62c4f2de0a6da962310c54c3897b8",
+      "packet_size": 1500,
+      "checks": [
+        {
+          "id": "expect_action",
+          "expected": "XDP_DROP",
+          "observed": [
+            "XDP_DROP"
+          ],
+          "status": "pass"
+        }
+      ],
+      "metrics": [
+        {
+          "name": "prog_ns_per_packet",
+          "unit": "ns",
+          "direction": "lower_is_better",
+          "derived": false,
+          "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            100.0,
+            100.0,
+            101.0,
+            100.0,
+            100.0
+          ],
+          "summary": {
+            "n": 5,
+            "median": 100.0,
+            "mean": 100.2,
+            "stdev": 0.4472135954999579,
+            "min": 100.0,
+            "max": 101.0,
+            "q1": 100.0,
+            "q3": 100.0,
+            "iqr": 0.0,
+            "mad": 0.0,
+            "cv_pct": 0.44632095359277235,
+            "outliers": [
+              2
+            ]
+          }
+        },
+        {
+          "name": "prog_mpps_single_core",
+          "unit": "Mpps",
+          "direction": "higher_is_better",
+          "derived": true,
+          "method": "1000 / prog_ns_per_packet per sample",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            10.0,
+            10.0,
+            9.900990099009901,
+            10.0,
+            10.0
+          ],
+          "summary": {
+            "n": 5,
+            "median": 10.0,
+            "mean": 9.98019801980198,
+            "stdev": 0.04427857381187706,
+            "min": 9.900990099009901,
+            "max": 10.0,
+            "q1": 10.0,
+            "q3": 10.0,
+            "iqr": 0.0,
+            "mad": 0.0,
+            "cv_pct": 0.4436642812499586,
+            "outliers": [
+              2
+            ]
+          }
+        },
+        {
+          "name": "xdp_action",
+          "unit": "action",
+          "direction": "informational",
+          "derived": false,
+          "method": "retval mapped to the XDP action name",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            "XDP_DROP",
+            "XDP_DROP",
+            "XDP_DROP",
+            "XDP_DROP",
+            "XDP_DROP"
+          ],
+          "summary": null
+        }
+      ]
+    },
+    {
+      "name": "udp-other-port",
+      "packet_sha256": "4c1d6b27230697ee82b69d0e81f54d028b1d4cc8aa1463c24e9fc062a94a5e9e",
+      "packet_size": 64,
+      "checks": [
+        {
+          "id": "expect_action",
+          "expected": "XDP_PASS",
+          "observed": [
+            "XDP_PASS"
+          ],
+          "status": "pass"
+        }
+      ],
+      "metrics": [
+        {
+          "name": "prog_ns_per_packet",
+          "unit": "ns",
+          "direction": "lower_is_better",
+          "derived": false,
+          "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            100.0,
+            100.0,
+            101.0,
+            100.0,
+            100.0
+          ],
+          "summary": {
+            "n": 5,
+            "median": 100.0,
+            "mean": 100.2,
+            "stdev": 0.4472135954999579,
+            "min": 100.0,
+            "max": 101.0,
+            "q1": 100.0,
+            "q3": 100.0,
+            "iqr": 0.0,
+            "mad": 0.0,
+            "cv_pct": 0.44632095359277235,
+            "outliers": [
+              2
+            ]
+          }
+        },
+        {
+          "name": "prog_mpps_single_core",
+          "unit": "Mpps",
+          "direction": "higher_is_better",
+          "derived": true,
+          "method": "1000 / prog_ns_per_packet per sample",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            10.0,
+            10.0,
+            9.900990099009901,
+            10.0,
+            10.0
+          ],
+          "summary": {
+            "n": 5,
+            "median": 10.0,
+            "mean": 9.98019801980198,
+            "stdev": 0.04427857381187706,
+            "min": 9.900990099009901,
+            "max": 10.0,
+            "q1": 10.0,
+            "q3": 10.0,
+            "iqr": 0.0,
+            "mad": 0.0,
+            "cv_pct": 0.4436642812499586,
+            "outliers": [
+              2
+            ]
+          }
+        },
+        {
+          "name": "xdp_action",
+          "unit": "action",
+          "direction": "informational",
+          "derived": false,
+          "method": "retval mapped to the XDP action name",
+          "status": "available",
+          "reason": null,
+          "warmup_values": [],
+          "values": [
+            "XDP_PASS",
+            "XDP_PASS",
+            "XDP_PASS",
+            "XDP_PASS",
+            "XDP_PASS"
+          ],
+          "summary": null
+        }
+      ]
+    }
+  ],
+  "samples": [],
+  "warnings": [
+    {
+      "code": "load_avg_increased",
+      "message": "1-minute load average rose from 0.12 to 1.22 during the run (other work on the host?)"
+    }
+  ],
+  "cleanup": {
+    "status": "ok",
+    "resources": [
+      {
+        "kind": "bpffs_pin_dir",
+        "id": "/sys/fs/bpf/netbench-1a2b3c4d",
+        "status": "removed",
+        "error": null,
+        "manual_hint": null
+      }
+    ]
+  }
+}

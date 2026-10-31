@@ -40,7 +40,7 @@ def summarize(values: list[float]) -> Doc:
         "q3": q3,
         "iqr": iqr,
         "mad": statistics.median(abs(x - median) for x in values),
-        "cv_pct": stdev / abs(mean) * 100,
+        "cv_pct": None if mean == 0 else stdev / abs(mean) * 100,
         "outliers": [i for i, x in enumerate(values) if x < q1 - 1.5 * iqr or x > q3 + 1.5 * iqr],
     }
 
@@ -511,7 +511,7 @@ def newer_minor(success: Doc) -> Doc:
     return doc
 
 
-def _as_written(doc: Doc) -> str:
+def as_written(doc: Doc) -> str:
     return DOCUMENT_MODELS[doc["kind"]].model_validate(doc).to_json() + "\n"
 
 
@@ -523,15 +523,15 @@ def build_fixtures() -> dict[str, str]:
     """Every generated fixture: file name → exact text."""
     success = success_result()
     return {
-        "result-v1-success.json": _as_written(success),
-        "result-v1-failed.json": _as_written(failed_result(success)),
-        "result-v1-interrupted.json": _as_written(interrupted_result(success)),
-        "baseline-v1.json": _as_written(baseline(success)),
-        "comparison-v1.json": _as_written(comparison(success)),
-        "doctor-v1.json": _as_written(doctor_report()),
-        "validation-v1.json": _as_written(validation_report(success)),
-        "plan-v1.json": _as_written(plan_document()),
-        "baseline-list-v1.json": _as_written(baseline_list()),
+        "result-v1-success.json": as_written(success),
+        "result-v1-failed.json": as_written(failed_result(success)),
+        "result-v1-interrupted.json": as_written(interrupted_result(success)),
+        "baseline-v1.json": as_written(baseline(success)),
+        "comparison-v1.json": as_written(comparison(success)),
+        "doctor-v1.json": as_written(doctor_report()),
+        "validation-v1.json": as_written(validation_report(success)),
+        "plan-v1.json": as_written(plan_document()),
+        "baseline-list-v1.json": as_written(baseline_list()),
         "result-v1-newer-minor.json": _raw(newer_minor(success)),
         "result-v2-unknown-major.json": _raw(
             {

@@ -10,5 +10,9 @@ the documents are consistent with each other.
 - `result-v1-newer-minor.json`: schema version 1.9 with unknown fields at several levels. It must load
   with a warning (FR-RES-005). It does not round-trip, because the unknown fields are dropped.
 - `result-v2-unknown-major.json`: must be refused with exit 2.
+- `pairs/<case>/`: one directory per verdict case of TESTING_STRATEGY § 4. `baseline.json` and `current.json` come from
+  `tests/helpers/pair_fixtures.py` (run `PYTHONPATH=tests python tests/helpers/pair_fixtures.py`). `expected-comparison.json` and
+  `expected.txt` are golden output of `netbench compare`, from `pytest --update-golden`, with the clock and the tool version pinned.
+  `tests/unit/test_compare_pairs.py` says separately what each case must give, so regenerating cannot make a wrong verdict pass.
 - `schema/<kind>.json`: golden output of `netbench schema <kind>`. Regenerate with
   `pytest --update-golden` and review the diff: once 0.2.0 ships, schema version 1.0 is frozen.

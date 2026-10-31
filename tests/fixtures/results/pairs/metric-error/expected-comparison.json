@@ -1,0 +1,285 @@
+{
+  "kind": "netbench.comparison",
+  "schema_version": "1.0",
+  "tool": {
+    "name": "netbench-ci",
+    "version": "0.2.0"
+  },
+  "created_at": "2026-11-15T10:30:00.000Z",
+  "baseline": {
+    "ref": "baseline.json",
+    "run_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+    "labels": {
+      "git_sha": "abc1234",
+      "branch": "main"
+    },
+    "program_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918"
+  },
+  "current": {
+    "ref": "current.json",
+    "run_id": "2b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d6e",
+    "labels": {
+      "git_sha": "def5678",
+      "branch": "main"
+    },
+    "program_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918"
+  },
+  "policy": {
+    "thresholds": {
+      "default": {
+        "regression_pct": 5.0,
+        "regression_abs": 1.0,
+        "improvement_pct": null
+      },
+      "prog_ns_per_packet": {
+        "regression_pct": 5.0,
+        "regression_abs": 1.0,
+        "improvement_pct": 5.0
+      }
+    },
+    "noise": {
+      "max_cv_pct": 5.0,
+      "min_samples": 5
+    },
+    "allow_mismatch": [],
+    "allow_inconclusive": false,
+    "bootstrap": {
+      "resamples": 2000,
+      "seed": 20261030,
+      "confidence": 0.95
+    }
+  },
+  "compatibility": {
+    "status": "compatible",
+    "mismatches": [
+      {
+        "field": "labels.git_sha",
+        "baseline": "abc1234",
+        "current": "def5678",
+        "severity": "info",
+        "allowed": false,
+        "reason": null
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "case": "udp-64",
+      "name": "prog_ns_per_packet",
+      "unit": "ns",
+      "direction": "lower_is_better",
+      "gating": true,
+      "baseline": {
+        "n": 5,
+        "median": 100.0,
+        "cv_pct": 0.44632095359277235
+      },
+      "current": null,
+      "abs_delta": null,
+      "rel_delta_pct": null,
+      "rel_delta_ci95_pct": null,
+      "threshold": {
+        "regression_pct": 5.0,
+        "regression_abs": 1.0,
+        "improvement_pct": 5.0
+      },
+      "verdict": "error",
+      "reasons": [
+        "current: error: bpftool prog run exited 1: Error: failed to run program"
+      ]
+    },
+    {
+      "case": "udp-64",
+      "name": "prog_mpps_single_core",
+      "unit": "Mpps",
+      "direction": "higher_is_better",
+      "gating": false,
+      "baseline": {
+        "n": 5,
+        "median": 10.0,
+        "cv_pct": 0.4436642812499586
+      },
+      "current": {
+        "n": 5,
+        "median": 10.0,
+        "cv_pct": 0.4436642812499586
+      },
+      "abs_delta": 0.0,
+      "rel_delta_pct": 0.0,
+      "rel_delta_ci95_pct": null,
+      "threshold": null,
+      "verdict": "info",
+      "reasons": [
+        "derived metric; never gates"
+      ]
+    },
+    {
+      "case": "udp-64",
+      "name": "xdp_action",
+      "unit": "action",
+      "direction": "informational",
+      "gating": false,
+      "baseline": null,
+      "current": null,
+      "abs_delta": null,
+      "rel_delta_pct": null,
+      "rel_delta_ci95_pct": null,
+      "threshold": null,
+      "verdict": "info",
+      "reasons": [
+        "informational metric; never gates"
+      ]
+    },
+    {
+      "case": "udp-1500",
+      "name": "prog_ns_per_packet",
+      "unit": "ns",
+      "direction": "lower_is_better",
+      "gating": true,
+      "baseline": {
+        "n": 5,
+        "median": 100.0,
+        "cv_pct": 0.44632095359277235
+      },
+      "current": {
+        "n": 5,
+        "median": 100.0,
+        "cv_pct": 0.44632095359277235
+      },
+      "abs_delta": 0.0,
+      "rel_delta_pct": 0.0,
+      "rel_delta_ci95_pct": [
+        -0.9900990099009901,
+        1.0
+      ],
+      "threshold": {
+        "regression_pct": 5.0,
+        "regression_abs": 1.0,
+        "improvement_pct": 5.0
+      },
+      "verdict": "pass",
+      "reasons": [
+        "no change"
+      ]
+    },
+    {
+      "case": "udp-1500",
+      "name": "prog_mpps_single_core",
+      "unit": "Mpps",
+      "direction": "higher_is_better",
+      "gating": false,
+      "baseline": {
+        "n": 5,
+        "median": 10.0,
+        "cv_pct": 0.4436642812499586
+      },
+      "current": {
+        "n": 5,
+        "median": 10.0,
+        "cv_pct": 0.4436642812499586
+      },
+      "abs_delta": 0.0,
+      "rel_delta_pct": 0.0,
+      "rel_delta_ci95_pct": null,
+      "threshold": null,
+      "verdict": "info",
+      "reasons": [
+        "derived metric; never gates"
+      ]
+    },
+    {
+      "case": "udp-1500",
+      "name": "xdp_action",
+      "unit": "action",
+      "direction": "informational",
+      "gating": false,
+      "baseline": null,
+      "current": null,
+      "abs_delta": null,
+      "rel_delta_pct": null,
+      "rel_delta_ci95_pct": null,
+      "threshold": null,
+      "verdict": "info",
+      "reasons": [
+        "informational metric; never gates"
+      ]
+    },
+    {
+      "case": "udp-other-port",
+      "name": "prog_ns_per_packet",
+      "unit": "ns",
+      "direction": "lower_is_better",
+      "gating": true,
+      "baseline": {
+        "n": 5,
+        "median": 100.0,
+        "cv_pct": 0.44632095359277235
+      },
+      "current": {
+        "n": 5,
+        "median": 100.0,
+        "cv_pct": 0.44632095359277235
+      },
+      "abs_delta": 0.0,
+      "rel_delta_pct": 0.0,
+      "rel_delta_ci95_pct": [
+        -0.9900990099009901,
+        1.0
+      ],
+      "threshold": {
+        "regression_pct": 5.0,
+        "regression_abs": 1.0,
+        "improvement_pct": 5.0
+      },
+      "verdict": "pass",
+      "reasons": [
+        "no change"
+      ]
+    },
+    {
+      "case": "udp-other-port",
+      "name": "prog_mpps_single_core",
+      "unit": "Mpps",
+      "direction": "higher_is_better",
+      "gating": false,
+      "baseline": {
+        "n": 5,
+        "median": 10.0,
+        "cv_pct": 0.4436642812499586
+      },
+      "current": {
+        "n": 5,
+        "median": 10.0,
+        "cv_pct": 0.4436642812499586
+      },
+      "abs_delta": 0.0,
+      "rel_delta_pct": 0.0,
+      "rel_delta_ci95_pct": null,
+      "threshold": null,
+      "verdict": "info",
+      "reasons": [
+        "derived metric; never gates"
+      ]
+    },
+    {
+      "case": "udp-other-port",
+      "name": "xdp_action",
+      "unit": "action",
+      "direction": "informational",
+      "gating": false,
+      "baseline": null,
+      "current": null,
+      "abs_delta": null,
+      "rel_delta_pct": null,
+      "rel_delta_ci95_pct": null,
+      "threshold": null,
+      "verdict": "info",
+      "reasons": [
+        "informational metric; never gates"
+      ]
+    }
+  ],
+  "verdict": "error",
+  "exit_code": 4,
+  "warnings": []
+}

@@ -1,0 +1,19 @@
+Baseline       baseline.json (run 1a2b3c4d)
+Current        current.json (run 2b3c4d5e)
+Compatibility  OK with warnings
+               strict, allowed: environment.kernel.release 6.8.0-45-generic → 6.12.1
+               warn: environment.tools.bpftool 7.6.0 → 7.7.0
+               warn: environment.tools.clang 18.1.3 → 19.1.0
+               warn: environment.tools.iproute2 6.1.0 → 6.8.0
+               warn: environment.tools.libbpf 1.6 → 1.7
+               warn: environment.tools.xdp_tools 1.4.2 → 1.5.0
+Noise limits   CV up to 5%, at least 5 samples
+case            metric              baseline  current  Δ       Δ%      95% CI            threshold  verdict
+udp-64          prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  REGRESSION
+udp-1500        prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  REGRESSION
+udp-other-port  prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  REGRESSION
+Why
+  udp-64 prog_ns_per_packet: worse by 20% (≥ 5%) and 20 ns (≥ 1 ns); CI excludes 0
+  udp-1500 prog_ns_per_packet: worse by 20% (≥ 5%) and 20 ns (≥ 1 ns); CI excludes 0
+  udp-other-port prog_ns_per_packet: worse by 20% (≥ 5%) and 20 ns (≥ 1 ns); CI excludes 0
+Overall REGRESSION → exit 1

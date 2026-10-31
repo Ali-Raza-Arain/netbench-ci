@@ -1,0 +1,13 @@
+Baseline       baseline.json (run 1a2b3c4d)
+Current        current.json (run 2b3c4d5e)
+Compatibility  OK
+Noise limits   CV up to 5%, at least 5 samples
+case            metric              baseline  current  Δ     Δ%    95% CI            threshold  verdict
+udp-64          prog_ns_per_packet  100 ns    100 ns   0 ns  0.0%  [-20.0%, +20.0%]  5% & 1 ns  inconclusive
+udp-1500        prog_ns_per_packet  100 ns    100 ns   0 ns  0.0%  [-1.0%, +1.0%]    5% & 1 ns  pass
+udp-other-port  prog_ns_per_packet  100 ns    100 ns   0 ns  0.0%  [-1.0%, +1.0%]    5% & 1 ns  pass
+Why
+  udp-64 prog_ns_per_packet: too noisy: current CV 15.81% is over 5%
+  udp-1500 prog_ns_per_packet: no change
+  udp-other-port prog_ns_per_packet: no change
+Overall inconclusive → exit 5

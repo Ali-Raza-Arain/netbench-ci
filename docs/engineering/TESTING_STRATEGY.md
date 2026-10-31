@@ -63,7 +63,7 @@ tests/fixtures/
     ├── doctor-v1.json
     ├── validation-v1.json
     ├── schema/<kind>.json            # golden `netbench schema <kind>` output
-    ├── pairs/<verdict-case>/{baseline,current,expected-comparison}.json
+    ├── pairs/<verdict-case>/{baseline,current,expected-comparison}.json + expected.txt
     └── result-v2-unknown-major.json
 ```
 
@@ -74,7 +74,8 @@ Rules:
 - Comparison pair fixtures exist for: pass, regression, improvement, inconclusive-noise,
   inconclusive-few-samples, inconclusive-ci-spans-zero, incompatible-kernel,
   incompatible-allowed-kernel, zero-baseline, metric-error, missing-metric, derived-only.
-- Regenerate golden files with `pytest --update-golden` (custom option). Review the diffs in the PR.
+- Regenerate golden files with `pytest --update-golden` (custom option). Review the diffs in the PR. A golden file
+  only says nothing changed, so a pair's verdict, exit code and reason are also written out in its test.
 
 ## 5. Must-have test cases (by area)
 

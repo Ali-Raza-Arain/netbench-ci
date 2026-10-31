@@ -318,7 +318,7 @@ for the owner.
 - **Acceptance:** exit 0/1/2/4/5 reachable. `--allow-inconclusive`. `--threshold` override parsing.
   Comparison JSON validates.
 
-### [ ] T3.6 Verdict fixture suite and golden outputs
+### [x] T3.6 Verdict fixture suite and golden outputs
 - **Depends:** T3.5 · **Covers:** NFR-REL-004, NFR-REP-005
 - **Do:** add every pair fixture listed in [TESTING_STRATEGY § 4](../engineering/TESTING_STRATEGY.md#4-fixtures),
   with golden comparison JSON and text.

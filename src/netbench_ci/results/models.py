@@ -430,7 +430,7 @@ class ResultScenario(_Section):
 
     @model_validator(mode="after")
     def _compare_can_use_it(self, info: ValidationInfo) -> Self:
-        """``compare`` reads these three, so a damaged file must fail here, with its field path."""
+        """``compare`` and ``report`` read these: a damaged file must fail here, with its path."""
         metrics = self.normalized.get("metrics")
         if not isinstance(metrics, list) or not all(isinstance(name, str) for name in metrics):
             raise ValueError("normalized.metrics must be a list of metric names")
@@ -446,6 +446,10 @@ class ResultScenario(_Section):
             NoisePolicy.model_validate(self.normalized.get("noise"), context=info.context)
         except ValidationError as err:
             raise ValueError("normalized.noise is not usable") from err
+        run = self.normalized.get("run")
+        repeat = run.get("repeat") if isinstance(run, dict) else "no run section"
+        if repeat is not None and (type(repeat) is not int):
+            raise ValueError("normalized.run.repeat must be a whole number or null")
         return self
 
 
@@ -712,6 +716,7 @@ class ComparisonSide(_Section):
     run_id: RunId
     labels: Labels
     program_sha256: Sha256 | None  # null: the backend ran no program
+    repeat: int | None  # null: the backend has no repeat
 
 
 class ThresholdPolicy(_Section):
@@ -766,11 +771,14 @@ class Compatibility(_Section):
 
 
 class MetricSide(_Section):
-    """The statistics of one side of a metric comparison."""
+    """The statistics of one side of a metric comparison (METHODOLOGY § 8)."""
 
     n: int
     median: float
     cv_pct: float | None
+    iqr: float
+    warmup_count: int
+    outlier_count: int
 
 
 class MetricComparison(_Section):
@@ -779,6 +787,7 @@ class MetricComparison(_Section):
     case: str
     name: str
     unit: str
+    method: str
     direction: Direction
     gating: bool
     baseline: MetricSide | None

@@ -21,6 +21,7 @@ from netbench_ci.logsetup import LEVELS, configure_logging, use_color
 from netbench_ci.workspace import DEFAULT_WORKDIR
 
 if TYPE_CHECKING:
+    from netbench_ci.report.content import Reportable
     from netbench_ci.results.models import Result
     from netbench_ci.scenario import LoadedScenario
 
@@ -80,6 +81,12 @@ examples:
   netbench compare --baseline main --current .netbench/results/current.json
   netbench compare --baseline ./old.json --current new.json --threshold prog_ns_per_packet=5:1.5
   netbench compare --baseline main --current new.json --allow-mismatch kernel.release --json
+"""
+REPORT_EPILOG = """\
+examples:
+  netbench report .netbench/comparison.json
+  netbench report result.json --format markdown --output report.md
+  netbench report .netbench/comparison.json --format markdown --github-summary
 """
 SCHEMA_KINDS = (
     "result",
@@ -150,6 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
     schema.set_defaults(handler=_schema)
     _add_baseline_commands(commands)
     _add_compare_command(commands)
+    _add_report_command(commands)
     return parser
 
 
@@ -251,6 +259,31 @@ def _add_compare_command(
     compare.add_argument("--json", action="store_true", help="print the comparison as JSON")
     _add_global_options(compare, suppress_defaults=True)
     compare.set_defaults(handler=_compare)
+
+
+def _add_report_command(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    report = commands.add_parser(
+        "report",
+        help="render a result, baseline or comparison for people",
+        description="Render a document as text or Markdown. It computes nothing again. Exit 0 "
+        "when rendered, whatever the verdict inside; `compare` is the gate.",
+        epilog=REPORT_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    report.add_argument("file", metavar="FILE", type=Path, help="a result, baseline or comparison")
+    report.add_argument(
+        "--format", choices=("text", "markdown"), default="text", help="default: text"
+    )
+    report.add_argument(
+        "--github-summary",
+        action="store_true",
+        help="also append Markdown to the file named by $GITHUB_STEP_SUMMARY",
+    )
+    report.add_argument("--output", type=Path, metavar="PATH", help="also write the report to PATH")
+    _add_global_options(report, suppress_defaults=True)
+    report.set_defaults(handler=_report)
 
 
 def _add_global_options(parser: argparse.ArgumentParser, *, suppress_defaults: bool) -> None:
@@ -611,11 +644,54 @@ def _compare(args: argparse.Namespace) -> int:
         if args.json:
             _print_json(comparison.to_json())
         else:
-            _print_out(render_comparison(comparison, verbose=args.verbose > 0))
+            verbose = args.verbose > 0
+            _print_out(render_comparison(comparison, verbose=verbose, samples=verbose))
 
     codes = [ExitCode(comparison.exit_code), _code_of_step(show)]
     if args.output is not None:
         codes.append(_code_of_step(lambda: save_document(comparison, args.output)))
+    return most_severe(codes)
+
+
+def _step_summary_file() -> Path:
+    name = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not name:
+        raise HostEnvironmentError(
+            "--github-summary: GITHUB_STEP_SUMMARY is not set",
+            hint="GitHub Actions sets it in a job. Elsewhere, write Markdown with --output",
+        )
+    return Path(name)
+
+
+def _report(args: argparse.Namespace) -> int:
+    """Render a document. It computes nothing again (FR-RPT-004)."""
+    from netbench_ci.issues import printable, short_and_printable  # lazy imports: pydantic
+    from netbench_ci.report import markdown, text
+    from netbench_ci.report.content import KINDS, warnings_of
+    from netbench_ci.results.io import append_text, check_writable, load_document, write_atomic
+
+    summary = _step_summary_file() if args.github_summary else None
+    if args.output is not None:
+        check_writable(args.output)
+        if _is_one_of(args.output, args.file):
+            raise InputError(
+                f"--output {printable(str(args.output))} is the file being rendered",
+                hint="choose another path, so the input is not overwritten",
+            )
+    document = cast(
+        "Reportable", load_document(args.file, expect=KINDS, source=printable(str(args.file)))
+    )
+    for warning in warnings_of(document, short_and_printable):
+        logger.warning("%s", warning)
+    verbose = args.verbose > 0
+    renderer = markdown if args.format == "markdown" else text
+    rendered = renderer.render(document, verbose=verbose)
+    codes = [_code_of_step(lambda: _print_out(rendered))]
+    if args.output is not None:
+        codes.append(_code_of_step(lambda: write_atomic(args.output, rendered.encode("utf-8"))))
+    if summary is not None:
+        summarized = f"\n\n{markdown.render(document, verbose=verbose)}"
+        codes.append(_code_of_step(lambda: append_text(summary, summarized)))
     return most_severe(codes)
 
 

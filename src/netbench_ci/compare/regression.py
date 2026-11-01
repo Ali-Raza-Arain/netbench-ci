@@ -65,10 +65,18 @@ class _Numbers:
 
     values: list[float]
     summary: Summary
+    warmup_count: int
 
     @property
     def side(self) -> MetricSide:
-        return MetricSide(n=self.summary.n, median=self.summary.median, cv_pct=self.summary.cv_pct)
+        return MetricSide(
+            n=self.summary.n,
+            median=self.summary.median,
+            cv_pct=self.summary.cv_pct,
+            iqr=self.summary.iqr,
+            warmup_count=self.warmup_count,
+            outlier_count=len(self.summary.outliers),
+        )
 
 
 def _numbers_of(metric: Metric | None) -> _Numbers | str | None:
@@ -82,10 +90,14 @@ def _numbers_of(metric: Metric | None) -> _Numbers | str | None:
         summary = summarize(values)
     except (OverflowError, ValueError):
         return "its numbers are too extreme to compute with"
-    finite = math.isfinite(summary.median) and (
-        summary.cv_pct is None or math.isfinite(summary.cv_pct)
+    finite = (
+        math.isfinite(summary.median)
+        and math.isfinite(summary.iqr)
+        and (summary.cv_pct is None or math.isfinite(summary.cv_pct))
     )
-    return _Numbers(values, summary) if finite else "its numbers are too extreme to compute with"
+    if not finite:
+        return "its numbers are too extreme to compute with"
+    return _Numbers(values, summary, len(metric.warmup_values))
 
 
 def _short(number: float) -> str:
@@ -153,6 +165,7 @@ class _Row:
             case=self.case,
             name=self.name,
             unit=spec.unit,
+            method=spec.method,
             direction=spec.direction,
             gating=not_gating is None,
             baseline=before_ok.side if before_ok else None,

@@ -147,6 +147,7 @@ def _side(result: Result, ref: str) -> ComparisonSide:
         run_id=result.run.id,
         labels=result.labels,
         program_sha256=None if result.program is None else result.program.object_sha256,
+        repeat=result.scenario.normalized["run"].get("repeat"),
     )
 
 

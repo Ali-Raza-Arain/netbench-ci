@@ -224,6 +224,21 @@ def check_writable(path: Path) -> None:
         ) from err
 
 
+def append_text(path: Path, text: str) -> None:
+    """Add ``text`` at the end of a file someone else keeps, such as a CI job summary.
+
+    Raises:
+        HostEnvironmentError: the file cannot be appended to. A FIFO would block for ever.
+    """
+    try:
+        if path.exists() and not path.is_file():
+            raise HostEnvironmentError(f"cannot append to {path}: it is not a regular file")
+        with path.open("a", encoding="utf-8") as file:
+            file.write(text)
+    except OSError as err:
+        raise HostEnvironmentError(f"cannot append to {path}: {err.strerror or err}") from err
+
+
 def write_atomic(path: Path, data: bytes) -> None:
     """Write ``data`` to ``path`` so that a crash never leaves a partial file there.
 

@@ -338,7 +338,7 @@ for the owner.
 
 ## M4 — CI integration and reports → 0.2.0
 
-### [ ] T4.1 Text and Markdown reports
+### [x] T4.1 Text and Markdown reports
 - **Depends:** T3.5 · **Covers:** FR-RPT-001, FR-RPT-002, FR-RPT-004, NFR-UX-003, NFR-UX-004
 - **Acceptance:** golden tests for result and comparison in both formats. `--github-summary`
   appends to the file named by the env var. No recomputation (the report module never imports

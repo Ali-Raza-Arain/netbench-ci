@@ -279,8 +279,8 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
   "schema_version": "1.0",
   "tool": { "name": "netbench-ci", "version": "0.2.0" },
   "created_at": "2026-11-15T10:30:00.000Z",
-  "baseline": { "ref": "main", "run_id": "…", "labels": {"git_sha": "abc1234"}, "program_sha256": "…" },
-  "current":  { "ref": ".netbench/results/current.json", "run_id": "…", "labels": {"git_sha": "def5678"}, "program_sha256": "…" },
+  "baseline": { "ref": "main", "run_id": "…", "labels": {"git_sha": "abc1234"}, "program_sha256": "…", "repeat": 1000000 },
+  "current":  { "ref": ".netbench/results/current.json", "run_id": "…", "labels": {"git_sha": "def5678"}, "program_sha256": "…", "repeat": 1000000 },
   "policy": {
     "thresholds": { "default": {"regression_pct": 5.0, "regression_abs": 1.0, "improvement_pct": null} },
     "noise": { "max_cv_pct": 5.0, "min_samples": 5 },
@@ -300,10 +300,11 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
       "case": "udp-64",
       "name": "prog_ns_per_packet",
       "unit": "ns",
+      "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
       "direction": "lower_is_better",
       "gating": true,
-      "baseline": { "n": 10, "median": 18.0, "cv_pct": 2.6 },
-      "current":  { "n": 10, "median": 20.0, "cv_pct": 2.1 },
+      "baseline": { "n": 10, "median": 18.0, "cv_pct": 2.6, "iqr": 0.0, "warmup_count": 3, "outlier_count": 1 },
+      "current":  { "n": 10, "median": 20.0, "cv_pct": 2.1, "iqr": 1.0, "warmup_count": 3, "outlier_count": 0 },
       "abs_delta": 2.0,
       "rel_delta_pct": 11.11,
       "rel_delta_ci95_pct": [5.56, 16.67],
@@ -320,7 +321,10 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
 
 - `baseline.ref`, `current.ref`: a saved baseline's name, or a path relative to the working directory. A file
   outside it is named by file name only, since comparisons get shared.
-- `baseline.program_sha256`, `current.program_sha256`: `null` when the backend ran no program.
+- `baseline.program_sha256`, `current.program_sha256`: `null` when the backend ran no program. `repeat`: `null` when
+  the backend has none.
+- `metrics[].baseline`, `metrics[].current`, `metrics[].method`: what METHODOLOGY § 8 requires a report to show, since a report
+  computes nothing. Everything in a side comes from that metric's `values`, not from a stored summary.
 - `policy.thresholds`: as used, after any `--threshold`. `policy.allow_mismatch`: names without the `environment.`
   prefix, sorted, each once.
 - `policy.thresholds`, `policy.noise` come from the current result's scenario.

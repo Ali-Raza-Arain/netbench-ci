@@ -74,6 +74,7 @@ netbench-ci/
 │   │   ├── regression.py         # per-metric verdicts
 │   │   └── comparison.py         # policy, --threshold, warnings, the Comparison document
 │   └── report/
+│       ├── content.py        # what a report says; everything from a document is cleaned here
 │       ├── text.py
 │       ├── markdown.py
 │       └── csv_export.py

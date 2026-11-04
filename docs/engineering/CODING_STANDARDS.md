@@ -155,8 +155,8 @@ def read_jit_enable(root: Path = Path("/")) -> int | Unavailable: ...
 ## Dependencies
 
 Runtime dependencies are a liability for a tool that runs as root. Dev-only tools in the `[dev]`
-extras (for example `jsonschema`, which checks our documents against `netbench schema` in tests)
-never ship to users. Policy:
+extras (for example `jsonschema`, which checks our documents against `netbench schema` in tests, and
+`markdown-it-py`, which reads our Markdown reports as a renderer would) never ship to users. Policy:
 
 | Dependency | Status | Justification |
 |---|---|---|

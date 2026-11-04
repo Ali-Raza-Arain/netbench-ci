@@ -2,7 +2,7 @@
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
-`validate` (T1.6), `schema` (T1.7), `baseline` (T3.2) and `compare` (T3.5). Plan checks and rendering
+`validate` (T1.6), `schema` (T1.7), `baseline` (T3.2), `compare` (T3.5) and `report` (T4.1). Plan checks and rendering
 (T2.5) and the run engine (T2.8) exist inside the package, with no command using them yet. Everything else
 is planned.
 
@@ -279,15 +279,53 @@ goes before exit 3 (§ Exit codes).
   both sides. After a kernel update, use `--allow-mismatch` or a new baseline.
 - `--output PATH`: it may not be one of the input files (exit 2), and an existing target must be a regular file or
   a link (exit 3), since the write is a rename: as root, `--output /dev/null` would replace `/dev/null`.
-- Warnings go to stderr, and into `warnings` in the document. `-v` adds `info` mismatches, and the metrics that
-  never gate, to the text.
+- Warnings go to stderr, and into `warnings` in the document. `-v` adds to the text `info` mismatches, the metrics
+  that never gate, and what `report` always shows (§ 3.6).
 
 ### 3.6 `netbench report`
 ```
-netbench report FILE [--format text|markdown|csv] [--github-summary] [--output PATH]
+netbench report FILE [--format text|markdown] [--github-summary] [--output PATH]
 ```
-FILE can be a result, baseline or comparison JSON. Rendering only, no recomputation.
-`--github-summary` appends Markdown to `$GITHUB_STEP_SUMMARY` (error if unset).
+FILE can be a result, baseline or comparison JSON. Rendering only: every number is the document's, nothing is
+computed again, and no process starts. `--format csv` is planned (T4.2).
+
+Exit: 0 when rendered, **whatever the verdict inside**, since `compare` is the gate · 2 another kind of document,
+or a broken one · 3 `$GITHUB_STEP_SUMMARY` not set, or a file that cannot be written.
+
+A comparison's text is that of `compare`, plus what METHODOLOGY § 8 requires of every report:
+```
+Repeat         1000000 per sample
+...
+Samples
+  udp-64 prog_ns_per_packet: baseline n=5, warm-up 1, IQR 0 ns, CV 0.4%, outliers 1; current n=5, warm-up 1, IQR 0 ns, CV 0.4%, outliers 1
+  An IQR of 0 makes any step an outlier: read the outlier count together with the CV.
+Method
+  prog_ns_per_packet: bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run
+```
+A result's text:
+```
+Result         micro-xdp-parse-drop (backend bpf_test_run), success → exit 0
+Run            1a2b3c4d-…, started 2026-11-15T10:15:00.123Z, finished 2026-11-15T10:15:42.456Z
+Written by     netbench-ci 0.2.0
+Program        xdp_parse_drop (xdp), sha256 243d107b590f
+Environment    kernel 6.8.0-45-generic, x86_64, CPU …, JIT 1, virtualization none
+Repeat         1000000 per sample
+Checks         all pass (3)
+Cleanup        ok
+case    metric              status     n  warm-up  median  IQR   CV    outliers
+udp-64  prog_ns_per_packet  available  5  1        18 ns   0 ns  2.5%  1
+udp-64  xdp_action          available  5  1        XDP_DROP  -   -     -
+```
+A failed run adds an `Error` line, what each check found, and why a metric has no numbers. A failed cleanup gives the
+command to fix it. A baseline starts with where it came from. `-v` works as in `compare`.
+
+- `--format markdown`: GitHub-flavored Markdown with the same content, and the warnings in a section, since a CI reader
+  does not see stderr. A value from a file gets every ASCII punctuation mark except the hyphen backslash-escaped, so
+  it renders as written: no image, link, autolink, mention, HTML, math or broken table.
+- `--github-summary`: appends Markdown to the file named by `$GITHUB_STEP_SUMMARY`, whatever `--format` says, after a
+  blank line. It is checked first: unset or empty is exit 3. stdout still follows `--format`.
+- `--output PATH`: also writes the report, as `compare --output` does, with the same rules for the path. It may not be FILE.
+- Warnings go to stderr in both formats (§ 1).
 
 ### 3.7 `netbench schema`
 ```

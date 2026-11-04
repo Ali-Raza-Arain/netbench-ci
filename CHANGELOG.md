@@ -23,6 +23,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   thresholds, noise limits, interval and reason shown; exit 0, 1, 2, 4 or 5. Options: `--threshold METRIC=PCT[:ABS]`,
   `--allow-mismatch FIELD`, `--allow-inconclusive`, `--output PATH`, `--json`. `--allow-inconclusive` tolerates noise,
   not a comparison where nothing was compared. Results to compare come from `netbench run`, which does not exist yet.
+- `netbench report FILE [--format text|markdown] [--github-summary] [--output PATH]`: renders a result, baseline or
+  comparison, computing nothing again. Exit 0 whatever the verdict inside. `--github-summary` appends Markdown to
+  `$GITHUB_STEP_SUMMARY`. Text from a file cannot inject an image, link or HTML into the summary.
 - `--workdir DIR`: the root for runtime data (default `./.netbench`), before or after the command.
 - Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.
@@ -45,6 +48,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - A result holds at most 16 cases, as a scenario has at most 16 packets, and at most 32 metrics in a case: each
   gating metric costs a bootstrap, and a hostile file must not be able to ask for hours of work.
 - A comparison's `program_sha256` may be `null`, for a backend that ran no program.
+- A comparison also records each side's IQR, warm-up count and outlier count, the method, and the repeat count, since a
+  report may compute nothing. `compare -v` shows them.
 - A document nested over 64 levels is refused with exit 2, on every command. `baseline show --json` crashed on one.
 - An existing `--output` target must be a regular file or a link: the write is a rename, and as root it would have
   replaced a device such as `/dev/null`. This also protects `run`.

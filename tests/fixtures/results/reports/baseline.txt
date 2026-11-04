@@ -1,0 +1,26 @@
+Baseline       main, saved 2026-11-15T10:20:00.000Z by 0.2.0, from .netbench/results/micro-xdp-parse-drop-20261115T101500Z-1a2b3c4d.json
+Result         micro-xdp-parse-drop (backend bpf_test_run), success → exit 0
+Run            1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d, started 2026-11-15T10:15:00.123Z, finished 2026-11-15T10:15:42.456Z
+Written by     netbench-ci 0.2.0
+Program        xdp_parse_drop (xdp), sha256 243d107b590f
+Environment    kernel 6.8.0-45-generic, x86_64, CPU Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz, JIT 1, virtualization none
+Labels         branch=main, git_sha=abc1234
+Repeat         1000000 per sample
+Checks         all pass (3)
+Cleanup        ok
+case            metric                 status     n  warm-up  median        IQR           CV    outliers
+udp-64          prog_ns_per_packet     available  5  1        18 ns         0 ns          2.5%  1
+udp-64          prog_mpps_single_core  available  5  1        55.5556 Mpps  0 Mpps        2.4%  1
+udp-64          xdp_action             available  5  1        XDP_DROP      -             -     -
+udp-1500        prog_ns_per_packet     available  5  1        18 ns         1 ns          3.0%  0
+udp-1500        prog_mpps_single_core  available  5  1        55.5556 Mpps  2.92398 Mpps  2.9%  0
+udp-1500        xdp_action             available  5  1        XDP_DROP      -             -     -
+udp-other-port  prog_ns_per_packet     available  5  1        17 ns         0 ns          2.6%  1
+udp-other-port  prog_mpps_single_core  available  5  1        58.8235 Mpps  0 Mpps        2.5%  1
+udp-other-port  xdp_action             available  5  1        XDP_PASS      -             -     -
+Method
+  prog_ns_per_packet: bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run
+  prog_mpps_single_core: 1000 / prog_ns_per_packet per sample
+  xdp_action: retval mapped to the XDP action name
+Note
+  An IQR of 0 makes any step an outlier: read the outlier count together with the CV.

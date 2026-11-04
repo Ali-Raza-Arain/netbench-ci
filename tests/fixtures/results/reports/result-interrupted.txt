@@ -1,0 +1,38 @@
+Result         micro-xdp-parse-drop (backend bpf_test_run), interrupted → exit 130
+Run            1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d, started 2026-11-15T10:15:00.123Z, finished 2026-11-15T10:15:42.456Z
+Written by     netbench-ci 0.2.0
+Error          Interrupted: SIGINT received during warm-up
+Program        xdp_parse_drop (xdp), sha256 243d107b590f
+Environment    kernel 6.8.0-45-generic, x86_64, CPU Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz, JIT 1, virtualization none
+Labels         branch=main, git_sha=abc1234
+Repeat         1000000 per sample
+Checks         3 skip
+               udp-64 expect_action: skip, expected XDP_DROP, observed nothing
+               udp-1500 expect_action: skip, expected XDP_DROP, observed nothing
+               udp-other-port expect_action: skip, expected XDP_PASS, observed nothing
+Cleanup        failed
+               bpffs_pin_dir /sys/fs/bpf/netbench-1a2b3c4d: failed: Device or resource busy; fix it with: sudo rm -r /sys/fs/bpf/netbench-1a2b3c4d
+case            metric                 status       n  warm-up  median  IQR  CV  outliers
+udp-64          prog_ns_per_packet     unavailable  -  -        -       -    -   -
+udp-64          prog_mpps_single_core  unavailable  -  -        -       -    -   -
+udp-64          xdp_action             unavailable  -  -        -       -    -   -
+udp-1500        prog_ns_per_packet     unavailable  -  -        -       -    -   -
+udp-1500        prog_mpps_single_core  unavailable  -  -        -       -    -   -
+udp-1500        xdp_action             unavailable  -  -        -       -    -   -
+udp-other-port  prog_ns_per_packet     unavailable  -  -        -       -    -   -
+udp-other-port  prog_mpps_single_core  unavailable  -  -        -       -    -   -
+udp-other-port  xdp_action             unavailable  -  -        -       -    -   -
+Why
+  udp-64 prog_ns_per_packet: unavailable: interrupted before any sample
+  udp-64 prog_mpps_single_core: unavailable: interrupted before any sample
+  udp-64 xdp_action: unavailable: interrupted before any sample
+  udp-1500 prog_ns_per_packet: unavailable: interrupted before any sample
+  udp-1500 prog_mpps_single_core: unavailable: interrupted before any sample
+  udp-1500 xdp_action: unavailable: interrupted before any sample
+  udp-other-port prog_ns_per_packet: unavailable: interrupted before any sample
+  udp-other-port prog_mpps_single_core: unavailable: interrupted before any sample
+  udp-other-port xdp_action: unavailable: interrupted before any sample
+Method
+  prog_ns_per_packet: bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run
+  prog_mpps_single_core: 1000 / prog_ns_per_packet per sample
+  xdp_action: retval mapped to the XDP action name

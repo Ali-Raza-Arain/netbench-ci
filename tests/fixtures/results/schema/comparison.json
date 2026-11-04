@@ -102,13 +102,25 @@
             }
           ],
           "title": "Program Sha256"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Repeat"
         }
       },
       "required": [
         "ref",
         "run_id",
         "labels",
-        "program_sha256"
+        "program_sha256",
+        "repeat"
       ],
       "title": "ComparisonSide",
       "type": "object"
@@ -155,6 +167,10 @@
         },
         "unit": {
           "title": "Unit",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
           "type": "string"
         },
         "direction": {
@@ -262,6 +278,7 @@
         "case",
         "name",
         "unit",
+        "method",
         "direction",
         "gating",
         "baseline",
@@ -278,7 +295,7 @@
     },
     "MetricSide": {
       "additionalProperties": false,
-      "description": "The statistics of one side of a metric comparison.",
+      "description": "The statistics of one side of a metric comparison (METHODOLOGY § 8).",
       "properties": {
         "n": {
           "title": "N",
@@ -298,12 +315,27 @@
             }
           ],
           "title": "Cv Pct"
+        },
+        "iqr": {
+          "title": "Iqr",
+          "type": "number"
+        },
+        "warmup_count": {
+          "title": "Warmup Count",
+          "type": "integer"
+        },
+        "outlier_count": {
+          "title": "Outlier Count",
+          "type": "integer"
         }
       },
       "required": [
         "n",
         "median",
-        "cv_pct"
+        "cv_pct",
+        "iqr",
+        "warmup_count",
+        "outlier_count"
       ],
       "title": "MetricSide",
       "type": "object"

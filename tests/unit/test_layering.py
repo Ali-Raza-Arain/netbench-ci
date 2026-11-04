@@ -66,8 +66,9 @@ def internal_modules(path: Path) -> set[str]:
 
 def test_report_computes_nothing_again() -> None:
     # T4.1: rendering only. The document holds every number a report shows.
+    allowed = {"netbench_ci.results.models", "netbench_ci.issues", "netbench_ci.report.content"}
     for path in module_files("netbench_ci.report"):
-        assert internal_modules(path) <= {"netbench_ci.results.models", "netbench_ci.issues"}
+        assert internal_modules(path) <= allowed
 
 
 def test_scenario_imports_only_packets_and_issues() -> None:

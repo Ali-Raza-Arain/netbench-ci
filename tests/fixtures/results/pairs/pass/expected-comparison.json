@@ -13,7 +13,8 @@
       "git_sha": "abc1234",
       "branch": "main"
     },
-    "program_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918"
+    "program_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918",
+    "repeat": 1000000
   },
   "current": {
     "ref": "current.json",
@@ -22,7 +23,8 @@
       "git_sha": "def5678",
       "branch": "main"
     },
-    "program_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918"
+    "program_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918",
+    "repeat": 1000000
   },
   "policy": {
     "thresholds": {
@@ -67,17 +69,24 @@
       "case": "udp-64",
       "name": "prog_ns_per_packet",
       "unit": "ns",
+      "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
       "direction": "lower_is_better",
       "gating": true,
       "baseline": {
         "n": 5,
         "median": 100.0,
-        "cv_pct": 0.44632095359277235
+        "cv_pct": 0.44632095359277235,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "current": {
         "n": 5,
         "median": 100.0,
-        "cv_pct": 0.44632095359277235
+        "cv_pct": 0.44632095359277235,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "abs_delta": 0.0,
       "rel_delta_pct": 0.0,
@@ -99,17 +108,24 @@
       "case": "udp-64",
       "name": "prog_mpps_single_core",
       "unit": "Mpps",
+      "method": "1000 / prog_ns_per_packet per sample",
       "direction": "higher_is_better",
       "gating": false,
       "baseline": {
         "n": 5,
         "median": 10.0,
-        "cv_pct": 0.4436642812499586
+        "cv_pct": 0.4436642812499586,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "current": {
         "n": 5,
         "median": 10.0,
-        "cv_pct": 0.4436642812499586
+        "cv_pct": 0.4436642812499586,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "abs_delta": 0.0,
       "rel_delta_pct": 0.0,
@@ -124,6 +140,7 @@
       "case": "udp-64",
       "name": "xdp_action",
       "unit": "action",
+      "method": "retval mapped to the XDP action name",
       "direction": "informational",
       "gating": false,
       "baseline": null,
@@ -141,17 +158,24 @@
       "case": "udp-1500",
       "name": "prog_ns_per_packet",
       "unit": "ns",
+      "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
       "direction": "lower_is_better",
       "gating": true,
       "baseline": {
         "n": 5,
         "median": 100.0,
-        "cv_pct": 0.44632095359277235
+        "cv_pct": 0.44632095359277235,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "current": {
         "n": 5,
         "median": 102.0,
-        "cv_pct": 0.4375866883561232
+        "cv_pct": 0.4375866883561232,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "abs_delta": 2.0,
       "rel_delta_pct": 2.0,
@@ -173,17 +197,24 @@
       "case": "udp-1500",
       "name": "prog_mpps_single_core",
       "unit": "Mpps",
+      "method": "1000 / prog_ns_per_packet per sample",
       "direction": "higher_is_better",
       "gating": false,
       "baseline": {
         "n": 5,
         "median": 10.0,
-        "cv_pct": 0.4436642812499586
+        "cv_pct": 0.4436642812499586,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "current": {
         "n": 5,
         "median": 9.803921568627452,
-        "cv_pct": 0.43503268044743654
+        "cv_pct": 0.43503268044743654,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "abs_delta": -0.19607843137254832,
       "rel_delta_pct": -1.9607843137254832,
@@ -198,6 +229,7 @@
       "case": "udp-1500",
       "name": "xdp_action",
       "unit": "action",
+      "method": "retval mapped to the XDP action name",
       "direction": "informational",
       "gating": false,
       "baseline": null,
@@ -215,17 +247,24 @@
       "case": "udp-other-port",
       "name": "prog_ns_per_packet",
       "unit": "ns",
+      "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
       "direction": "lower_is_better",
       "gating": true,
       "baseline": {
         "n": 5,
         "median": 100.0,
-        "cv_pct": 0.44632095359277235
+        "cv_pct": 0.44632095359277235,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "current": {
         "n": 5,
         "median": 99.0,
-        "cv_pct": 0.45082015675398984
+        "cv_pct": 0.45082015675398984,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "abs_delta": -1.0,
       "rel_delta_pct": -1.0,
@@ -247,17 +286,24 @@
       "case": "udp-other-port",
       "name": "prog_mpps_single_core",
       "unit": "Mpps",
+      "method": "1000 / prog_ns_per_packet per sample",
       "direction": "higher_is_better",
       "gating": false,
       "baseline": {
         "n": 5,
         "median": 10.0,
-        "cv_pct": 0.4436642812499586
+        "cv_pct": 0.4436642812499586,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "current": {
         "n": 5,
         "median": 10.1010101010101,
-        "cv_pct": 0.4481098151302154
+        "cv_pct": 0.4481098151302154,
+        "iqr": 0.0,
+        "warmup_count": 0,
+        "outlier_count": 1
       },
       "abs_delta": 0.10101010101010033,
       "rel_delta_pct": 1.0101010101010033,
@@ -272,6 +318,7 @@
       "case": "udp-other-port",
       "name": "xdp_action",
       "unit": "action",
+      "method": "retval mapped to the XDP action name",
       "direction": "informational",
       "gating": false,
       "baseline": null,

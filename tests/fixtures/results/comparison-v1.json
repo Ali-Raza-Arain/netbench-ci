@@ -12,7 +12,8 @@
     "labels": {
       "git_sha": "abc1234"
     },
-    "program_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918"
+    "program_sha256": "243d107b590f25beffb6503da722c387673cac5987beebbcd0e7382824e3b918",
+    "repeat": 1000000
   },
   "current": {
     "ref": ".netbench/results/current.json",
@@ -20,7 +21,8 @@
     "labels": {
       "git_sha": "def5678"
     },
-    "program_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    "program_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "repeat": 1000000
   },
   "policy": {
     "thresholds": {
@@ -74,17 +76,24 @@
       "case": "udp-64",
       "name": "prog_ns_per_packet",
       "unit": "ns",
+      "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool",
       "direction": "lower_is_better",
       "gating": true,
       "baseline": {
         "n": 5,
         "median": 18.0,
-        "cv_pct": 2.45
+        "cv_pct": 2.45,
+        "iqr": 0.0,
+        "warmup_count": 1,
+        "outlier_count": 0
       },
       "current": {
         "n": 5,
         "median": 20.0,
-        "cv_pct": 2.1
+        "cv_pct": 2.1,
+        "iqr": 0.0,
+        "warmup_count": 1,
+        "outlier_count": 0
       },
       "abs_delta": 2.0,
       "rel_delta_pct": 11.11,
@@ -106,17 +115,24 @@
       "case": "udp-64",
       "name": "prog_mpps_single_core",
       "unit": "Mpps",
+      "method": "1000 / prog_ns_per_packet per sample",
       "direction": "higher_is_better",
       "gating": false,
       "baseline": {
         "n": 5,
         "median": 55.56,
-        "cv_pct": 2.4
+        "cv_pct": 2.4,
+        "iqr": 0.0,
+        "warmup_count": 1,
+        "outlier_count": 0
       },
       "current": {
         "n": 5,
         "median": 50.0,
-        "cv_pct": 2.1
+        "cv_pct": 2.1,
+        "iqr": 0.0,
+        "warmup_count": 1,
+        "outlier_count": 0
       },
       "abs_delta": -5.56,
       "rel_delta_pct": -10.0,

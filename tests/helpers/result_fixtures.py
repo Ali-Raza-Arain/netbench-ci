@@ -281,6 +281,7 @@ def baseline(success: Doc) -> Doc:
 def comparison(success: Doc) -> Doc:
     threshold = {"regression_pct": 5.0, "regression_abs": 1.0, "improvement_pct": None}
     sha = success["program"]["object_sha256"]
+    side = {"n": 5, "iqr": 0.0, "warmup_count": 1, "outlier_count": 0}
     return {
         "kind": "netbench.comparison",
         "schema_version": "1.0",
@@ -291,12 +292,14 @@ def comparison(success: Doc) -> Doc:
             "run_id": RUN_ID,
             "labels": {"git_sha": "abc1234"},
             "program_sha256": sha,
+            "repeat": 1000000,
         },
         "current": {
             "ref": ".netbench/results/current.json",
             "run_id": CURRENT_RUN_ID,
             "labels": {"git_sha": "def5678"},
             "program_sha256": "0" * 64,
+            "repeat": 1000000,
         },
         "policy": {
             "thresholds": {"default": threshold},
@@ -331,10 +334,11 @@ def comparison(success: Doc) -> Doc:
                 "case": "udp-64",
                 "name": "prog_ns_per_packet",
                 "unit": "ns",
+                "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool",
                 "direction": "lower_is_better",
                 "gating": True,
-                "baseline": {"n": 5, "median": 18.0, "cv_pct": 2.45},
-                "current": {"n": 5, "median": 20.0, "cv_pct": 2.1},
+                "baseline": {**side, "median": 18.0, "cv_pct": 2.45},
+                "current": {**side, "median": 20.0, "cv_pct": 2.1},
                 "abs_delta": 2.0,
                 "rel_delta_pct": 11.11,
                 "rel_delta_ci95_pct": [5.56, 16.67],
@@ -346,10 +350,11 @@ def comparison(success: Doc) -> Doc:
                 "case": "udp-64",
                 "name": "prog_mpps_single_core",
                 "unit": "Mpps",
+                "method": "1000 / prog_ns_per_packet per sample",
                 "direction": "higher_is_better",
                 "gating": False,
-                "baseline": {"n": 5, "median": 55.56, "cv_pct": 2.4},
-                "current": {"n": 5, "median": 50.0, "cv_pct": 2.1},
+                "baseline": {**side, "median": 55.56, "cv_pct": 2.4},
+                "current": {**side, "median": 50.0, "cv_pct": 2.1},
                 "abs_delta": -5.56,
                 "rel_delta_pct": -10.0,
                 "rel_delta_ci95_pct": None,

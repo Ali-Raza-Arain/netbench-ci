@@ -22,7 +22,7 @@ from netbench_ci.workspace import DEFAULT_WORKDIR
 
 if TYPE_CHECKING:
     from netbench_ci.report.content import Reportable
-    from netbench_ci.results.models import Result
+    from netbench_ci.results.models import BaselineEnvelope, Result
     from netbench_ci.scenario import LoadedScenario
 
 Handler = Callable[[argparse.Namespace], int]
@@ -87,6 +87,7 @@ examples:
   netbench report .netbench/comparison.json
   netbench report result.json --format markdown --output report.md
   netbench report .netbench/comparison.json --format markdown --github-summary
+  netbench report result.json --format csv --output samples.csv
 """
 SCHEMA_KINDS = (
     "result",
@@ -267,14 +268,17 @@ def _add_report_command(
     report = commands.add_parser(
         "report",
         help="render a result, baseline or comparison for people",
-        description="Render a document as text or Markdown. It computes nothing again. Exit 0 "
-        "when rendered, whatever the verdict inside; `compare` is the gate.",
+        description="Render a document as text, Markdown or CSV. It computes nothing again. Exit "
+        "0 when rendered, whatever the verdict inside; `compare` is the gate.",
         epilog=REPORT_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     report.add_argument("file", metavar="FILE", type=Path, help="a result, baseline or comparison")
     report.add_argument(
-        "--format", choices=("text", "markdown"), default="text", help="default: text"
+        "--format",
+        choices=("text", "markdown", "csv"),
+        default="text",
+        help="default: text; csv has one row per sample, so it needs a result or baseline",
     )
     report.add_argument(
         "--github-summary",
@@ -422,11 +426,16 @@ def _print_out(text: str) -> None:
             ) from err
 
 
-def _print_json(text: str) -> None:
-    """Print one JSON document. It is UTF-8 whatever the locale says (RESULT_SCHEMA § 1)."""
+def _print_utf8(text: str) -> None:
+    """Print output for programs. It is UTF-8 whatever the locale says (RESULT_SCHEMA § 1)."""
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    _print_out(f"{text}\n")
+    _print_out(text)
+
+
+def _print_json(text: str) -> None:
+    """Print one JSON document."""
+    _print_utf8(f"{text}\n")
 
 
 def _print_err(text: str) -> None:
@@ -666,9 +675,10 @@ def _step_summary_file() -> Path:
 def _report(args: argparse.Namespace) -> int:
     """Render a document. It computes nothing again (FR-RPT-004)."""
     from netbench_ci.issues import printable, short_and_printable  # lazy imports: pydantic
-    from netbench_ci.report import markdown, text
+    from netbench_ci.report import csv_export, markdown, text
     from netbench_ci.report.content import KINDS, warnings_of
     from netbench_ci.results.io import append_text, check_writable, load_document, write_atomic
+    from netbench_ci.results.models import Comparison
 
     summary = _step_summary_file() if args.github_summary else None
     if args.output is not None:
@@ -681,12 +691,22 @@ def _report(args: argparse.Namespace) -> int:
     document = cast(
         "Reportable", load_document(args.file, expect=KINDS, source=printable(str(args.file)))
     )
+    if args.format == "csv" and isinstance(document, Comparison):
+        raise InputError(
+            f"{printable(str(args.file))}: a comparison holds no samples, so it has no CSV",
+            hint="export the result or baseline it came from, or use --format text or markdown",
+        )
     for warning in warnings_of(document, short_and_printable):
         logger.warning("%s", warning)
     verbose = args.verbose > 0
-    renderer = markdown if args.format == "markdown" else text
-    rendered = renderer.render(document, verbose=verbose)
-    codes = [_code_of_step(lambda: _print_out(rendered))]
+    if args.format == "csv":
+        rendered = csv_export.render(cast("Result | BaselineEnvelope", document))
+        show = _print_utf8
+    else:
+        renderer = markdown if args.format == "markdown" else text
+        rendered = renderer.render(document, verbose=verbose)
+        show = _print_out
+    codes = [_code_of_step(lambda: show(rendered))]
     if args.output is not None:
         codes.append(_code_of_step(lambda: write_atomic(args.output, rendered.encode("utf-8"))))
     if summary is not None:

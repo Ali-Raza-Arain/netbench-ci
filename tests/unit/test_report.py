@@ -122,10 +122,6 @@ def test_a_missing_or_broken_file_is_exit_2(
     assert report(broken) == ExitCode.INVALID_INPUT
 
 
-def test_csv_is_not_there_yet(capsys: pytest.CaptureFixture[str]) -> None:
-    assert report(COMPARISON, "--format", "csv") == ExitCode.INVALID_INPUT
-
-
 def test_help_has_an_example(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["report", "--help"]) == 0
     assert "example" in capsys.readouterr().out.lower()

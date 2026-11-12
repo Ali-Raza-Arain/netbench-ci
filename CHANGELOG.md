@@ -23,9 +23,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   thresholds, noise limits, interval and reason shown; exit 0, 1, 2, 4 or 5. Options: `--threshold METRIC=PCT[:ABS]`,
   `--allow-mismatch FIELD`, `--allow-inconclusive`, `--output PATH`, `--json`. `--allow-inconclusive` tolerates noise,
   not a comparison where nothing was compared. Results to compare come from `netbench run`, which does not exist yet.
-- `netbench report FILE [--format text|markdown] [--github-summary] [--output PATH]`: renders a result, baseline or
+- `netbench report FILE [--format text|markdown|csv] [--github-summary] [--output PATH]`: renders a result, baseline or
   comparison, computing nothing again. Exit 0 whatever the verdict inside. `--github-summary` appends Markdown to
   `$GITHUB_STEP_SUMMARY`. Text from a file cannot inject an image, link or HTML into the summary.
+- `report --format csv`: one row per sample per case per metric, with exact numbers. A metric with no samples has a
+  row that says why. Text from a file cannot run as a formula in a spreadsheet.
 - `--workdir DIR`: the root for runtime data (default `./.netbench`), before or after the command.
 - Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.

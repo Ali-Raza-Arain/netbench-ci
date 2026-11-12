@@ -344,7 +344,7 @@ for the owner.
   appends to the file named by the env var. No recomputation (the report module never imports
   `stats`).
 
-### [ ] T4.2 CSV export (Should)
+### [x] T4.2 CSV export (Should)
 - **Covers:** FR-RPT-003 · **Acceptance:** one row per sample per case per metric. Header documented.
 
 ### [ ] T4.3 Interleaved A/B `netbench ab` (Should)

@@ -42,7 +42,7 @@ that lands the feature.
 | ID | Feature | Milestone | Status | Notes |
 |---|---|---|---|---|
 | F-30 | Interleaved A/B mode (`netbench ab`) | M4 | Planned | Alternates baseline and candidate programs in one session to cancel drift. Best noise control for pull-request gating |
-| F-31 | CSV export | M4 | Planned | Never replaces canonical JSON |
+| F-31 | CSV export | M4 | Implemented (T4.2) | Never replaces canonical JSON |
 | F-32 | `chown` outputs to `SUDO_UID`/`SUDO_GID` under sudo | M2 | Planned | Avoids root-owned files in the user's tree |
 | F-33 | Lab mode: netns/veth topology manager | M5 | Planned | Owned, prefixed resources |
 | F-34 | System counter collectors (CPU, softirq, IRQ, interface stats) | M5 | Planned | Delta-based. Per-CPU |

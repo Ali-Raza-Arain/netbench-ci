@@ -284,10 +284,10 @@ goes before exit 3 (§ Exit codes).
 
 ### 3.6 `netbench report`
 ```
-netbench report FILE [--format text|markdown] [--github-summary] [--output PATH]
+netbench report FILE [--format text|markdown|csv] [--github-summary] [--output PATH]
 ```
 FILE can be a result, baseline or comparison JSON. Rendering only: every number is the document's, nothing is
-computed again, and no process starts. `--format csv` is planned (T4.2).
+computed again, and no process starts.
 
 Exit: 0 when rendered, **whatever the verdict inside**, since `compare` is the gate · 2 another kind of document,
 or a broken one · 3 `$GITHUB_STEP_SUMMARY` not set, or a file that cannot be written.
@@ -322,6 +322,11 @@ command to fix it. A baseline starts with where it came from. `-v` works as in `
 - `--format markdown`: GitHub-flavored Markdown with the same content, and the warnings in a section, since a CI reader
   does not see stderr. A value from a file gets every ASCII punctuation mark except the hyphen backslash-escaped, so
   it renders as written: no image, link, autolink, mention, HTML, math or broken table.
+- `--format csv`: one row per sample per case per metric, in UTF-8, for analysis. It never replaces the JSON.
+  Header: `run_id,case,metric,unit,phase,index,value,status,reason`. `phase` is `warmup` or `measure`, and `index` counts
+  within a phase, from 0, in stored order. Numbers are exact. A metric with no samples has one row, with `phase`, `index`
+  and `value` empty, and its `status` and `reason`. A comparison holds no samples: exit 2. A text cell starting with `=`, `+`,
+  `-` or `@` gets a leading `'`, so it cannot run as a formula in a spreadsheet. Long text is cut at 300 characters.
 - `--github-summary`: appends Markdown to the file named by `$GITHUB_STEP_SUMMARY`, whatever `--format` says, after a
   blank line. It is checked first: unset or empty is exit 3. stdout still follows `--format`.
 - `--output PATH`: also writes the report, as `compare --output` does, with the same rules for the path. It may not be FILE.

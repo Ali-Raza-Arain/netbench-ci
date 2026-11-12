@@ -89,6 +89,11 @@ examples:
   netbench report .netbench/comparison.json --format markdown --github-summary
   netbench report result.json --format csv --output samples.csv
 """
+CLEANUP_EPILOG = """\
+examples:
+  netbench cleanup --stale
+  sudo netbench cleanup --stale --yes
+"""
 SCHEMA_KINDS = (
     "result",
     "baseline",
@@ -159,6 +164,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_baseline_commands(commands)
     _add_compare_command(commands)
     _add_report_command(commands)
+    _add_cleanup_command(commands)
     return parser
 
 
@@ -288,6 +294,26 @@ def _add_report_command(
     report.add_argument("--output", type=Path, metavar="PATH", help="also write the report to PATH")
     _add_global_options(report, suppress_defaults=True)
     report.set_defaults(handler=_report)
+
+
+def _add_cleanup_command(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    cleanup = commands.add_parser(
+        "cleanup",
+        help="list what crashed runs left behind, and remove it with --yes",
+        description="List pin dirs, network namespaces and veths with the names a run gives them. "
+        "Changes nothing without --yes. Exit 0 nothing left, or all removed; 3 not root with "
+        "--yes, a run in progress, or a place that could not be read; 6 a removal failed.",
+        epilog=CLEANUP_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    cleanup.add_argument(
+        "--stale", action="store_true", required=True, help="look for what crashed runs left"
+    )
+    cleanup.add_argument("--yes", action="store_true", help="remove them (needs root)")
+    _add_global_options(cleanup, suppress_defaults=True)
+    cleanup.set_defaults(handler=_cleanup)
 
 
 def _add_global_options(parser: argparse.ArgumentParser, *, suppress_defaults: bool) -> None:
@@ -713,6 +739,29 @@ def _report(args: argparse.Namespace) -> int:
         summarized = f"\n\n{markdown.render(document, verbose=verbose)}"
         codes.append(_code_of_step(lambda: append_text(summary, summarized)))
     return most_severe(codes)
+
+
+def _cleanup(args: argparse.Namespace) -> int:
+    """List what crashed runs left. Remove it only with ``--yes`` (FR-SAFE-008)."""
+    from netbench_ci import stale  # lazy imports: keep the commands that need none of this fast
+    from netbench_ci.resources import cleanup_error
+
+    host = stale.Host.of_this_process()
+    found = stale.find_stale(host)
+    _print_out(stale.render_found(found, removing=args.yes))
+    if args.yes:
+        stale.check_may_remove(found, host)
+        outcomes = stale.remove_stale(found, host)
+        _print_out(stale.render_outcomes(outcomes))
+        error = cleanup_error(outcomes)
+        if error is not None:
+            raise error
+    if found.unreadable:
+        raise HostEnvironmentError(
+            "could not check everything:\n  " + "\n  ".join(found.unreadable),
+            hint="run it as root to see them: sudo netbench cleanup --stale",
+        )
+    return ExitCode.OK
 
 
 if __name__ == "__main__":

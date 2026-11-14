@@ -2,7 +2,7 @@
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
-`validate` (T1.6), `schema` (T1.7), `baseline` (T3.2), `compare` (T3.5) and `report` (T4.1). Plan checks and rendering
+`validate` (T1.6), `schema` (T1.7), `baseline` (T3.2), `compare` (T3.5), `report` (T4.1, T4.2) and `cleanup --stale` (T4.6). Plan checks and rendering
 (T2.5) and the run engine (T2.8) exist inside the package, with no command using them yet. Everything else
 is planned.
 
@@ -353,8 +353,30 @@ comparison directly. Exit codes as `compare`.
 ```
 netbench cleanup --stale [--yes]
 ```
-Lists `/sys/fs/bpf/netbench-*` pin dirs, `netbench-*`/`nb*` network namespaces and veths left by
-crashed runs. Removes them only with `--yes` (needs root).
+Lists what crashed runs left behind, and removes it only with `--yes`, which needs root. Without `--yes` it changes
+nothing, so it is the plan of what `--yes` would do.
+
+Only names exactly as a run creates them count, since a wider match could hit somebody's own `nb-lab` (clean up only what a run created):
+
+| What | Where it looks | Name |
+|---|---|---|
+| Pin dir | `/sys/fs/bpf` (a real directory, not a link) | `netbench-` + 8 hex |
+| Network namespace | `/run/netns` | `nb` + 6 hex + `g` or `d` |
+| Veth | `/sys/class/net` | `nb` + 6 hex + `a` or `b` |
+
+```
+Stale resources: 3
+  bpffs_pin_dir /sys/fs/bpf/netbench-1a2b3c4d
+  netns         nb1a2b3cg
+  veth          nb1a2b3ca
+Nothing was removed. To remove them: sudo netbench cleanup --stale --yes
+```
+Exit: 0 nothing left, or all removed · 2 no `--stale` · 3 not root with `--yes`, a run in progress with `--yes`, or a place
+that could not be read · 6 a removal failed, with the command to do it by hand; the others are still attempted.
+
+- **Unreadable is not empty.** A normal user usually cannot read `/sys/fs/bpf`: that is exit 3, and it never says nothing was found.
+- **A live run is not stale.** With a `netbench run` or `ab` in `/proc`, the list says so and `--yes` refuses. A PID namespace or
+  `hidepid` can hide a run from this check.
 
 ## Exit codes
 

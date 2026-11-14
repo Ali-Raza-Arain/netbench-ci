@@ -76,8 +76,8 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
   and MUST print the manual removal command for each leftover resource.
 - **FR-SAFE-007** Missing privileges MUST be detected before setup and reported with exit 3 and
   a hint. NetBench MUST NOT invoke `sudo` itself.
-- **FR-SAFE-008** *(Should)* `netbench cleanup --stale` MUST list resources with the NetBench
-  prefix left by crashed runs, and remove them only with `--yes`.
+- **FR-SAFE-008** *(Should)* `netbench cleanup --stale` MUST list resources with the names a run gives them, left by
+  crashed runs, and remove them only with `--yes`, never while a run is in progress.
 
 ## Running benchmarks
 

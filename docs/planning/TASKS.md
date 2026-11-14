@@ -362,7 +362,7 @@ for the owner.
 - **Acceptance:** the example workflow in CI_INTEGRATION has been run once on a VM-backed
   self-hosted runner and corrected where needed.
 
-### [ ] T4.6 `netbench cleanup --stale` (Should)
+### [x] T4.6 `netbench cleanup --stale` (Should)
 - **Covers:** FR-SAFE-008 · **Acceptance:** lists only prefixed resources. Removes them only with `--yes`.
 
 ### [ ] T4.7 👤 Release 0.2.0 preparation

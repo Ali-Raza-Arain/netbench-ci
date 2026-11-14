@@ -185,7 +185,8 @@ Rules:
 ## 6. Dependency rules (layering)
 
 ```
-cli ──► runner, compare, report, doctor, baselines, results.io, scenario
+cli ──► runner, compare, report, doctor, baselines, results.io, scenario, stale
+stale ──► resources, procs, fsread, issues, errors
 runner ──► adapters.base/registry, resources, safety, environment, stats, results.models, results.io,
            scenario, procs, fsread, logsetup, errors, exit_codes, workspace
 baselines ──► results.io, results.models, issues, errors, workspace

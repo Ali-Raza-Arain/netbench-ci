@@ -28,6 +28,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   `$GITHUB_STEP_SUMMARY`. Text from a file cannot inject an image, link or HTML into the summary.
 - `report --format csv`: one row per sample per case per metric, with exact numbers. A metric with no samples has a
   row that says why. Text from a file cannot run as a formula in a spreadsheet.
+- `netbench cleanup --stale [--yes]`: lists pin dirs, network namespaces and veths with the names a run gives them, and
+  removes them only with `--yes`, as root, and never while a run is in progress.
 - `--workdir DIR`: the root for runtime data (default `./.netbench`), before or after the command.
 - Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.

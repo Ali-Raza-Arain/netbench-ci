@@ -260,6 +260,9 @@ Exit: 0 pass/improvement · 1 regression · 2 invalid input · 5 inconclusive (u
 when possible, so no verdict is shown. If the write fails at the end, the verdict stays on stdout, and exit 4 still
 goes before exit 3 (§ Exit codes).
 
+- Each packet is a case, judged by itself and matched by name. Rows follow the current result's order and keep a case
+  together; a case only the baseline has comes last. A case missing on one side is `inconclusive`, so dropping one
+  cannot turn a build green.
 - `--baseline`: as in `baseline show`. A saved baseline's name goes in the document; a file outside the working
   directory goes in by file name only. A result that did not succeed is refused: exit 2.
 - `--current`: must be a `netbench.result`. A run that did not succeed is compared, and gives verdict `error`,

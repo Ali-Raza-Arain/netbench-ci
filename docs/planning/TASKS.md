@@ -330,7 +330,7 @@ for the owner.
 - **Acceptance (M3 exit):** A/A gives 0 regressions in 20. Sensitivity detects ≥ 19 in 20.
   Results recorded in COMPATIBILITY.md.
 
-### [ ] T3.8 Packet mix polish (F-36)
+### [x] T3.8 Packet mix polish (F-36)
 - **Depends:** T3.5
 - **Acceptance:** multi-case scenarios compare per case. The report groups by case.
 

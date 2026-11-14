@@ -47,7 +47,7 @@ that lands the feature.
 | F-33 | Lab mode: netns/veth topology manager | M5 | Planned | Owned, prefixed resources |
 | F-34 | System counter collectors (CPU, softirq, IRQ, interface stats) | M5 | Planned | Delta-based. Per-CPU |
 | F-35 | Lab traffic adapter (xdp-trafficgen / pktgen) + per-program bpf stats | M5 | Planned | Enabling bpf stats changes global state → opt-in + restore |
-| F-36 | Multiple packets per scenario (packet mix) with per-packet metrics | M3 | Planned | Avoids optimistic single-packet hot-cache numbers |
+| F-36 | Multiple packets per scenario (packet mix) with per-packet metrics | M3 | Implemented (T1.5, T2.8, T3.4, T4.1; pinned in T3.8) | Avoids optimistic single-packet hot-cache numbers |
 | F-37 | Compatibility matrix of tested environments | M6 | Planned | Only tested combinations |
 | F-38 | `netbench doctor --fix-hints` with distro-specific install commands | M1 | Planned | Text hints only. Never runs installers |
 

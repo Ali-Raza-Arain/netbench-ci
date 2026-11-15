@@ -198,6 +198,11 @@ _CAP_NAMES = {
 }
 
 
+def _has_bpf_capabilities(caps: int) -> bool:
+    """All three, or CAP_SYS_ADMIN alone. Captured on a real kernel (ADAPTER_SPEC § 3)."""
+    return bool(caps >> fsread.CAP_SYS_ADMIN & 1) or all(caps >> bit & 1 for bit in _CAP_NAMES)
+
+
 def _privileges(ctx: CheckContext) -> Finding:
     caps = fsread.read_cap_eff(ctx.root)
     if isinstance(caps, Unavailable):
@@ -208,15 +213,10 @@ def _privileges(ctx: CheckContext) -> Finding:
     def has(bit: int) -> bool:
         return bool(caps >> bit & 1)
 
-    if (has(fsread.CAP_BPF) and has(fsread.CAP_NET_ADMIN)) or has(fsread.CAP_SYS_ADMIN):
-        present = [name for bit, name in _CAP_NAMES.items() if has(bit)]
-        detail = f"{who} ({', '.join(present)})"
-        if not (has(fsread.CAP_PERFMON) or has(fsread.CAP_SYS_ADMIN)):
-            detail += "; no CAP_PERFMON (needed only for BPF run-time stats)"
-        return Finding("ok", detail)
-    missing = [
-        name for bit, name in _CAP_NAMES.items() if bit != fsread.CAP_PERFMON and not has(bit)
-    ]
+    if _has_bpf_capabilities(caps):
+        present = [name for bit, name in _CAP_NAMES.items() if has(bit)] or ["CAP_SYS_ADMIN"]
+        return Finding("ok", f"{who} ({', '.join(present)})")
+    missing = [name for bit, name in _CAP_NAMES.items() if not has(bit)]
     return Finding(
         "fail",
         f"missing {', '.join(missing)} ({who})",
@@ -224,11 +224,26 @@ def _privileges(ctx: CheckContext) -> Finding:
     )
 
 
+def _capabilities_cannot_pin(ctx: CheckContext) -> bool:
+    """Whether a user with the capabilities still cannot pin: bpffs is usually mode 700."""
+    caps = fsread.read_cap_eff(ctx.root)
+    uid = fsread.read_effective_uid(ctx.root)
+    if isinstance(caps, Unavailable) or uid == 0 or not _has_bpf_capabilities(caps):
+        return False  # root can, and without the capabilities the privileges check says so
+    return not fsread.is_writable("/sys/fs/bpf", ctx.root)
+
+
 def _bpf_fs(ctx: CheckContext) -> Finding:
     mounts = fsread.read_mounts(ctx.root)
     if isinstance(mounts, Unavailable):
         return _cannot_read("the mount table", mounts)
     if any(m.target == "/sys/fs/bpf" and m.fstype == "bpf" for m in mounts):
+        if _capabilities_cannot_pin(ctx):
+            return Finding(
+                "fail",
+                "bpffs is mounted at /sys/fs/bpf, but this user cannot write there",
+                "run benchmarks with: sudo netbench run …",
+            )
         return Finding("ok", "bpffs mounted at /sys/fs/bpf")
     return Finding(
         "fail", "bpffs is not mounted at /sys/fs/bpf", "sudo mount -t bpf bpf /sys/fs/bpf"

@@ -60,7 +60,8 @@ class BpfTestRunAdapter(Adapter):
             ),
         ),
         required_tools=("bpftool",),
-        required_capabilities=frozenset({"CAP_BPF", "CAP_NET_ADMIN"}),
+        # CAP_PERFMON: the verifier refuses packet pointer arithmetic without it (ADAPTER_SPEC § 3).
+        required_capabilities=frozenset({"CAP_BPF", "CAP_NET_ADMIN", "CAP_PERFMON"}),
         min_kernel="5.15",
     )
 

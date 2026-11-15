@@ -6,6 +6,7 @@ it returns ``Unavailable`` with a kind and a reason (FR-DIAG-002). Reasons name 
 (``/proc/...``), not the fake root, so they read the same on every machine.
 """
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,6 +70,11 @@ def list_dir(path: str, root: Path = ROOT) -> list[str] | Unavailable:
         return Unavailable("denied", f"permission denied: {_logical(path)}")
     except OSError as err:
         return Unavailable("error", f"cannot list {_logical(path)}: {err.strerror or err}")
+
+
+def is_writable(path: str, root: Path = ROOT) -> bool:
+    """Whether this process, with its effective IDs, may create entries in a directory."""
+    return os.access(root / path.lstrip("/"), os.W_OK | os.X_OK, effective_ids=True)
 
 
 def read_int(path: str, root: Path = ROOT) -> int | Unavailable:

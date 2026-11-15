@@ -59,8 +59,8 @@ Checks (ids are stable):
 | `platform.linux` | OS is Linux | all |
 | `python.version` | Python ≥ 3.11 | all |
 | `kernel.version` | Kernel release parsed. Warn below 5.15 | all |
-| `privileges.capabilities` | `CapEff` from `/proc/self/status`: root, or CAP_BPF(39) + CAP_NET_ADMIN(12) (+CAP_PERFMON(38) for stats); CAP_SYS_ADMIN(21) also accepted | bpf_test_run, lab_veth |
-| `bpf.fs` | bpffs mounted at `/sys/fs/bpf` (from `/proc/mounts`) | bpf_test_run |
+| `privileges.capabilities` | `CapEff` from `/proc/self/status`: CAP_BPF(39) + CAP_NET_ADMIN(12) + CAP_PERFMON(38), or CAP_SYS_ADMIN(21) alone. Without CAP_PERFMON the verifier refuses packet pointer arithmetic | bpf_test_run, lab_veth |
+| `bpf.fs` | bpffs mounted at `/sys/fs/bpf` (from `/proc/mounts`). A non-root user with the capabilities must also be able to write there, which a mode 700 bpffs does not allow | bpf_test_run |
 | `bpf.jit` | `/proc/sys/net/core/bpf_jit_enable` = 1 (warn if unreadable) | bpf_test_run, lab_veth |
 | `tools.bpftool` | present + version + libbpf version | bpf_test_run, lab_veth |
 | `tools.clang` | present + version (only to build programs) | optional |
@@ -78,7 +78,7 @@ Text output:
 NetBench CI 0.2.0 — doctor
   ok    platform.linux          Linux 6.8.0-45-generic x86_64
   ok    python.version          3.12.3
-  fail  privileges.capabilities missing CAP_BPF, CAP_NET_ADMIN (not root)
+  fail  privileges.capabilities missing CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (not root)
         → run benchmarks with: sudo netbench run …   (doctor itself does not need root)
   ok    tools.bpftool           v7.4.0 (libbpf 1.4)
   warn  tools.clang             not found — needed only to build BPF programs
@@ -193,7 +193,7 @@ Text output (example):
 ```
 NetBench CI 0.2.0 — run micro-xdp-parse-drop (backend bpf_test_run)
 Plan
-  privileges  CAP_BPF, CAP_NET_ADMIN (have: root)
+  privileges  CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (have: root)
   create      bpffs dir /sys/fs/bpf/netbench-1a2b3c4d
   exec        bpftool prog loadall bpf/build/xdp_parse_drop.bpf.o /sys/fs/bpf/netbench-1a2b3c4d type xdp
   exec        bpftool -j prog run pinned /sys/fs/bpf/netbench-1a2b3c4d/xdp_parse_drop data_in <pkt> repeat 1000000  ×26

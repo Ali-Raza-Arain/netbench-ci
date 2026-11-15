@@ -53,6 +53,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 ### Changed
 - A result holds at most 16 cases, as a scenario has at most 16 packets, and at most 32 metrics in a case: each
   gating metric costs a bootstrap, and a hostile file must not be able to ask for hours of work.
+- `doctor --backend bpf_test_run` requires `CAP_PERFMON` too: on a real kernel the verifier refuses packet pointer arithmetic
+  without it. It no longer calls it needed only for stats. A non-root user who cannot write to bpffs now fails `bpf.fs`.
 - A comparison's `program_sha256` may be `null`, for a backend that ran no program.
 - A comparison also records each side's IQR, warm-up count and outlier count, the method, and the repeat count, since a
   report may compute nothing. `compare -v` shows them.

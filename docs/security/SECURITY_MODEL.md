@@ -40,7 +40,7 @@ defines what we protect, from whom, and how.
 | T8 | Symlink or TOCTOU attacks on temp and output paths when running as root | `tempfile.mkdtemp` (0700). Open output files with `O_NOFOLLOW` where practical. Atomic `os.replace` within the same dir. Refuse a workdir owned by another non-root user | NFR-SEC-007 |
 | T9 | Root-owned files left in the user's tree | `chown` to `SUDO_UID`/`SUDO_GID` | F-32 |
 | T10 | Global sysctl left changed after a crash | Changes are opt-in. Original value recorded. Restored in cleanup. Stale-cleanup lists them | FR-SAFE-003 |
-| T11 | `bpftool` auto-mounting bpffs (host change) | Preflight requires bpffs already mounted at `/sys/fs/bpf`. Pin dir always under it | ADAPTER_SPEC § 3 |
+| T11 | `bpftool` auto-mounting bpffs (host change). Real: given a pin path outside bpffs, it mounts bpffs there, and exits 0 | Preflight requires bpffs already mounted at `/sys/fs/bpf`. Pin dir always under it | ADAPTER_SPEC § 3 |
 | T12 | Supply chain: compromised dependency running as root | Minimal deps (pydantic, PyYAML). Pinned dev deps. Dependabot. Trusted publishing | NFR-MNT-004 |
 | T13 | Misleading results (false pass) used to merge a slow change | Noise gating, CI-interval rule, compatibility checks, `inconclusive` exit 5 by default | METHODOLOGY |
 | T14 | A hostile scenario value forges or hides a plan line (newline, terminal escape, bidi override) | Plan text and the confirmation question escape every non-printable character. An `exec` action must show its exact command | FR-SAFE-001, ADR-0010 |
@@ -50,8 +50,8 @@ defines what we protect, from whom, and how.
 - Run `doctor`, `validate`, `compare`, `report` and `schema` **without** root.
 - Run only `run` (and later `ab` and `cleanup --stale`) with root. Prefer `sudo` per command over
   a root shell.
-- Capabilities instead of root (advanced): CAP_BPF + CAP_NET_ADMIN (+ CAP_PERFMON). Document any
-  tested capability-only setup before claiming it.
+- Capabilities instead of root (advanced): CAP_BPF + CAP_NET_ADMIN + CAP_PERFMON, as captured. A non-root user also needs write
+  access to bpffs, mode 700 by default, and no such setup has been tested. Document any before claiming it.
 
 ## 5. Security review checklist (per pull request touching runner, adapters, procs, safety)
 

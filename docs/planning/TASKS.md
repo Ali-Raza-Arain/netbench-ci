@@ -185,7 +185,7 @@ for the owner.
 - Progress 2026-11-02: programs, Makefile, license note, `bpf.yml` and tests done; `make -C bpf` passes
   locally. Open until the owner pushes and `bpf.yml` runs green. The verifier is first exercised in T2.2.
 
-### [ ] T2.2 🔒 Spike: capture real bpftool behavior
+### [x] T2.2 🔒 Spike: capture real bpftool behavior
 - **Depends:** T2.1
 - **Do (in a VM, with human approval):** follow [LAB_SETUP § 4](../engineering/LAB_SETUP.md#4-manual-micro-benchmark-walkthrough-what-bpf_test_run-automates).
   Capture: `bpftool -j version`; `prog loadall` into a **pre-created** dir (does it work? what are

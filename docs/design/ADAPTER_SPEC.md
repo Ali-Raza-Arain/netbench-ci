@@ -42,7 +42,7 @@ class AdapterInfo:
     adapter_version: str               # bump when parsing/semantics change
     metrics: tuple[MetricSpec, ...]
     required_tools: tuple[str, ...]    # e.g. ("bpftool",)
-    required_capabilities: frozenset[str]   # e.g. {"CAP_BPF", "CAP_NET_ADMIN"}
+    required_capabilities: frozenset[str]   # e.g. {"CAP_BPF", "CAP_NET_ADMIN", "CAP_PERFMON"}
     min_kernel: str                    # e.g. "5.15"
 
 
@@ -166,7 +166,8 @@ without attaching to any interface.
 
 ### Info
 - `required_tools`: `bpftool`
-- `required_capabilities`: `CAP_BPF` + `CAP_NET_ADMIN` (root or `CAP_SYS_ADMIN` also satisfy)
+- `required_capabilities`: `CAP_BPF` + `CAP_NET_ADMIN` + `CAP_PERFMON` (`CAP_SYS_ADMIN` alone also satisfies). In practice,
+  root: see Verified behavior.
 - `min_kernel`: `5.15` (claimed only when tested)
 - metrics: `prog_ns_per_packet`, `prog_mpps_single_core` (derived), `xdp_action`
 
@@ -200,8 +201,8 @@ cleanup unlink pins in /sys/fs/bpf/netbench-<id8>, rmdir it
 3. Run `bpftool prog loadall <object> <pin_dir> type xdp` (timeout 60 s). On failure, raise
    `BackendError` with bpftool's stderr. Verifier logs go to the run dir and the error hint.
 4. List `pin_dir`. Find the program pin by `program.name`. If it is missing, raise `BackendError`
-   listing the pins found. (Pin naming depends on the libbpf version; never hardcode it. Verify
-   in spike T2.2.)
+   listing the pins found. (The pin name is the function name on the version captured; other versions may
+   differ, so never hardcode it.)
 
 ### Run one sample (one case)
 1. CPU affinity is already applied: the runner pins itself to `run.cpu` for the whole run, children
@@ -210,17 +211,38 @@ cleanup unlink pins in /sys/fs/bpf/netbench-<id8>, rmdir it
 2. Run `bpftool -j prog run pinned <pin> data_in <pkt.bin> repeat <N>` with timeout
    `run.sample_timeout_s`.
 3. Save stdout and stderr to `run_dir/samples/<idx:04d>-<phase>-<case>.{stdout,stderr}`.
-4. Parse JSON with `parse_prog_run_json`. The expected shape is `{"retval": int, "duration": int, …}`.
-   **Confirm the exact keys against captured output (T2.2) before relying on them.**
+4. Parse JSON with `parse_prog_run_json`. The shape is exactly `{"retval": int, "duration": int}`. On a non-zero
+   exit it is `{"error": str}`.
 5. Validate: `duration` is an int > 0, else `invalid`. `retval` is in 0..4 → action name, else
    `invalid`.
 6. Return values: `prog_ns_per_packet = float(duration)`, `xdp_action = name`. The runner computes
    the derived `prog_mpps_single_core`.
 
+### Verified behavior
+
+Captured in a VM on 2026-11-03: bpftool 7.4.0, libbpf 1.4, kernel 6.8.0-147, Ubuntu 24.04. Files:
+`tests/fixtures/tool-output/bpftool/7.4.0/`. Other versions are unverified. `tests/unit/test_tool_output_fixtures.py` pins all of it.
+
+| Question | What happens |
+|---|---|
+| Do the sample programs load? | All four pass the verifier, and return the expected action for IPv4 and IPv6, UDP and TCP, ports 9 and 53 |
+| `prog loadall` into a pre-created dir | Works. A dir that does not exist is created too. The plan pre-creates it, to register it first |
+| Pin name | The whole function name, also over 15 characters. `prog show` also gives the whole name |
+| Which capabilities? | `CAP_BPF` + `CAP_NET_ADMIN`: `xdp_pass` and `xdp_drop` load, but the parse programs are refused: `pointer arithmetic with it prohibited for !root`. Adding `CAP_PERFMON`: all load and run. `CAP_SYS_ADMIN` alone: all load and run. `CAP_BPF` alone: none load |
+| Capabilities without uid 0 | Not enough: bpffs is mounted mode 700 for root, so `mkdir` and pinning get `Permission denied`. `doctor` reports it in `bpf.fs`. Tested with uid 0 and a bounding set, not with an unprivileged user on a bpffs opened to it |
+| `prog run -j`, success | `{"retval":2,"duration":35}`, and nothing else. `duration` is an integer, in ns |
+| `prog run -j`, failure | `{"error":"..."}` on **stdout**, empty stderr, exit 255, or a wrapped errno: 234 for EINVAL, 228 for ENOSPC |
+| `prog loadall`, failure | Text on **stderr**, nothing on stdout, exit 255. It takes `-j` only for what `-j` commands print, so read stderr. A refused program prints the whole verifier log |
+| Frame size | 14 to 9000 bytes run. 10 bytes: EINVAL. 65536 bytes: ENOSPC. `packets.MAX_FRAME` is 1514, but a `file` packet can be under 14 |
+| Small `repeat` | Setup dominates: 836 ns at `repeat 1` against about 30 ns at `repeat 1000000`, for the same program |
+| A pin path outside bpffs | **Exit 0: bpftool mounts bpffs on that directory**, a silent host change (T11). So the pin dir is always under `/sys/fs/bpf`, and the preflight requires bpffs there |
+| bpffs not mounted | With a path under `/sys/fs/bpf`: exit 255, `failed to create dir`. Nothing gets mounted, since sysfs refuses the `mkdir` |
+| Not root | `prog run`: `bpf obj get (...): directory not in bpf file system (bpffs)`, which misleads: the real cause is that the mode 700 dir cannot be read. `prog loadall`: `Operation not permitted`, then a hint about `RLIMIT_MEMLOCK`, also misleading |
+
 ### Failure mapping
 | Condition | Outcome |
 |---|---|
-| Non-zero exit from `prog run` | sample `ok=False`, metric status `error`, run `failed` (exit 4) |
+| Non-zero exit from `prog run` | sample `ok=False`, metric status `error` with the `error` text from stdout, run `failed` (exit 4) |
 | Timeout | process group killed, metric `error`, run `failed` |
 | Unparsable output | metric `invalid` with reason, run `failed` |
 | `retval` ≠ `expect_action` | check `fail`, run `failed` (exit 4), numbers kept but not comparable |

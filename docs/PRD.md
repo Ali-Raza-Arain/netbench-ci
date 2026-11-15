@@ -159,7 +159,8 @@ Out of MVP: lab mode, hardware mode, HTML reports, history/trending, latency per
 
 - Linux only. Python ≥ 3.11. x86_64 first; aarch64 is best-effort until tested.
 - Minimum kernel target: 5.15 LTS (CAP_BPF exists since 5.8). Only tested kernels are claimed.
-- Privileged operations need root or `CAP_BPF` + `CAP_NET_ADMIN` (+ `CAP_PERFMON` for stats).
+- Privileged operations need root. The capabilities are `CAP_BPF` + `CAP_NET_ADMIN` + `CAP_PERFMON`, but a non-root user also
+  needs write access to bpffs, which is mode 700 by default.
 - XDP programs under test are user-provided BPF ELF objects (`.o`). NetBench builds only its own
   sample programs.
 - Tool output formats (bpftool, xdp-tools) can change between versions. Parsers must be

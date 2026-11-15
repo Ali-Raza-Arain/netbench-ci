@@ -1,0 +1,1 @@
+Cannot remove namespace file "/run/netns/nb000000g": No such file or directory

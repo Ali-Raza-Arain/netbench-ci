@@ -1,0 +1,1 @@
+mkdir: cannot create directory ‘/sys/fs/bpf/netbench-5b1ea004’: Permission denied

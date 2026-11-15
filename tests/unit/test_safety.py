@@ -32,8 +32,8 @@ FS = Path(__file__).parents[1] / "fixtures" / "fs"
 CLI_SPEC = Path(__file__).parents[2] / "docs" / "design" / "CLI_SPEC.md"
 RUN_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
 PIN = "/sys/fs/bpf/netbench-1a2b3c4d"
-NEEDS = frozenset({"CAP_BPF", "CAP_NET_ADMIN"})
-BPF_AND_NET = (fsread.CAP_BPF, fsread.CAP_NET_ADMIN)
+NEEDS = frozenset({"CAP_BPF", "CAP_NET_ADMIN", "CAP_PERFMON"})
+BPF_CAPS = (fsread.CAP_BPF, fsread.CAP_NET_ADMIN, fsread.CAP_PERFMON)
 
 CREATE = PlannedAction("create", f"bpffs dir {PIN}", changes_host=True)
 LOAD = PlannedAction(
@@ -97,13 +97,19 @@ def report_of(plan: RunPlan, privileges: PlanPrivileges = ROOT_OK) -> PlanReport
 @pytest.mark.parametrize(
     ("uid", "caps", "status", "missing", "as_root"),
     [
-        (0, (*BPF_AND_NET, fsread.CAP_SYS_ADMIN), "ok", [], True),
-        (1000, BPF_AND_NET, "ok", [], False),
+        (0, (*BPF_CAPS, fsread.CAP_SYS_ADMIN), "ok", [], True),
+        (1000, BPF_CAPS, "ok", [], False),
         (1000, (fsread.CAP_SYS_ADMIN,), "ok", [], False),  # ADAPTER_SPEC § 3: it also satisfies
-        (1000, (), "missing", ["CAP_BPF", "CAP_NET_ADMIN"], False),
-        (1000, (fsread.CAP_BPF,), "missing", ["CAP_NET_ADMIN"], False),
+        (1000, (), "missing", ["CAP_BPF", "CAP_NET_ADMIN", "CAP_PERFMON"], False),
+        (1000, (fsread.CAP_BPF,), "missing", ["CAP_NET_ADMIN", "CAP_PERFMON"], False),
         (1000, (fsread.CAP_PERFMON,), "missing", ["CAP_BPF", "CAP_NET_ADMIN"], False),
-        (0, (), "missing", ["CAP_BPF", "CAP_NET_ADMIN"], True),  # root in a restricted container
+        (
+            0,
+            (),
+            "missing",
+            ["CAP_BPF", "CAP_NET_ADMIN", "CAP_PERFMON"],
+            True,
+        ),  # root in a restricted container
     ],
 )
 def test_capabilities_decide_not_the_user_id(
@@ -111,7 +117,7 @@ def test_capabilities_decide_not_the_user_id(
 ) -> None:
     privileges = read_privileges(NEEDS, fake_root(tmp_path, uid, *caps))
 
-    assert privileges.required == ["CAP_BPF", "CAP_NET_ADMIN"]
+    assert privileges.required == ["CAP_BPF", "CAP_NET_ADMIN", "CAP_PERFMON"]
     assert privileges.status == status
     assert privileges.missing == missing
     assert privileges.running_as_root is as_root
@@ -206,23 +212,23 @@ def test_the_text_is_the_block_shown_in_the_cli_spec() -> None:
 @pytest.mark.parametrize(
     ("privileges", "expected"),
     [
-        (ROOT_OK, "CAP_BPF, CAP_NET_ADMIN (have: root)"),
+        (ROOT_OK, "CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (have: root)"),
         (
             ROOT_OK.model_copy(update={"running_as_root": False}),
-            "CAP_BPF, CAP_NET_ADMIN (have: CAP_BPF, CAP_NET_ADMIN)",
+            "CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (have: CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON)",
         ),
         (
             ROOT_OK.model_copy(
                 update={"status": "missing", "running_as_root": False, "have": [],
                         "missing": sorted(NEEDS)}
             ),
-            "CAP_BPF, CAP_NET_ADMIN (missing: CAP_BPF, CAP_NET_ADMIN)",
+            "CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (missing: CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON)",
         ),
         (
             ROOT_OK.model_copy(
                 update={"status": "unknown", "running_as_root": None, "have": [], "reason": "gone"}
             ),
-            "CAP_BPF, CAP_NET_ADMIN (could not check: gone)",
+            "CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (could not check: gone)",
         ),
         (
             ROOT_OK.model_copy(update={"required": [], "have": []}),
@@ -404,8 +410,8 @@ TERMINALS = {
     "ci": Terminal("y\n", True, {"CI": "true"}),
 }
 HOSTS: dict[str, tuple[int, tuple[int, ...]] | None] = {
-    "root": (0, (*BPF_AND_NET, fsread.CAP_SYS_ADMIN)),
-    "capabilities": (1000, BPF_AND_NET),
+    "root": (0, (*BPF_CAPS, fsread.CAP_SYS_ADMIN)),
+    "capabilities": (1000, BPF_CAPS),
     "nothing": (1000, ()),
     "root_without_capabilities": (0, ()),
     "unreadable": None,
@@ -438,7 +444,7 @@ def test_the_decision_for_every_combination(host: str, plan_name: str, tmp_path:
 
         blockers = []
         if host in ("nothing", "root_without_capabilities"):
-            blockers.append("missing privileges: CAP_BPF, CAP_NET_ADMIN")
+            blockers.append("missing privileges: CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON")
         if host == "unreadable":
             blockers.append("could not check privileges")
         if needs_sysctl and not allow_sysctl:
@@ -502,7 +508,7 @@ def test_all_problems_are_reported_at_once() -> None:
 
     assert str(caught.value) == (
         "this run cannot start:\n"
-        "  missing privileges: CAP_BPF, CAP_NET_ADMIN\n"
+        "  missing privileges: CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON\n"
         "  needs --allow-sysctl: enable kernel.bpf_stats_enabled (restored afterwards)\n"
         "  needs --allow-live-interface: attach to eth1\n"
         "  needs safety.allow_live_interface: true in the scenario: attach to eth1"

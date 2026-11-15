@@ -1,0 +1,16 @@
+{
+  "tool_version": "6.1.0",
+  "kernel": "6.8.0-147-generic",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "captured_at": "2026-11-03T06:50:00Z",
+  "argv": [
+    "ip",
+    "netns",
+    "delete",
+    "nb000000g"
+  ],
+  "wrapped_in": [
+    "sudo"
+  ],
+  "exit_code": 1
+}

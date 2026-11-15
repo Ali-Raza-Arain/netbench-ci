@@ -1,0 +1,5 @@
+libbpf: prog 'xdp_pass': BPF program load failed: Operation not permitted
+libbpf: permission error while running as root; try raising 'ulimit -l'? current value: 488.6 MiB
+libbpf: prog 'xdp_pass': failed to load: -1
+libbpf: failed to load object 'bpf/build/xdp_pass.bpf.o'
+Error: failed to load object file

@@ -1,0 +1,1 @@
+{"id":128,"type":"xdp","name":"xdp_pass","tag":"3b185187f1855c4c","gpl_compatible":true,"loaded_at":1793688266,"uid":0,"orphaned":false,"bytes_xlated":16,"jited":true,"bytes_jited":23,"bytes_memlock":4096,"btf_id":140}

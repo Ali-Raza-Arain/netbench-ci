@@ -1,0 +1,2 @@
+libbpf: elf: '/tmp/nb-spike/not-an-object.o' is not a proper ELF object
+Error: failed to open object file

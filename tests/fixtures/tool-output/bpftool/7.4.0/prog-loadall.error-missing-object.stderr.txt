@@ -1,0 +1,2 @@
+libbpf: elf: failed to open /tmp/nb-spike/nope.o: No such file or directory
+Error: failed to open object file

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from helpers.fake_runner import FakeRunner
+from helpers.tool_output import TOOL_OUTPUT
 
 from netbench_ci import cli, stale
 from netbench_ci.exit_codes import ExitCode
@@ -398,24 +399,22 @@ def test_a_listing_warns_about_a_run_in_progress(
 
 
 @pytest.mark.parametrize(
-    ("command", "stderr"),
+    ("command", "fixture"),
     [
-        (
-            ("ip", "netns", "delete"),
-            'Cannot remove namespace file "/run/netns/x": No such file or directory',
-        ),
-        (("ip", "link", "delete"), 'Cannot find device "x"'),
+        (("ip", "netns", "delete"), "ip-netns-delete.missing.stderr.txt"),
+        (("ip", "link", "delete"), "ip-link-delete.missing.stderr.txt"),
     ],
 )
 def test_what_went_away_by_itself_is_no_failure(
     tree: Path,
     command: tuple[str, ...],
-    stderr: str,
+    fixture: str,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Deleting a namespace also deletes the veth inside it.
     fill(tree)
+    stderr = (TOOL_OUTPUT / "iproute2/6.1.0" / fixture).read_text(encoding="utf-8")
     procs = runner_for_all(command, stderr)
     use_host(monkeypatch, host_of(tree, procs=procs))
 

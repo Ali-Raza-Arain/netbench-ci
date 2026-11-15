@@ -1,0 +1,1 @@
+{"version":"7.4.0","libbpf_version":"1.4","features":{"libbfd":false,"llvm":false,"skeletons":false,"bootstrap":false}}

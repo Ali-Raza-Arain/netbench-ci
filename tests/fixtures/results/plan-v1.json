@@ -11,13 +11,15 @@
   "privileges": {
     "required": [
       "CAP_BPF",
-      "CAP_NET_ADMIN"
+      "CAP_NET_ADMIN",
+      "CAP_PERFMON"
     ],
     "status": "ok",
     "running_as_root": true,
     "have": [
       "CAP_BPF",
       "CAP_NET_ADMIN",
+      "CAP_PERFMON",
       "CAP_SYS_ADMIN"
     ],
     "missing": [],

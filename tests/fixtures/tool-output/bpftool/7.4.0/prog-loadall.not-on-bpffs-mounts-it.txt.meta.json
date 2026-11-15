@@ -1,0 +1,20 @@
+{
+  "tool_version": "7.4.0",
+  "kernel": "6.8.0-147-generic",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "captured_at": "2026-11-03T06:44:27Z",
+  "argv": [
+    "bpftool",
+    "prog",
+    "loadall",
+    "bpf/build/xdp_pass.bpf.o",
+    "/tmp/nb-spike/not-on-bpffs",
+    "type",
+    "xdp"
+  ],
+  "wrapped_in": [
+    "sudo"
+  ],
+  "exit_code": 0,
+  "note": "Exit 0 because bpftool mounted bpffs on the directory, and pinned there. Seen in /proc/mounts."
+}

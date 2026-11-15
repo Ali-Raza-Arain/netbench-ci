@@ -1,0 +1,59 @@
+libbpf: prog 'xdp_parse_drop': BPF program load failed: Permission denied
+libbpf: prog 'xdp_parse_drop': -- BEGIN PROG LOAD LOG --
+0: R1=ctx() R10=fp0
+; int xdp_parse_drop(struct xdp_md *ctx)
+0: (b7) r0 = 2                        ; R0_w=2
+; void *data_end = (void *)(long)ctx->data_end;
+1: (61) r2 = *(u32 *)(r1 +4)          ; R1=ctx() R2_w=pkt_end()
+; void *data = (void *)(long)ctx->data;
+2: (61) r3 = *(u32 *)(r1 +0)          ; R1=ctx() R3_w=pkt(r=0)
+; if ((void *)(eth + 1) > data_end)
+3: (bf) r1 = r3                       ; R1_w=pkt(r=0) R3_w=pkt(r=0)
+4: (07) r1 += 14                      ; R1_w=pkt(off=14,r=0)
+; if ((void *)(eth + 1) > data_end)
+5: (2d) if r1 > r2 goto pc+37         ; R1_w=pkt(off=14,r=14) R2_w=pkt_end()
+; if (eth->h_proto == bpf_htons(ETH_P_IP)) {
+6: (71) r5 = *(u8 *)(r3 +12)          ; R3_w=pkt(r=14) R5_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff))
+7: (71) r4 = *(u8 *)(r3 +13)          ; R3_w=pkt(r=14) R4_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff))
+8: (67) r4 <<= 8                      ; R4_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=0xff00,var_off=(0x0; 0xff00))
+9: (4f) r4 |= r5                      ; R4_w=scalar() R5_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff))
+; if (eth->h_proto == bpf_htons(ETH_P_IP)) {
+10: (15) if r4 == 0xdd86 goto pc+21   ; R4_w=scalar()
+11: (55) if r4 != 0x8 goto pc+31      ; R4=8
+; if ((void *)(ip + 1) > data_end)
+12: (bf) r4 = r3                      ; R3=pkt(r=14) R4_w=pkt(r=14)
+13: (07) r4 += 34                     ; R4_w=pkt(off=34,r=14)
+; if ((void *)(ip + 1) > data_end)
+14: (2d) if r4 > r2 goto pc+28        ; R2=pkt_end() R4_w=pkt(off=34,r=34)
+; if (ip->version != 4 || ip->ihl < 5 || ip->protocol != IPPROTO_UDP)
+15: (71) r4 = *(u8 *)(r1 +0)          ; R1=pkt(off=14,r=34) R4_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff))
+; if (ip->version != 4 || ip->ihl < 5 || ip->protocol != IPPROTO_UDP)
+16: (bf) r5 = r4                      ; R4_w=scalar(id=1,smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff)) R5_w=scalar(id=1,smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff))
+17: (57) r5 &= 240                    ; R5_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=240,var_off=(0x0; 0xf0))
+; if (ip->version != 4 || ip->ihl < 5 || ip->protocol != IPPROTO_UDP)
+18: (55) if r5 != 0x40 goto pc+24     ; R5_w=64
+19: (bf) r5 = r4                      ; R4_w=scalar(id=1,smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff)) R5_w=scalar(id=1,smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff))
+20: (57) r5 &= 15                     ; R5_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=15,var_off=(0x0; 0xf))
+21: (b7) r6 = 5                       ; R6=5
+22: (2d) if r6 > r5 goto pc+20        ; R5=scalar(smin=umin=smin32=umin32=5,smax=umax=smax32=umax32=15,var_off=(0x0; 0xf)) R6=5
+; if (ip->version != 4 || ip->ihl < 5 || ip->protocol != IPPROTO_UDP)
+23: (71) r5 = *(u8 *)(r3 +23)         ; R3=pkt(r=34) R5_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=255,var_off=(0x0; 0xff))
+; if (ip->version != 4 || ip->ihl < 5 || ip->protocol != IPPROTO_UDP)
+24: (55) if r5 != 0x11 goto pc+18     ; R5_w=17
+; if (ip->frag_off & bpf_htons(IP_FRAGMENT_OFFSET_MASK))
+25: (69) r3 = *(u16 *)(r3 +20)        ; R3_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=0xffff,var_off=(0x0; 0xffff))
+; if (ip->frag_off & bpf_htons(IP_FRAGMENT_OFFSET_MASK))
+26: (57) r3 &= 65311                  ; R3_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=0xff1f,var_off=(0x0; 0xff1f))
+; if (ip->frag_off & bpf_htons(IP_FRAGMENT_OFFSET_MASK))
+27: (55) if r3 != 0x0 goto pc+15      ; R3_w=0
+; udp = (void *)ip + ip->ihl * 4;
+28: (67) r4 <<= 2                     ; R4_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=1020,var_off=(0x0; 0x3fc))
+29: (57) r4 &= 252                    ; R4_w=scalar(smin=smin32=0,smax=umax=smax32=umax32=252,var_off=(0x0; 0xfc))
+; udp = (void *)ip + ip->ihl * 4;
+30: (0f) r1 += r4
+R1 has pointer with unsupported alu operation, pointer arithmetic with it prohibited for !root
+processed 31 insns (limit 1000000) max_states_per_insn 0 total_states 2 peak_states 2 mark_read 1
+-- END PROG LOAD LOG --
+libbpf: prog 'xdp_parse_drop': failed to load: -13
+libbpf: failed to load object 'bpf/build/xdp_parse_drop.bpf.o'
+Error: failed to load object file

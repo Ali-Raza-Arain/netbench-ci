@@ -1,0 +1,19 @@
+{
+  "tool_version": "7.4.0",
+  "kernel": "6.8.0-147-generic",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "captured_at": "2026-11-03T06:44:22Z",
+  "argv": [
+    "bpftool",
+    "prog",
+    "loadall",
+    "bpf/build/xdp_drop.bpf.o",
+    "/sys/fs/bpf/netbench-5b1ea001",
+    "type",
+    "xdp"
+  ],
+  "wrapped_in": [
+    "sudo"
+  ],
+  "exit_code": 0
+}

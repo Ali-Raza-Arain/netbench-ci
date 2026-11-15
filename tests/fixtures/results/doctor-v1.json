@@ -21,7 +21,7 @@
       "title": "Privileges to load BPF",
       "status": "fail",
       "required": true,
-      "detail": "missing CAP_BPF, CAP_NET_ADMIN (not root)",
+      "detail": "missing CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (not root)",
       "remediation": "run benchmarks with: sudo netbench run …"
     }
   ],

@@ -1,0 +1,22 @@
+{
+  "tool_version": "7.4.0",
+  "kernel": "6.8.0-147-generic",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "captured_at": "2026-11-03T06:44:26Z",
+  "argv": [
+    "bpftool",
+    "-j",
+    "prog",
+    "run",
+    "pinned",
+    "/sys/fs/bpf/netbench-5b1ea001/xdp_pass",
+    "data_in",
+    "/tmp/nb-spike/ipv4_udp-9.bin",
+    "repeat",
+    "1000000"
+  ],
+  "wrapped_in": [
+    "sudo"
+  ],
+  "exit_code": 0
+}

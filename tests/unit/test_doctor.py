@@ -2,6 +2,7 @@
 """Doctor framework: statuses, required vs informational checks, exit codes, JSON and text."""
 
 import json
+import os
 import re
 import shutil
 from collections.abc import Iterable
@@ -12,7 +13,7 @@ from helpers.fake_runner import FakeRunner
 from helpers.tool_output import ALL_TOOLS, VERSION_PROBES, canned_runner
 from pydantic import ValidationError
 
-from netbench_ci import __version__, cli, doctor
+from netbench_ci import __version__, cli, doctor, fsread
 from netbench_ci.doctor import (
     CHECKS,
     KNOWN_BACKENDS,
@@ -360,9 +361,93 @@ def test_nonroot_capabilities_detail_and_remediation() -> None:
     caps = by_id(run_checks(make_ctx(root=FS / "ubuntu2404-nonroot"), backend="bpf_test_run"))[
         "privileges.capabilities"
     ]
-    assert caps.detail == "missing CAP_BPF, CAP_NET_ADMIN (not root)"
+    assert caps.detail == "missing CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (not root)"
     assert caps.remediation is not None
     assert "sudo netbench run" in caps.remediation
+
+
+def with_identity(root: Path, uid: int, *capabilities: int) -> None:
+    """Set the effective user and capabilities in a fake ``/proc/self/status``."""
+    status = root / "proc/self/status"
+    bits = sum(1 << capability for capability in capabilities)
+    text = re.sub(r"(?m)^CapEff:.*$", f"CapEff:\\t{bits:016x}", status.read_text())
+    status.write_text(re.sub(r"(?m)^Uid:.*$", f"Uid:\\t{uid}\\t{uid}\\t{uid}\\t{uid}", text))
+
+
+@pytest.mark.parametrize(
+    ("capabilities", "missing"),
+    [
+        ((fsread.CAP_BPF, fsread.CAP_NET_ADMIN), "CAP_PERFMON"),
+        ((fsread.CAP_BPF, fsread.CAP_PERFMON), "CAP_NET_ADMIN"),
+        ((fsread.CAP_NET_ADMIN, fsread.CAP_PERFMON), "CAP_BPF"),
+    ],
+)
+def test_all_three_capabilities_are_needed(
+    tmp_path: Path, capabilities: tuple[int, ...], missing: str
+) -> None:
+    # Captured: without CAP_PERFMON the verifier refuses packet pointer arithmetic.
+    root = copy_root(tmp_path)
+    with_identity(root, 0, *capabilities)
+
+    check = by_id(run_checks(make_ctx(root=root), backend="bpf_test_run"))[
+        "privileges.capabilities"
+    ]
+
+    assert check.status == "fail"
+    assert check.detail == f"missing {missing} (root)"
+
+
+def test_cap_sys_admin_alone_is_enough(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+    with_identity(root, 0, fsread.CAP_SYS_ADMIN)
+
+    check = by_id(run_checks(make_ctx(root=root), backend="bpf_test_run"))[
+        "privileges.capabilities"
+    ]
+
+    assert check.status == "ok"
+
+
+THREE = (fsread.CAP_BPF, fsread.CAP_NET_ADMIN, fsread.CAP_PERFMON)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes anywhere")
+def test_capabilities_without_uid_0_cannot_pin_in_a_root_only_bpffs(tmp_path: Path) -> None:
+    # Captured: mkdir and pinning get Permission denied, since bpffs is mode 700 for root.
+    root = copy_root(tmp_path)
+    with_identity(root, 1000, *THREE)
+    (root / "sys/fs/bpf").mkdir(parents=True, exist_ok=True)
+    (root / "sys/fs/bpf").chmod(0o500)
+    try:
+        checks = by_id(run_checks(make_ctx(root=root), backend="bpf_test_run"))
+    finally:
+        (root / "sys/fs/bpf").chmod(0o700)
+
+    assert checks["privileges.capabilities"].status == "ok"
+    assert checks["bpf.fs"].status == "fail"
+    assert "cannot write" in checks["bpf.fs"].detail
+    assert checks["bpf.fs"].remediation is not None
+    assert "sudo" in checks["bpf.fs"].remediation
+
+
+def test_capabilities_without_uid_0_are_fine_if_bpffs_allows_it(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+    with_identity(root, 1000, *THREE)
+    (root / "sys/fs/bpf").mkdir(parents=True, exist_ok=True)
+    (root / "sys/fs/bpf").chmod(0o700)
+
+    assert by_id(run_checks(make_ctx(root=root), backend="bpf_test_run"))["bpf.fs"].status == "ok"
+
+
+def test_without_the_capabilities_bpffs_is_not_blamed_too(tmp_path: Path) -> None:
+    # One cause, one failing line: the capabilities check says what to do.
+    root = copy_root(tmp_path)
+    with_identity(root, 1000)
+
+    checks = by_id(run_checks(make_ctx(root=root), backend="bpf_test_run"))
+
+    assert checks["privileges.capabilities"].status == "fail"
+    assert checks["bpf.fs"].status == "ok"
 
 
 def test_unreadable_value_is_a_warning_with_a_reason_never_a_crash(tmp_path: Path) -> None:

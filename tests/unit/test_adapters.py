@@ -57,7 +57,7 @@ def test_bpf_test_run_info() -> None:
     assert isinstance(info, AdapterInfo)
     assert info.name == "bpf_test_run"
     assert info.required_tools == ("bpftool",)
-    assert info.required_capabilities == frozenset({"CAP_BPF", "CAP_NET_ADMIN"})
+    assert info.required_capabilities == frozenset({"CAP_BPF", "CAP_NET_ADMIN", "CAP_PERFMON"})
     assert info.min_kernel == "5.15"
 
 

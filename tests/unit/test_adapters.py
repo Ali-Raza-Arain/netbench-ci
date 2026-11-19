@@ -106,11 +106,6 @@ def test_tool_versions_are_none_when_bpftool_fails() -> None:
     assert BpfTestRunAdapter().tool_versions(runner) == {"bpftool": None, "libbpf": None}
 
 
-def test_run_phases_are_not_implemented_before_t2_6() -> None:
-    with pytest.raises(NotImplementedError, match=r"T2\.6"):
-        BpfTestRunAdapter().plan(object(), "run-1")
-
-
 def test_registered_backends_are_known_to_the_doctor_check_table() -> None:
     assert set(registry.available()) <= set(doctor.KNOWN_BACKENDS)
 

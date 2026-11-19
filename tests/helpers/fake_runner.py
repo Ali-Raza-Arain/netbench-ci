@@ -1,6 +1,6 @@
 """A ProcessRunner for tests: replays canned results and records every call."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +23,7 @@ class _Canned:
     stderr: str
     elapsed_s: float
     timed_out: bool
+    effect: Callable[[tuple[str, ...]], None] | None = None
 
 
 class FakeRunner:
@@ -46,9 +47,14 @@ class FakeRunner:
         stdout: str = "",
         stderr: str = "",
         elapsed_s: float = 0.01,
+        effect: Callable[[tuple[str, ...]], None] | None = None,
     ) -> None:
-        """Answer commands starting with ``prefix`` with a finished process."""
-        self._canned.append((tuple(prefix), _Canned(returncode, stdout, stderr, elapsed_s, False)))
+        """Answer commands starting with ``prefix`` with a finished process.
+
+        ``effect`` runs with the command first, for what a real one leaves behind, such as pins.
+        """
+        canned = _Canned(returncode, stdout, stderr, elapsed_s, False, effect)
+        self._canned.append((tuple(prefix), canned))
 
     def add_timeout(
         self, prefix: Sequence[str], *, stdout: str = "", stderr: str = "", elapsed_s: float = 1.0
@@ -66,6 +72,8 @@ class FakeRunner:
         if not matches:
             raise LookupError(f"FakeRunner has no canned result for {argv}")
         _, canned = max(matches, key=lambda match: len(match[0]))
+        if canned.effect is not None:
+            canned.effect(argv)
         return ProcResult(
             args=argv,
             returncode=canned.returncode,

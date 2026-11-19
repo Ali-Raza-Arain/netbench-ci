@@ -32,6 +32,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   removes them only with `--yes`, as root, and never while a run is in progress.
 - A scenario with several packets is compared per case, matched by name, and reports keep each case together. A case
   missing on one side is inconclusive, so dropping one cannot turn a build green.
+- The `bpf_test_run` backend: loads an XDP object into a pin dir the run owns, runs each packet with
+  `bpftool prog run`, and removes the pin dir afterwards, also on failure. A failed load reports the verifier's
+  reason and keeps its whole log. No command uses it yet: `netbench run` comes next.
 - `--workdir DIR`: the root for runtime data (default `./.netbench`), before or after the command.
 - Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.

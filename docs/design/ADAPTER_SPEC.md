@@ -1,9 +1,9 @@
 # Adapter Specification
 
 Status: Draft v1. Code: `netbench_ci/adapters/base.py`, `registry.py`, `bpf_test_run.py`.
-Implemented (T1.4): the § 1 contract, the § 2 registry, and `bpf_test_run` `info`, `probe` and
-`tool_versions`. `plan`, `setup` and `run_sample` come in T2.6. In code, `Direction` is a
-`StrEnum` and the scenario parameter is `LoadedScenario` (T1.5).
+Implemented: the § 1 contract, the § 2 registry (T1.4), and the whole `bpf_test_run` adapter (T1.4, T2.6), run for
+real through the run engine in a VM. In code, `Direction` is a `StrEnum` and the scenario parameter is
+`LoadedScenario` (T1.5).
 
 An adapter turns a validated scenario into measured values for one backend. It owns everything
 backend-specific: commands, output parsing, resources. It does **not** compute statistics or
@@ -185,21 +185,29 @@ always agree.
 4. Capabilities from `/proc/self/status` `CapEff`.
 
 ### Plan
+As `run --dry-run` prints it, from a real run:
 ```
-create  dir  .netbench/runs/<run_id>/packets/          (packet files)
-create  dir  /sys/fs/bpf/netbench-<id8>                (mode 0700, on bpffs)
-exec    bpftool prog loadall <object> /sys/fs/bpf/netbench-<id8> type xdp
-exec    bpftool -j prog run pinned /sys/fs/bpf/netbench-<id8>/<prog> data_in <pkt> repeat <N>   × (warmup+samples) × cases
-cleanup unlink pins in /sys/fs/bpf/netbench-<id8>, rmdir it
+create      packet files in the run directory
+create      bpffs dir /sys/fs/bpf/netbench-474f6594 (mode 0700)
+exec        bpftool prog loadall /…/bpf/build/xdp_parse_drop.bpf.o /sys/fs/bpf/netbench-474f6594 type xdp
+exec        bpftool -j prog run pinned /sys/fs/bpf/netbench-474f6594/xdp_parse_drop data_in <pkt> repeat 1000000  ×39
+cleanup     remove /sys/fs/bpf/netbench-474f6594 and the pins in it
 ```
+The pin dir, the load and the cleanup change the host. The packet files are NetBench's own output, and a test run
+changes nothing. Nothing needs an opt-in: the run owns all of it (ADR-0010). `×39` is (warm-up + samples) × packets.
 
 ### Setup
 1. Write each packet's bytes to `run_dir/packets/<case>.bin`.
 2. Register a resource for `/sys/fs/bpf/netbench-<id8>` whose cleanup unlinks every entry inside and
    removes the dir, or returns `already_gone`. The manual hint is
-   `sudo rm -rf /sys/fs/bpf/netbench-<id8>`. Then `os.mkdir(..., 0o700)`.
-3. Run `bpftool prog loadall <object> <pin_dir> type xdp` (timeout 60 s). On failure, raise
-   `BackendError` with bpftool's stderr. Verifier logs go to the run dir and the error hint.
+   `sudo rm -rf /sys/fs/bpf/netbench-<id8>`. Then create it, mode 0700. Errors are exit 3, with a hint:
+   - already there: this run did not make it, so its cleanup leaves it alone and reports `already_gone`. Hint: `netbench cleanup --stale`;
+   - Permission denied: run as root (capabilities without uid 0 cannot write to a mode 700 bpffs);
+   - no such directory: mount bpffs at `/sys/fs/bpf`.
+3. Run `bpftool prog loadall <object> <pin_dir> type xdp` (timeout 60 s). Its stdout and stderr are saved to
+   `run_dir/prog-loadall.{stdout,stderr}`, also on success. On failure or timeout, raise `BackendError` (exit 4) with a
+   summary from `loader_error_summary`: the verifier's verdict, the most specific `libbpf` line and the `Error:` line.
+   The hint names the saved stderr, since a verifier log runs to hundreds of lines.
 4. List `pin_dir`. Find the program pin by `program.name`. If it is missing, raise `BackendError`
    listing the pins found. (The pin name is the function name on the version captured; other versions may
    differ, so never hardcode it.)
@@ -212,7 +220,8 @@ cleanup unlink pins in /sys/fs/bpf/netbench-<id8>, rmdir it
    `run.sample_timeout_s`.
 3. Save stdout and stderr to `run_dir/samples/<idx:04d>-<phase>-<case>.{stdout,stderr}`.
 4. Parse JSON with `parse_prog_run_json`. The shape is exactly `{"retval": int, "duration": int}`. On a non-zero
-   exit it is `{"error": str}`.
+   exit it is `{"error": str}`. Keys a later version may add are ignored. Numbers printed with a non-zero exit are
+   not taken.
 5. Validate: `duration` is an int > 0, else `invalid`. `retval` is in 0..4 → action name, else
    `invalid`.
 6. Return values: `prog_ns_per_packet = float(duration)`, `xdp_action = name`. The runner computes
@@ -242,9 +251,10 @@ Captured in a VM on 2026-11-03: bpftool 7.4.0, libbpf 1.4, kernel 6.8.0-147, Ubu
 ### Failure mapping
 | Condition | Outcome |
 |---|---|
-| Non-zero exit from `prog run` | sample `ok=False`, metric status `error` with the `error` text from stdout, run `failed` (exit 4) |
-| Timeout | process group killed, metric `error`, run `failed` |
-| Unparsable output | metric `invalid` with reason, run `failed` |
+| Non-zero exit from `prog run` | sample `ok=False`, both metrics `error` with the `error` text from stdout, else the last stderr line, else the exit code; run `failed` (exit 4) |
+| Timeout | process group killed, both metrics `error`, run `failed` |
+| Unparsable output | `ok=True` (the command worked), metrics `invalid` with reason, run `failed` |
+| `duration` not a whole number > 0 | `prog_ns_per_packet` `invalid`. `retval` not 0 to 4: `xdp_action` `invalid`. Run `failed` |
 | `retval` ≠ `expect_action` | check `fail`, run `failed` (exit 4), numbers kept but not comparable |
 
 ## 4. `lab_veth` adapter (M5, draft)

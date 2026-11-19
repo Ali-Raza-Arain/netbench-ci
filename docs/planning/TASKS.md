@@ -233,7 +233,7 @@ for the owner.
 - **Acceptance:** a matrix test over (caps × flags × TTY) gives the expected allow or deny and
   message.
 
-### [ ] T2.6 `bpf_test_run` adapter
+### [x] T2.6 `bpf_test_run` adapter
 - **Depends:** T2.2, T2.3, T2.4 · **Covers:** FR-EXT-001..004, FR-RUN-005..007, FR-RUN-009
 - **Files:** `adapters/bpf_test_run.py`, tests
 - **Do:** implement [ADAPTER_SPEC § 3](../design/ADAPTER_SPEC.md#3-bpf_test_run-adapter-m2):

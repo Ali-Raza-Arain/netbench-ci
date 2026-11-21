@@ -83,7 +83,17 @@ from netbench_ci.safety import (
 )
 from netbench_ci.scenario import LoadedScenario, NormalizedPacket
 from netbench_ci.stats import summarize, summary_warnings
-from netbench_ci.workspace import DEFAULT_WORKDIR, check_workdir, portable_path
+from netbench_ci.workspace import (
+    DEFAULT_WORKDIR,
+    Destination,
+    FChown,
+    Owner,
+    check_workdir,
+    destination,
+    give_back,
+    portable_path,
+    sudo_owner,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +135,12 @@ class Host:
     cwd: Callable[[], Path] = Path.cwd
     euid: Callable[[], int] = os.geteuid
     environ: Mapping[str, str] = field(default_factory=lambda: os.environ)
+    fchown: FChown = os.fchown
+
+    @classmethod
+    def of_this_process(cls) -> "Host":
+        """The real machine."""
+        return cls()
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,7 +249,7 @@ def execute(
     options = RunOptions() if options is None else options
     host = Host() if host is None else host
     scenario = prepared.scenario
-    _check_labels(options.labels)
+    check_labels(options.labels)
     check_workdir(options.workdir, euid=host.euid(), environ=host.environ)
     # The file name needs the start time, which must not include waiting for an answer below.
     check_writable(options.output or options.workdir / "results" / "result.json")
@@ -253,6 +269,9 @@ def execute(
         )
         identity = _Identity.of(prepared, host)
         environment = collect(host.sources, pinned_cpu=cpu, record_hostname=options.record_hostname)
+        owner = sudo_owner(euid=host.euid(), environ=host.environ)
+        # Seen before the run writes anything: what exists now is not the run's to give away.
+        places = (destination(options.workdir / "runs"), destination(path.parent))
         run_dir = _created_run_dir(options.workdir, prepared.run_id)
         tracker = ResourceTracker(prepared.run_id)
         with run_id_context(prepared.run_id), signal_policy(tracker) as signals:
@@ -269,13 +288,24 @@ def execute(
             finally:
                 outcomes = tracker.cleanup_all()
             environment = _writable(_with_end_snapshot(environment, host, cpu))
-            return _finish(
+            outcome = _finish(
                 prepared, options, host, path, identity, measurement, environment,
                 started_at, outcomes, tracker, signals,
             )  # fmt: skip
+            if owner is not None:
+                targets: list[tuple[Destination, list[str]]] = [(places[0], [run_dir.name])]
+                if outcome.result_path is not None:
+                    targets.append((places[1], [outcome.result_path.name]))
+                _give_back(owner, targets, options.workdir, host)
+            return outcome
 
 
-def _check_labels(labels: Mapping[str, str]) -> None:
+def check_labels(labels: Mapping[str, str]) -> None:
+    """Refuse a label a result cannot hold, or one that looks like a credential.
+
+    Raises:
+        InputError: exit 2.
+    """
     hint = "a key matches ^[a-z][a-z0-9_.-]{0,63}$; a value has at most 256 characters"
     try:
         _LABELS.validate_python(dict(labels), strict=True)
@@ -291,6 +321,26 @@ def _check_labels(labels: Mapping[str, str]) -> None:
         raise InputError("invalid --label", hint=hint) from err
     except UnicodeEncodeError as err:
         raise InputError("invalid --label: the value is not valid UTF-8", hint=hint) from err
+
+
+def _give_back(
+    owner: Owner, targets: list[tuple[Destination, list[str]]], workdir: Path, host: Host
+) -> None:
+    """Give what this run wrote back to the user behind sudo (F-32). Never stops the run."""
+    try:
+        problems = give_back(targets, owner, host.fchown)
+    except Exception as err:  # a bug: the result is written, and must not be lost now
+        logger.debug("giving the files back failed", exc_info=True)
+        problems = [f"{type(err).__name__}: {_safe_text(err)}"]
+    if problems:
+        shown = "; ".join(problems[:3]) + ("; …" if len(problems) > 3 else "")
+        logger.warning(
+            "some files stay owned by root: %s; fix it with: sudo chown -R %d:%d %s",
+            _safe_text(shown),
+            owner.uid,
+            owner.gid,
+            _safe_text(str(workdir)),
+        )
 
 
 def _created_run_dir(workdir: Path, run_id: str) -> Path:
@@ -896,7 +946,7 @@ def _finish(
     try:
         save_document(result, path)
     except HostEnvironmentError as err:
-        logger.error("%s", err.message)
+        logger.debug("the result was not saved: %s", err.message)  # the caller shows save_error
         saved = None
         save_error = err
         exit_code = most_severe([exit_code, err.exit_code])

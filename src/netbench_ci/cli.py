@@ -23,7 +23,8 @@ from netbench_ci.workspace import DEFAULT_WORKDIR
 if TYPE_CHECKING:
     from netbench_ci.report.content import Reportable
     from netbench_ci.results.models import BaselineEnvelope, Result
-    from netbench_ci.scenario import LoadedScenario
+    from netbench_ci.runner import RunOutcome
+    from netbench_ci.scenario import LoadedScenario, Overrides
 
 Handler = Callable[[argparse.Namespace], int]
 
@@ -48,6 +49,13 @@ VALIDATE_EPILOG = """\
 examples:
   netbench validate my-scenario.yaml
   netbench validate my-scenario.yaml --json
+"""
+
+RUN_EPILOG = """\
+examples:
+  netbench run my-scenario.yaml --dry-run
+  sudo netbench run my-scenario.yaml --label git_sha=$(git rev-parse --short HEAD)
+  sudo netbench run my-scenario.yaml --samples 20 --cpu 2 --output current.json --json
 """
 
 SCHEMA_EPILOG = """\
@@ -149,6 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate.add_argument("--json", action="store_true", help="print the result as JSON")
     _add_global_options(validate, suppress_defaults=True)
     validate.set_defaults(handler=_validate)
+    _add_run_command(commands)
 
     schema = commands.add_parser(
         "schema",
@@ -166,6 +175,68 @@ def build_parser() -> argparse.ArgumentParser:
     _add_report_command(commands)
     _add_cleanup_command(commands)
     return parser
+
+
+def _add_run_command(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    run = commands.add_parser(
+        "run",
+        help="run a scenario and save the result",
+        description="Validate a scenario, print its plan, run it, clean up and save the result. "
+        "--dry-run stops after the plan: it changes nothing and needs no root. Exit 0 success, "
+        "2 invalid input, 3 environment or privileges, 4 backend failure or failed check, "
+        "6 cleanup failure, 130 interrupted.",
+        epilog=RUN_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    run.add_argument("scenario", metavar="SCENARIO", help="path of a scenario YAML file")
+    run.add_argument(
+        "--dry-run", action="store_true", help="print the plan only; changes nothing, needs no root"
+    )
+    run.add_argument(
+        "--output",
+        type=Path,
+        metavar="PATH",
+        help="where to save the result (default: <workdir>/results/<scenario>-<time>-<id>.json)",
+    )
+    run.add_argument(
+        "--json",
+        action="store_true",
+        help="print the result as JSON (with --dry-run, the plan); text goes to stderr",
+    )
+    for flag, dest, what in (
+        ("--samples", "samples", "run.samples: measured samples per case"),
+        ("--warmup", "warmup_samples", "run.warmup_samples: warm-up samples per case"),
+        ("--repeat", "repeat", "run.repeat: packets per sample"),
+        ("--cpu", "cpu", "run.cpu: the CPU to pin the run to"),
+    ):
+        run.add_argument(flag, dest=dest, type=int, metavar="N", help=f"override {what}")
+    run.add_argument(
+        "--label",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="attach metadata to the result, e.g. git_sha=abc123 (repeatable)",
+    )
+    run.add_argument(
+        "--record-hostname", action="store_true", help="record this host's name in the result"
+    )
+    run.add_argument(
+        "--allow-live-interface",
+        action="store_true",
+        help="allow attaching to an existing interface (the scenario must allow it too)",
+    )
+    run.add_argument(
+        "--allow-sysctl", action="store_true", help="allow planned sysctl changes (restored after)"
+    )
+    run.add_argument(
+        "--yes",
+        action="store_true",
+        help="confirm the plan without asking; never replaces an --allow-* flag",
+    )
+    _add_global_options(run, suppress_defaults=True)
+    run.set_defaults(handler=_run)
 
 
 def _add_baseline_commands(
@@ -392,6 +463,8 @@ def _main(argv: list[str] | None) -> int:
         # Help goes to stderr: this is a usage error, and stdout is reserved for results.
         parser.print_help(sys.stderr)
         return ExitCode.INVALID_INPUT
+    # For the result: how it was started, never where from (an interpreter path can name a home).
+    args.arguments = list(sys.argv[1:] if argv is None else argv)
 
     try:
         with configure_logging(
@@ -418,17 +491,31 @@ def _dispatch(args: argparse.Namespace) -> int:
         _print_err("interrupted")
         return ExitCode.INTERRUPTED
     except Exception as err:
-        # Debug level: the console shows it only at -vv; a --log-file always gets it.
-        logger.debug("unexpected error", exc_info=True)
-        log = _write_crash_log(err)
-        report = "this is a bug in NetBench CI. Please report it"
-        _print_error(
-            f"internal error ({type(err).__name__}: {err})",
-            f"{report} with the crash log: {log}"
-            if log
-            else f"{report} (the crash log could not be written)",
-        )
+        _report_bug(err)
         return ExitCode.INTERNAL_ERROR
+
+
+def _report_bug(err: BaseException) -> None:
+    """Show a bug: one line, and the path of a crash log with the traceback. Never raises.
+
+    The text can come from a backend, so it is escaped and shortened (SECURITY_MODEL T15).
+    """
+    from netbench_ci.issues import short_and_printable  # light: imports only errors
+
+    # Debug level: the console shows it only at -vv; a --log-file always gets it.
+    logger.debug("unexpected error", exc_info=err)
+    log = _write_crash_log(err)
+    try:
+        text = str(err)
+    except Exception:  # its __str__ is broken too
+        text = "its message cannot be shown"
+    report = "this is a bug in NetBench CI. Please report it"
+    _print_error(
+        short_and_printable(f"internal error ({type(err).__name__}: {text})", 1000),
+        f"{report} with the crash log: {log}"
+        if log
+        else f"{report} (the crash log could not be written)",
+    )
 
 
 def _discard(stream: TextIO) -> None:
@@ -505,21 +592,35 @@ def _doctor(args: argparse.Namespace) -> int:
     return report.exit_code
 
 
-def _validate(args: argparse.Namespace) -> int:
-    """Validate a scenario file; print a summary and both hashes, or every error."""
+def _load_scenario(name: str, overrides: "Overrides | None" = None) -> "LoadedScenario":
+    """Load a scenario named on the command line.
+
+    Raises:
+        InputError: exit 2: ``builtin:`` scenarios do not exist yet (T2.10).
+        ScenarioError: exit 2: the scenario is invalid.
+    """
     from netbench_ci.adapters import registry  # lazy imports: pydantic is slow to import
     from netbench_ci.issues import printable
-    from netbench_ci.results.models import ValidationIssue, ValidationReport
-    from netbench_ci.scenario import ScenarioError, load_scenario
+    from netbench_ci.scenario import load_scenario
 
-    source = printable(args.scenario)  # a file name need not be valid UTF-8
+    source = printable(name)  # a file name need not be valid UTF-8
     if source.startswith("builtin:"):
         raise InputError(
             "built-in scenarios are not available yet", hint="pass the path of a scenario file"
         )
-    backends = {name: registry.get_adapter(name).info for name in registry.available()}
+    backends = {backend: registry.get_adapter(backend).info for backend in registry.available()}
+    return load_scenario(Path(name), backends=backends, overrides=overrides, source=source)
+
+
+def _validate(args: argparse.Namespace) -> int:
+    """Validate a scenario file; print a summary and both hashes, or every error."""
+    from netbench_ci.issues import printable  # lazy imports: pydantic is slow to import
+    from netbench_ci.results.models import ValidationIssue, ValidationReport
+    from netbench_ci.scenario import ScenarioError
+
+    source = printable(args.scenario)
     try:
-        loaded = load_scenario(Path(args.scenario), backends=backends, source=source)
+        loaded = _load_scenario(args.scenario)
     except ScenarioError as err:
         if not args.json:
             raise
@@ -573,6 +674,126 @@ def _validation_text(loaded: "LoadedScenario") -> str:
     lines.append(f"  config_sha256:        {loaded.config_sha256}")
     lines.append(f"  comparability_sha256: {loaded.comparability_sha256}")
     return "\n".join(lines) + "\n"
+
+
+def _parse_labels(given: list[str]) -> dict[str, str]:
+    """``--label KEY=VALUE`` options, split at the first ``=``. The runner checks what they hold.
+
+    Raises:
+        InputError: exit 2: an option without ``=``, or a key given twice.
+    """
+    from netbench_ci.issues import short_and_printable  # lazy imports: pydantic is slow to import
+
+    labels: dict[str, str] = {}
+    for item in given:
+        key, separator, value = item.partition("=")
+        if not separator:
+            # Not echoed: what was meant as a value may be something that should not be in a log.
+            raise InputError("--label needs KEY=VALUE", hint="for example: --label git_sha=abc123")
+        if key in labels:
+            raise InputError(
+                f"--label {short_and_printable(key, 64)} is given twice", hint="give each key once"
+            )
+        labels[key] = value
+    return labels
+
+
+def _inputs_of(loaded: "LoadedScenario") -> list[Path]:
+    """The files a run reads: the scenario, the object and the packet files."""
+    base = loaded.path.parent
+    packets = [base / packet.file for packet in loaded.normalized.packets if packet.file]
+    return [loaded.path, *([loaded.object_path] if loaded.object_path else []), *packets]
+
+
+def _print_err_block(text: str) -> None:
+    """Print lines that end in a newline to stderr."""
+    _print_err(text.removesuffix("\n"))
+
+
+def _run(args: argparse.Namespace) -> int:
+    """Run a scenario: plan, refusals, run, cleanup, result (CLI_SPEC § 3.3, ADR-0010)."""
+    from netbench_ci import runner, safety  # lazy imports: pydantic is slow to import
+    from netbench_ci.adapters import registry
+    from netbench_ci.issues import printable
+    from netbench_ci.report.run_text import render_header
+    from netbench_ci.scenario import Overrides
+
+    labels = _parse_labels(args.label)
+    runner.check_labels(labels)
+    overrides = Overrides(
+        samples=args.samples, warmup_samples=args.warmup_samples, repeat=args.repeat, cpu=args.cpu
+    )
+    loaded = _load_scenario(args.scenario, overrides)
+    if args.output is not None and _is_one_of(args.output, *_inputs_of(loaded)):
+        raise InputError(
+            f"--output {printable(str(args.output))} is a file the scenario reads",
+            hint="choose another path, so the input is not overwritten",
+        )
+    host = runner.Host.of_this_process()
+    prepared = runner.prepare(loaded, registry.get_adapter(loaded.normalized.backend), host)
+    shown = [*loaded.warnings, *(warning.message for warning in prepared.warnings)]
+    for warning in shown:
+        logger.warning("%s", warning)
+    plan = render_header(prepared.report) + safety.render_plan_text(prepared.report)
+    if args.dry_run:
+        _print_json(prepared.report.to_json()) if args.json else _print_out(plan)
+        return ExitCode.OK
+    # With --json, stdout holds only the result. The plan is still shown before anything happens.
+    show = _print_err_block if args.json else _print_out
+    show(plan)
+    options = runner.RunOptions(
+        workdir=args.workdir,
+        output=args.output,
+        labels=labels,
+        argv=["netbench", *args.arguments],
+        record_hostname=args.record_hostname,
+        grants=safety.Grants(
+            allow_sysctl=args.allow_sysctl,
+            allow_live_interface=args.allow_live_interface,
+            yes=args.yes,
+        ),
+        ask=safety.prompter(sys.stdin, sys.stderr, os.environ),
+    )
+    outcome = runner.execute(prepared, options, host)
+    return _after_run(args, loaded, outcome, set(shown))
+
+
+def _after_run(
+    args: argparse.Namespace, loaded: "LoadedScenario", outcome: "RunOutcome", shown: set[str]
+) -> int:
+    """Show how the run ended. The result is saved already, so nothing here may hide its code."""
+    from netbench_ci.issues import short_and_printable  # lazy imports: pydantic is slow to import
+    from netbench_ci.report.run_text import render_summary
+
+    result = outcome.result
+    run = loaded.normalized.run
+    cases = len(loaded.normalized.packets)
+    summary = render_summary(
+        result,
+        primary=loaded.normalized.metrics,
+        planned_warmup=run.warmup_samples * cases,
+        planned_samples=run.samples * cases,
+        result_path=None if outcome.result_path is None else str(outcome.result_path),
+    )
+    codes = [outcome.exit_code]
+    if args.json:
+        _print_err_block(summary)
+        codes.append(_code_of_step(lambda: _print_json(result.to_json())))
+    else:
+        codes.append(_code_of_step(lambda: _print_out(summary)))
+    for warning in result.warnings:
+        if warning.message not in shown:
+            logger.warning("%s", short_and_printable(warning.message, 300))
+    cause = result.run.error
+    # The first error is the cause. A bug after it is shown too, and gets its crash log.
+    if cause is not None and not (outcome.unexpected is not None and cause.type == "InternalError"):
+        _print_error(cause.message, cause.hint)
+    if outcome.unexpected is not None:
+        _report_bug(outcome.unexpected)
+    for error in (outcome.cleanup_error, outcome.save_error):
+        if error is not None:
+            _print_error(error.message, error.hint)
+    return most_severe(codes)
 
 
 def _schema(args: argparse.Namespace) -> int:

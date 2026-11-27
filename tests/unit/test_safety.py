@@ -35,11 +35,21 @@ PIN = "/sys/fs/bpf/netbench-1a2b3c4d"
 NEEDS = frozenset({"CAP_BPF", "CAP_NET_ADMIN", "CAP_PERFMON"})
 BPF_CAPS = (fsread.CAP_BPF, fsread.CAP_NET_ADMIN, fsread.CAP_PERFMON)
 
-CREATE = PlannedAction("create", f"bpffs dir {PIN}", changes_host=True)
+# The wording of the bpf_test_run adapter, as CLI_SPEC § 3.3 shows it.
+PACKETS = PlannedAction("create", "packet files in the run directory")
+CREATE = PlannedAction("create", f"bpffs dir {PIN} (mode 0700)", changes_host=True)
 LOAD = PlannedAction(
     "exec",
     "load the programs",
-    argv=("bpftool", "prog", "loadall", "bpf/build/xdp_parse_drop.bpf.o", PIN, "type", "xdp"),
+    argv=(
+        "bpftool",
+        "prog",
+        "loadall",
+        "/work/repo/bpf/build/xdp_parse_drop.bpf.o",
+        PIN,
+        "type",
+        "xdp",
+    ),
     changes_host=True,
 )
 SAMPLE = PlannedAction(
@@ -51,7 +61,7 @@ SAMPLE = PlannedAction(
     ),
     times=26,
 )  # fmt: skip
-CLEANUP = PlannedAction("cleanup", f"remove {PIN} (and pins inside)", changes_host=True)
+CLEANUP = PlannedAction("cleanup", f"remove {PIN} and the pins in it", changes_host=True)
 SYSCTL = PlannedAction(
     "sysctl",
     "enable kernel.bpf_stats_enabled (restored afterwards)",
@@ -204,7 +214,7 @@ def test_inconsistent_privileges_are_refused(privileges: dict[str, Any], error: 
 
 
 def test_the_text_is_the_block_shown_in_the_cli_spec() -> None:
-    text = render_plan_text(report_of(plan_of(CREATE, LOAD, SAMPLE, CLEANUP)))
+    text = render_plan_text(report_of(plan_of(PACKETS, CREATE, LOAD, SAMPLE, CLEANUP)))
 
     assert text in CLI_SPEC.read_text(encoding="utf-8")
 

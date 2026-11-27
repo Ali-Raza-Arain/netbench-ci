@@ -7,21 +7,21 @@ import math
 import os
 import signal
 import subprocess
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from io import StringIO
 from pathlib import Path
 from typing import Any
 
 import pytest
 from helpers.fake_adapter import FakeAdapter
-from helpers.fake_runner import FakeRunner
+from helpers.run_host import FS, RUN_ID, clock, fake_host
 
 from netbench_ci import doctor, runner
 from netbench_ci.adapters.base import MeasuredValue, PlannedAction, RunPlan, SampleOutcome
-from netbench_ci.environment import Sources, Uname
+from netbench_ci.environment import Uname
 from netbench_ci.errors import BackendError, CleanupError, HostEnvironmentError, InputError
 from netbench_ci.exit_codes import ExitCode
 from netbench_ci.logsetup import configure_logging
@@ -33,8 +33,6 @@ from netbench_ci.safety import PRIVILEGES_CHECK_ID, Grants
 from netbench_ci.scenario import LoadedScenario, Overrides, load_scenario
 from netbench_ci.workspace import foreign_owner
 
-FS = Path(__file__).parents[1] / "fixtures" / "fs"
-RUN_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
 PIN = "/sys/fs/bpf/netbench-1a2b3c4d"
 SCENARIO = """
 schema_version: 1
@@ -51,41 +49,6 @@ run:
   warmup_samples: 2
   samples: 5
 """
-
-
-def clock() -> Callable[[], datetime]:
-    moments = iter(
-        datetime(2026, 11, 2, 10, 0, tzinfo=UTC) + timedelta(seconds=s) for s in range(9999)
-    )
-    return lambda: next(moments)
-
-
-def fake_host(**changes: Any) -> Host:
-    sources = Sources(
-        root=FS / "ubuntu2404-root",
-        procs=FakeRunner(),
-        which=lambda name: None,
-        uname=lambda: Uname("Linux", "6.8.0-45-generic", "#45", "x86_64"),
-        cpu_count=lambda: 4,
-        affinity=lambda: {1},
-        loadavg=lambda: (0.1, 0.1, 0.1),
-        hostname=lambda: "bench-01",
-        python_version=lambda: "3.12.3",
-        python_implementation=lambda: "CPython",
-    )
-    defaults: dict[str, Any] = {
-        "procs": FakeRunner(),
-        "sources": sources,
-        "root": FS / "ubuntu2404-root",
-        "clock": clock(),
-        "new_run_id": lambda: RUN_ID,
-        "get_affinity": lambda: {0, 1, 2, 3},
-        "set_affinity": lambda cpus: None,
-        "cwd": Path.cwd,
-        "euid": os.geteuid,
-        "environ": {},
-    }
-    return Host(**{**defaults, **changes})
 
 
 @pytest.fixture
@@ -704,6 +667,194 @@ def test_who_may_own_the_workdir(
     owner: int, euid: int, sudo_uid: int | None, foreign: bool
 ) -> None:
     assert foreign_owner(owner, euid=euid, sudo_uid=sudo_uid) is foreign
+
+
+# --- under sudo, what the run wrote goes back to the user (F-32) ----------------------------------
+# The fake host says euid 0; the files really belong to the test user, who plays the sudo user.
+
+ME = (os.geteuid(), os.getegid())
+SUDO = {"SUDO_UID": str(ME[0]), "SUDO_GID": str(ME[1])}
+needs_a_plain_user = pytest.mark.skipif(os.geteuid() == 0, reason="the test user plays SUDO_UID")
+
+
+def chown_log(fail: str | None = None) -> tuple[list[Path], Any]:
+    changed: list[Path] = []
+
+    def fchown(descriptor: int, uid: int, gid: int) -> None:
+        assert (uid, gid) == ME
+        path = Path(f"/proc/self/fd/{descriptor}").readlink()
+        if path.name == fail:
+            raise PermissionError(1, "Operation not permitted")
+        if fail == "bug":
+            raise RuntimeError("bug")
+        changed.append(path)
+
+    return changed, fchown
+
+
+def sudo_host(fchown: Any, environ: dict[str, str] = SUDO) -> Host:
+    return fake_host(euid=lambda: 0, environ=environ, fchown=fchown)
+
+
+@needs_a_plain_user
+def test_under_sudo_everything_the_run_made_goes_back_children_first(
+    scenario: LoadedScenario, tmp_path: Path
+) -> None:
+    changed, fchown = chown_log()
+
+    outcome = run(scenario, tmp_path, host=sudo_host(fchown))
+
+    work = tmp_path / "work"
+    assert outcome.exit_code == ExitCode.OK
+    assert outcome.result_path is not None
+    assert set(changed) == set(work.rglob("*")) | {work}
+    assert len(changed) == len(set(changed))
+    for path in changed:
+        for parent in path.parents:
+            if parent in changed:
+                assert changed.index(path) < changed.index(parent), (path, parent)
+    assert tmp_path not in changed
+
+
+@needs_a_plain_user
+def test_under_sudo_a_directory_that_was_there_keeps_its_owner(
+    scenario: LoadedScenario, tmp_path: Path
+) -> None:
+    work = tmp_path / "work"
+    (work / "results").mkdir(parents=True)
+    changed, fchown = chown_log()
+
+    outcome = run(scenario, tmp_path, host=sudo_host(fchown))
+
+    assert outcome.exit_code == ExitCode.OK
+    assert work not in changed
+    assert work / "results" not in changed
+    assert work / "runs" in changed
+    assert outcome.result_path in changed
+
+
+@needs_a_plain_user
+def test_under_sudo_new_parents_of_output_go_back_and_older_ones_do_not(
+    scenario: LoadedScenario, tmp_path: Path
+) -> None:
+    changed, fchown = chown_log()
+    output = tmp_path / "out" / "deep" / "result.json"
+
+    run(scenario, tmp_path, host=sudo_host(fchown), output=output)
+
+    assert (
+        changed.index(output) < changed.index(output.parent) < changed.index(output.parent.parent)
+    )
+    assert tmp_path not in changed
+    assert not (tmp_path / "work" / "results").exists()
+
+
+@needs_a_plain_user
+def test_under_sudo_dot_dot_in_output_never_gives_away_a_directory_that_was_there(
+    scenario: LoadedScenario, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    changed, fchown = chown_log()
+
+    outcome = run(scenario, tmp_path, host=sudo_host(fchown), output=Path("new/../r.json"))
+
+    assert outcome.exit_code == ExitCode.OK
+    assert tmp_path / "r.json" in changed
+    assert tmp_path not in changed
+
+
+@needs_a_plain_user
+def test_under_sudo_nothing_outside_the_users_tree_changes_owner(
+    scenario: LoadedScenario, tmp_path: Path
+) -> None:
+    # tmp_path is not the sudo user's here: like --output /etc/x.json as root.
+    changed, fchown = chown_log()
+    environ = {"SUDO_UID": str(ME[0] + 1), "SUDO_GID": str(ME[1])}
+
+    outcome = run(scenario, tmp_path, host=sudo_host(fchown, environ))
+
+    assert outcome.exit_code == ExitCode.OK
+    assert changed == []
+
+
+@pytest.mark.parametrize(
+    ("euid", "environ"),
+    [
+        (lambda: 1000, SUDO),  # not root
+        (lambda: 0, {}),  # root, not through sudo
+        (lambda: 0, {"SUDO_UID": "0", "SUDO_GID": "0"}),
+    ],
+)
+def test_without_a_user_behind_sudo_nothing_changes_owner(
+    scenario: LoadedScenario, tmp_path: Path, euid: Any, environ: dict[str, str]
+) -> None:
+    changed, fchown = chown_log()
+
+    run(scenario, tmp_path, host=fake_host(euid=euid, environ=environ, fchown=fchown))
+
+    assert changed == []
+
+
+@needs_a_plain_user
+def test_a_failed_chown_is_a_warning_and_keeps_the_run_good(
+    scenario: LoadedScenario, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    changed, fchown = chown_log(fail="samples")
+
+    with caplog.at_level(logging.WARNING):
+        outcome = run(scenario, tmp_path, host=sudo_host(fchown))
+
+    assert outcome.exit_code == ExitCode.OK
+    assert outcome.result_path in changed
+    assert "some files stay owned by root" in caplog.text
+    assert "samples: Operation not permitted" in caplog.text
+    assert f"sudo chown -R {ME[0]}:{ME[1]}" in caplog.text
+
+
+@needs_a_plain_user
+def test_a_bug_while_giving_files_back_does_not_lose_the_outcome(
+    scenario: LoadedScenario, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _, fchown = chown_log(fail="bug")
+
+    with caplog.at_level(logging.WARNING):
+        outcome = run(scenario, tmp_path, host=sudo_host(fchown))
+
+    assert outcome.exit_code == ExitCode.OK
+    assert "RuntimeError: bug" in caplog.text
+
+
+@needs_a_plain_user
+def test_a_failed_run_under_sudo_still_gives_its_files_back(tmp_path: Path) -> None:
+    loaded = scenario_from(tmp_path, SCENARIO)
+    changed, fchown = chown_log()
+
+    outcome = run(loaded, tmp_path, FakeAdapter(fail_in="sample:1"), host=sudo_host(fchown))
+
+    assert outcome.exit_code == ExitCode.BACKEND_FAILURE
+    assert outcome.result_path in changed
+    assert tmp_path / "work" / "runs" / RUN_ID in changed
+
+
+@needs_a_plain_user
+def test_a_result_that_was_not_saved_is_not_given_back(
+    scenario: LoadedScenario, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The review's case: --output names a file that exists, and the save fails (ENOSPC).
+    output = tmp_path / "precious"
+    output.write_text("precious")
+
+    def refuse(document: Any, path: Path) -> None:
+        raise HostEnvironmentError("cannot write it")
+
+    monkeypatch.setattr(runner, "save_document", refuse)
+    changed, fchown = chown_log()
+
+    outcome = run(scenario, tmp_path, host=sudo_host(fchown), output=output)
+
+    assert outcome.result_path is None
+    assert output not in changed
+    assert tmp_path / "work" / "runs" / RUN_ID in changed
 
 
 # --- the CPU -------------------------------------------------------------------------------------

@@ -18,23 +18,29 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - `netbench schema result|baseline|comparison|scenario|doctor|validation|plan|baseline_list`: prints the JSON Schema.
 - `netbench baseline save|list|show`: store a successful result under a name, list what is stored, and show it.
   `show` also takes the path of a baseline or result file. `save` refuses a run that did not succeed, and will
-  not overwrite without `--force`. Results to save come from `netbench run`, which does not exist yet.
+  not overwrite without `--force`.
 - `netbench compare --baseline NAME|PATH --current PATH`: compatibility first, then a verdict per metric, with the
   thresholds, noise limits, interval and reason shown; exit 0, 1, 2, 4 or 5. Options: `--threshold METRIC=PCT[:ABS]`,
   `--allow-mismatch FIELD`, `--allow-inconclusive`, `--output PATH`, `--json`. `--allow-inconclusive` tolerates noise,
-  not a comparison where nothing was compared. Results to compare come from `netbench run`, which does not exist yet.
+  not a comparison where nothing was compared.
 - `netbench report FILE [--format text|markdown|csv] [--github-summary] [--output PATH]`: renders a result, baseline or
   comparison, computing nothing again. Exit 0 whatever the verdict inside. `--github-summary` appends Markdown to
   `$GITHUB_STEP_SUMMARY`. Text from a file cannot inject an image, link or HTML into the summary.
 - `report --format csv`: one row per sample per case per metric, with exact numbers. A metric with no samples has a
   row that says why. Text from a file cannot run as a formula in a spreadsheet.
+- `netbench run SCENARIO`: validates the scenario, prints the plan, runs it, cleans up and saves the result, also when
+  the run fails or is interrupted. `--dry-run` prints only the plan, changes nothing and needs no root; with `--json` it
+  prints the `netbench.plan` document. With `--json`, a run prints the result on stdout and its text on stderr. Options:
+  `--output`, `--samples`, `--warmup`, `--repeat`, `--cpu` (recorded in the result), `--label KEY=VALUE`,
+  `--record-hostname`, `--allow-live-interface`, `--allow-sysctl`, `--yes`. Exit 0, 2, 3, 4, 6, 70 or 130. Under
+  `sudo`, what the run wrote in that user's own directories goes back to them. `builtin:` scenarios come later.
 - `netbench cleanup --stale [--yes]`: lists pin dirs, network namespaces and veths with the names a run gives them, and
   removes them only with `--yes`, as root, and never while a run is in progress.
 - A scenario with several packets is compared per case, matched by name, and reports keep each case together. A case
   missing on one side is inconclusive, so dropping one cannot turn a build green.
 - The `bpf_test_run` backend: loads an XDP object into a pin dir the run owns, runs each packet with
   `bpftool prog run`, and removes the pin dir afterwards, also on failure. A failed load reports the verifier's
-  reason and keeps its whole log. No command uses it yet: `netbench run` comes next.
+  reason and keeps its whole log.
 - `--workdir DIR`: the root for runtime data (default `./.netbench`), before or after the command.
 - Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.
@@ -96,11 +102,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Internal: resource tracker and signal policy. Cleanup removes the last-created resource first,
   continues past failures, and can only touch what this run named. One SIGINT or SIGTERM stops the
   run, a second is ignored during cleanup, and a third aborts cleanup with exit 6 and lists what to
-  remove by hand. `netbench run`, which will use it, does not exist yet.
+  remove by hand.
 - Internal: plan checks and rendering. A run lists its privileges and every command as text or JSON
   (`netbench.plan`), and is refused with exit 3 when a privilege, an opt-in flag or a confirmation is
   missing. It asks only when it would change state it does not own, and never in CI or without a
-  terminal. `--dry-run`, which will show this, does not exist yet.
+  terminal.
 - Internal: per-metric statistics summaries: median, mean, standard deviation, quartiles, IQR, MAD and
   CV, with outliers reported by index and never removed. Empty lists, NaN and infinity are refused.
 - Internal: the regression verdict for each metric: thresholds, noise, sample count and the interval, in a fixed order,
@@ -114,8 +120,7 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   values give the same interval on any Python version.
 - Internal: the run engine. It refuses a run before any side effect when something is missing, pins the
   CPU, runs warm-up and measured samples, checks functional expectations, cleans up on every path and
-  always writes a result, also after a failure or a signal. `netbench run`, which will use it, does not
-  exist yet, and it has only run against a test backend so far.
+  always writes a result, also after a failure or a signal.
 - Runtime dependencies `pydantic>=2.6,<3` and `PyYAML>=6.0,<7` are declared (used from M1).
 - The sdist contains only `src/`, `tests/`, `bpf/`, `README.md`, `LICENSE` and `CHANGELOG.md`.
 

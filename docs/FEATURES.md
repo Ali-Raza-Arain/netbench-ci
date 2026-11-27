@@ -24,9 +24,9 @@ that lands the feature.
 | F-09 | Packet templates (Ethernet/IPv4/IPv6/UDP/TCP) | M2 | Implemented (T2.3) | FR-RUN-012 | Correct headers and checksums. Size padding. Pure Python |
 | F-10 | Resource tracker + signal-safe cleanup | M2 | Implemented (T2.4; `run` uses it from T2.8) | FR-SAFE-004..006 | LIFO, idempotent, runs on SIGINT/SIGTERM, reports failures |
 | F-11 | Adapter interface + registry | M2 | Implemented (T1.4) | FR-EXT-* | Core never parses tool output |
-| F-12 | `bpf_test_run` adapter | M2 | Implemented (T1.4, T2.6; run for real in a VM; the command in T2.9) | FR-RUN-* | Loads the object into a run-owned bpffs dir, runs samples, parses JSON, cleans up |
-| F-13 | `run` with dry-run, warm-up, samples, CPU pinning, timeouts | M2 | Partial (T2.5, T2.8: the engine, tested with a fake backend; the command in T2.9) | FR-RUN-*, FR-SAFE-001 | Dry-run lists every host-changing action. Warm-up excluded |
-| F-14 | Functional expectations (expected XDP return code) | M2 | Partial (T2.8: checked by the engine; the command in T2.9) | FR-RUN-009 | Mismatch → run `failed`, exit 4. Numbers are not compared |
+| F-12 | `bpf_test_run` adapter | M2 | Implemented (T1.4, T2.6; run for real in a VM; `netbench run` uses it since T2.9) | FR-RUN-* | Loads the object into a run-owned bpffs dir, runs samples, parses JSON, cleans up |
+| F-13 | `run` with dry-run, warm-up, samples, CPU pinning, timeouts | M2 | Implemented (T2.5, T2.8, T2.9; the command with the real backend is first run in a VM in T2.10) | FR-RUN-*, FR-SAFE-001 | Dry-run lists every host-changing action. Warm-up excluded |
+| F-14 | Functional expectations (expected XDP return code) | M2 | Implemented (T2.8, T2.9) | FR-RUN-009 | Mismatch → run `failed`, exit 4. Numbers are not compared |
 | F-15 | Statistics (median, IQR, CV, MAD, seeded bootstrap CI) | M3 | Implemented (T2.7, T3.1; verdicts use it from T3.4) | FR-CMP-005, FR-CMP-010 | Deterministic. Stdlib only |
 | F-16 | Baseline save/list/show | M3 | Implemented (T3.2) | FR-BASE-* | Baseline envelope JSON in `.netbench/baselines/` |
 | F-17 | Compatibility evaluation + `--allow-mismatch` | M3 | Implemented (T3.3, T3.5) | FR-CMP-002..003 | Critical mismatch → inconclusive unless allowed. Always shown |
@@ -43,7 +43,7 @@ that lands the feature.
 |---|---|---|---|---|
 | F-30 | Interleaved A/B mode (`netbench ab`) | M4 | Planned | Alternates baseline and candidate programs in one session to cancel drift. Best noise control for pull-request gating |
 | F-31 | CSV export | M4 | Implemented (T4.2) | Never replaces canonical JSON |
-| F-32 | `chown` outputs to `SUDO_UID`/`SUDO_GID` under sudo | M2 | Planned | Avoids root-owned files in the user's tree |
+| F-32 | `chown` outputs to `SUDO_UID`/`SUDO_GID` under sudo | M2 | Implemented for `run` (T2.9; its privileged test waits for a VM) | Avoids root-owned files in the user's tree |
 | F-33 | Lab mode: netns/veth topology manager | M5 | Planned | Owned, prefixed resources |
 | F-34 | System counter collectors (CPU, softirq, IRQ, interface stats) | M5 | Planned | Delta-based. Per-CPU |
 | F-35 | Lab traffic adapter (xdp-trafficgen / pktgen) + per-program bpf stats | M5 | Planned | Enabling bpf stats changes global state → opt-in + restore |

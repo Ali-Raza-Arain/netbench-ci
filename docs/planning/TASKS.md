@@ -260,7 +260,7 @@ for the owner.
 - **Acceptance:** FakeAdapter tests for the happy path, failure in each phase, SIGINT in each phase
   (result status, cleanup ran, exit code), and dry-run with zero side effects.
 
-### [ ] T2.9 `netbench run` command
+### [x] T2.9 `netbench run` command
 - **Depends:** T2.6, T2.8 · **Covers:** FR-CLI-002, FR-CLI-006, FR-CFG-009, F-32
 - **Do:** wire the options in [CLI_SPEC § 3.3](../design/CLI_SPEC.md#33-netbench-run). Add the
   text summary. Under sudo, chown outputs to `SUDO_UID`/`SUDO_GID`.

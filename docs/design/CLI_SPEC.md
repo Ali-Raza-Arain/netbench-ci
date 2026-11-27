@@ -2,9 +2,8 @@
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
-`validate` (T1.6), `schema` (T1.7), `baseline` (T3.2), `compare` (T3.5), `report` (T4.1, T4.2) and `cleanup --stale` (T4.6). Plan checks and rendering
-(T2.5) and the run engine (T2.8) exist inside the package, with no command using them yet. Everything else
-is planned.
+`validate` (T1.6), `schema` (T1.7), `run` (T2.9; `builtin:` scenarios in T2.10), `baseline` (T3.2), `compare` (T3.5),
+`report` (T4.1, T4.2) and `cleanup --stale` (T4.6). Everything else is planned.
 
 ## 1. Conventions
 
@@ -178,9 +177,10 @@ netbench run SCENARIO
 | Option | Meaning |
 |---|---|
 | `--dry-run` | Print plan only. No side effects. With `--json`, stdout holds one `netbench.plan` document ([RESULT_SCHEMA § Plan](RESULT_SCHEMA.md#plan)) |
-| `--output PATH` | Result path (default: `<workdir>/results/<scenario>-<ts>-<id8>.json`) |
+| `--output PATH` | Result path (default: `<workdir>/results/<scenario>-<ts>-<id8>.json`). Exit 2 if it is the scenario, the object or a packet file |
+| `--json` | Without `--dry-run`: stdout holds the `netbench.result`, the same document as the file, also for a run that failed or was interrupted. The plan and the summary go to stderr, so the plan is still shown before anything happens. A run refused before it has a result (exit 2 or 3) prints nothing on stdout |
 | `--samples/--warmup/--repeat/--cpu` | Override scenario `run.*` (recorded in result) |
-| `--label KEY=VALUE` | Attach metadata, e.g. `git_sha=abc123`, `branch=main`, `pr=42` |
+| `--label KEY=VALUE` | Attach metadata, e.g. `git_sha=abc123`, `branch=main`, `pr=42`. Split at the first `=`. No `=`, a key given twice, or a label that looks like a credential is exit 2, also with `--dry-run` |
 | `--record-hostname` | Include hostname in environment |
 | `--allow-live-interface` | Required (with the scenario flag) to attach to a pre-existing interface |
 | `--allow-sysctl` | Permit planned sysctl changes (restored afterwards) |
@@ -189,21 +189,42 @@ netbench run SCENARIO
 In the plan, an action shows its exact command when it has one, and `(needs --allow-sysctl)` when it
 is behind a flag. Control characters from a scenario are escaped, so no value can forge or hide a line.
 
-Text output (example):
+`run.argv_redacted` in the result is `["netbench", <arguments>]` however NetBench was started: never the
+interpreter's or the virtualenv's path, which can name a home directory.
+
+**Under sudo** (effective user root, `SUDO_UID` and `SUDO_GID` set to a user other than root), the run gives
+back to that user what it wrote: the run directory and everything in it, the saved result file, and every
+directory on the way to them that did not exist before the run. Children go before their parents.
+- Only in the user's tree: the deepest directory that existed before the run (links and `..` resolved)
+  must belong to that user. `--output /tmp/x.json` stays root's. A directory that was already there keeps
+  its owner.
+- Only what the run made: owned by root, a directory or a regular file with no other hard link. Never a
+  link, and never followed.
+- Through file descriptors, opened one level at a time without following links. A directory replaced
+  during the run is left alone and reported.
+- A failure is a warning that names the `sudo chown` command; the exit code stays (F-32, SECURITY_MODEL T9).
+
+Text output (example; the object path is shown resolved):
 ```
 NetBench CI 0.2.0 — run micro-xdp-parse-drop (backend bpf_test_run)
 Plan
   privileges  CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON (have: root)
-  create      bpffs dir /sys/fs/bpf/netbench-1a2b3c4d
-  exec        bpftool prog loadall bpf/build/xdp_parse_drop.bpf.o /sys/fs/bpf/netbench-1a2b3c4d type xdp
+  create      packet files in the run directory
+  create      bpffs dir /sys/fs/bpf/netbench-1a2b3c4d (mode 0700)
+  exec        bpftool prog loadall /work/repo/bpf/build/xdp_parse_drop.bpf.o /sys/fs/bpf/netbench-1a2b3c4d type xdp
   exec        bpftool -j prog run pinned /sys/fs/bpf/netbench-1a2b3c4d/xdp_parse_drop data_in <pkt> repeat 1000000  ×26
-  cleanup     remove /sys/fs/bpf/netbench-1a2b3c4d (and pins inside)
-Warm-up 3/3 · Measure 10/10
-  case udp-64      prog_ns_per_packet  median 18.0 ns  IQR 1.0  CV 2.1%  n=10  action XDP_DROP ✓
-  case udp-1500    prog_ns_per_packet  median 18.0 ns  IQR 0.0  CV 1.4%  n=10  action XDP_DROP ✓
+  cleanup     remove /sys/fs/bpf/netbench-1a2b3c4d and the pins in it
+Warm-up 6/6 · Measure 20/20
+  case udp-64    prog_ns_per_packet  median 18 ns  IQR 1 ns  CV 2.1%  n=10  action XDP_DROP ✓
+  case udp-1500  prog_ns_per_packet  median 18 ns  IQR 0 ns  CV 1.4%  n=10  action XDP_DROP ✓
 Cleanup ok (1 resource)
 Result .netbench/results/micro-xdp-parse-drop-20261030T101500Z-1a2b3c4d.json
 ```
+
+The `Warm-up · Measure` line counts the samples taken over all cases, after the run. Each case has one line
+per metric the scenario selected; a metric without numbers shows its status and reason instead. After an
+action: `✓` the expectation held, `✗ (expected …)` it did not, `not checked` the run stopped first, and the
+bare action when the packet has no expectation. Errors and warnings follow on stderr.
 
 Exit: 0 success · 2 invalid input · 3 environment/privilege · 4 backend failure or functional
 check failure · 6 cleanup failure · 130 interrupted · 70 internal error.

@@ -44,6 +44,7 @@ examples:
   netbench doctor --json
 """
 
+SCENARIO_HELP = "path of a scenario YAML file, or builtin:NAME for a scenario shipped with NetBench"
 
 VALIDATE_EPILOG = """\
 examples:
@@ -153,7 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=VALIDATE_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    validate.add_argument("scenario", metavar="SCENARIO", help="path of a scenario YAML file")
+    validate.add_argument("scenario", metavar="SCENARIO", help=SCENARIO_HELP)
     validate.add_argument("--json", action="store_true", help="print the result as JSON")
     _add_global_options(validate, suppress_defaults=True)
     validate.set_defaults(handler=_validate)
@@ -190,7 +191,7 @@ def _add_run_command(
         epilog=RUN_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    run.add_argument("scenario", metavar="SCENARIO", help="path of a scenario YAML file")
+    run.add_argument("scenario", metavar="SCENARIO", help=SCENARIO_HELP)
     run.add_argument(
         "--dry-run", action="store_true", help="print the plan only; changes nothing, needs no root"
     )
@@ -593,22 +594,27 @@ def _doctor(args: argparse.Namespace) -> int:
 
 
 def _load_scenario(name: str, overrides: "Overrides | None" = None) -> "LoadedScenario":
-    """Load a scenario named on the command line.
+    """Load a scenario named on the command line: a file path or ``builtin:<name>``.
 
     Raises:
-        InputError: exit 2: ``builtin:`` scenarios do not exist yet (T2.10).
-        ScenarioError: exit 2: the scenario is invalid.
+        ScenarioError: exit 2: the scenario is invalid, or no built-in scenario has that name.
+        HostEnvironmentError: exit 3: built-in scenarios cannot be used on this install or host.
     """
     from netbench_ci.adapters import registry  # lazy imports: pydantic is slow to import
     from netbench_ci.issues import printable
-    from netbench_ci.scenario import load_scenario
+    from netbench_ci.scenario import is_builtin, load_scenario, resolve_builtin
 
     source = printable(name)  # a file name need not be valid UTF-8
-    if source.startswith("builtin:"):
-        raise InputError(
-            "built-in scenarios are not available yet", hint="pass the path of a scenario file"
-        )
     backends = {backend: registry.get_adapter(backend).info for backend in registry.available()}
+    if is_builtin(name):
+        found = resolve_builtin(name)
+        return load_scenario(
+            found.path,
+            backends=backends,
+            overrides=overrides,
+            source=source,
+            builtin_root=found.root,
+        )
     return load_scenario(Path(name), backends=backends, overrides=overrides, source=source)
 
 

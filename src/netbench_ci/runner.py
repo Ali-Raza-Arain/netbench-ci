@@ -431,10 +431,13 @@ class _Identity:
         normalized = loaded.normalized
         program = None
         if normalized.program is not None and loaded.object_path is not None:
+            # A built-in object is recorded relative to _builtin/, never the install path
+            # (SCENARIO_SPEC § 6).
+            base = host.cwd() if loaded.builtin_root is None else loaded.builtin_root
             program = ResultProgram(
                 name=normalized.program.name,
                 type=normalized.program.type,
-                object_path=_safe_text(portable_path(loaded.object_path, host.cwd())),
+                object_path=_safe_text(portable_path(loaded.object_path, base)),
                 object_sha256=normalized.program.object_sha256,
             )
         info = prepared.adapter.info

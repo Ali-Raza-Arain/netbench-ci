@@ -12,15 +12,20 @@ Everything here is read-only. A scenario is fully validated before anything else
 4. A valid scenario is normalized (defaults filled, packet bytes built, sha256 of every packet
    and of the program object) and hashed (FR-CFG-007, RESULT_SCHEMA § Hashes).
 
-This module imports only ``packets`` and ``issues`` from NetBench. Backend metric lists are passed
-in, so it never imports ``adapters`` (ARCHITECTURE § 6).
+``builtin:<name>`` names a scenario shipped in the package (SCENARIO_SPEC § 6): ``resolve_builtin``
+finds its file, which then loads like any other.
+
+This module imports only ``packets``, ``issues`` and ``errors`` from NetBench. Backend metric
+lists are passed in, so it never imports ``adapters`` (ARCHITECTURE § 6).
 """
 
 import hashlib
 import json
 import re
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from importlib import resources
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -28,6 +33,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from netbench_ci import packets
+from netbench_ci.errors import HostEnvironmentError
 from netbench_ci.issues import DocumentError, Issue, dedupe_sorted, issue_from_pydantic, shown
 
 MAX_FILE_BYTES = 1024 * 1024
@@ -192,6 +198,115 @@ class LoadedScenario:
     comparability_sha256: str
     overrides: Overrides = field(default_factory=Overrides)
     warnings: tuple[str, ...] = ()
+    builtin_root: Path | None = None
+    """The ``_builtin`` directory of a built-in scenario: recorded paths are relative to it."""
+
+
+# --- built-in scenarios (SCENARIO_SPEC § 6) -----------------------------------------------------
+
+BUILTIN_PREFIX = "builtin:"
+BUILTIN_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+"""Checked with ``fullmatch`` before any path is built from the name."""
+_BUILTIN_NAME_RULE = (
+    "lowercase letters, digits and '-', starting with a letter or digit, at most 64"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class BuiltinScenario:
+    """A built-in scenario file and the ``_builtin`` directory it belongs to."""
+
+    path: Path
+    root: Path
+
+
+def is_builtin(argument: str) -> bool:
+    """Whether a ``SCENARIO`` argument names a built-in scenario (``builtin:<name>``)."""
+    return argument.startswith(BUILTIN_PREFIX)
+
+
+def packaged_builtin_root() -> Path | None:
+    """The package's ``_builtin`` directory, or None if the package is not a directory on disk."""
+    candidate = resources.files("netbench_ci") / "_builtin"
+    return candidate if isinstance(candidate, Path) else None
+
+
+def builtin_names(root: Path) -> list[str]:
+    """The built-in scenarios in ``root``: ``scenarios/<name>.yaml`` files with a valid name."""
+    try:
+        return sorted(
+            entry.stem
+            for entry in (root / "scenarios").iterdir()
+            if entry.suffix == ".yaml" and BUILTIN_NAME.fullmatch(entry.stem) and entry.is_file()
+        )
+    except OSError:  # missing, or no permission to look: nothing usable
+        return []
+
+
+def _is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:  # for example no permission to look: the data cannot be used either
+        return False
+
+
+def resolve_builtin(
+    argument: str, *, root: Path | None = None, byteorder: str | None = None
+) -> BuiltinScenario:
+    """Find the file of ``builtin:<name>`` (SCENARIO_SPEC § 6). Reads only a directory listing.
+
+    The checks run in this order: the name's pattern, the data directory, the byte order, and
+    whether the name is one of the files.
+
+    Args:
+        argument: ``builtin:<name>`` as given on the command line.
+        root: The ``_builtin`` directory (default: the one in the installed package).
+        byteorder: The host's byte order (default: ``sys.byteorder``).
+
+    Raises:
+        ScenarioError: exit 2: the name is malformed or unknown. The hint lists the available names.
+        HostEnvironmentError: exit 3: this install has no built-in data, or the host is big-endian
+            (the packaged objects are little-endian, ADR-0008).
+    """
+    name = argument.removeprefix(BUILTIN_PREFIX)
+    if root is None:
+        root = packaged_builtin_root()
+    installed = root is not None and _is_dir(root / "scenarios")
+    names = builtin_names(root) if root is not None else []
+    if not BUILTIN_NAME.fullmatch(name):
+        available = f"; available: {', '.join(names)}" if names else ""
+        raise ScenarioError(
+            argument,
+            [
+                Issue(
+                    "",
+                    f"{shown(name)} is not a valid built-in scenario name",
+                    f"names use {_BUILTIN_NAME_RULE}{available}",
+                )
+            ],
+        )
+    if root is None or not installed:
+        raise HostEnvironmentError(
+            "built-in scenarios are not installed: this NetBench has no packaged scenario data",
+            hint=f"in a source checkout, run make -C bpf and use scenarios/{name}.yaml",
+        )
+    if (sys.byteorder if byteorder is None else byteorder) == "big":
+        raise HostEnvironmentError(
+            "the built-in BPF objects are little-endian and this host is big-endian",
+            hint=f"build the samples from source (make -C bpf) and use scenarios/{name}.yaml",
+        )
+    if name not in names:
+        raise ScenarioError(
+            argument,
+            [
+                Issue(
+                    "",
+                    f"there is no built-in scenario named {shown(name)}",
+                    f"available: {', '.join(names) or 'none'}",
+                )
+            ],
+        )
+    return BuiltinScenario(path=root / "scenarios" / f"{name}.yaml", root=root)
 
 
 # --- loading ------------------------------------------------------------------------------------
@@ -203,6 +318,7 @@ def load_scenario(
     backends: Mapping[str, BackendLike],
     overrides: Overrides | None = None,
     source: str | None = None,
+    builtin_root: Path | None = None,
 ) -> LoadedScenario:
     """Load, validate and normalize a scenario file. Has no side effects.
 
@@ -211,6 +327,7 @@ def load_scenario(
         backends: Registered backends by name (``{name: AdapterInfo}``).
         overrides: CLI overrides, applied to ``run`` before validation.
         source: How the user named the file (default: ``str(path)``).
+        builtin_root: The ``_builtin`` directory, for a built-in scenario (``resolve_builtin``).
 
     Raises:
         ScenarioError: the file cannot be read or parsed, or the scenario is invalid.
@@ -226,7 +343,8 @@ def load_scenario(
     if issues:
         raise ScenarioError(source, dedupe_sorted(issues))
     scenario = Scenario.model_validate(doc)
-    return _normalize(scenario, path, backends[scenario.backend], overrides, source)
+    loaded = _normalize(scenario, path, backends[scenario.backend], overrides, source)
+    return replace(loaded, builtin_root=builtin_root)
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):

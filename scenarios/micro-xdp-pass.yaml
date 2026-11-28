@@ -1,0 +1,41 @@
+# Built-in scenario: netbench run builtin:micro-xdp-pass (SCENARIO_SPEC § 6).
+# In a source checkout: make -C bpf, then netbench run scenarios/micro-xdp-pass.yaml.
+# run.cpu is not set, since a CPU number may not exist on every host. Pin with --cpu N.
+schema_version: 1
+name: micro-xdp-pass
+description: Pass every packet. The cost of an XDP program that does nothing.
+backend: bpf_test_run
+
+program:
+  object: ../bpf/build/xdp_pass.bpf.o   # relative to this file
+  name: xdp_pass
+  type: xdp
+
+packets:
+  - name: udp-64
+    template: ipv4_udp
+    size: 64
+    expect_action: XDP_PASS
+  - name: udp-1500
+    template: ipv4_udp
+    size: 1500
+    expect_action: XDP_PASS
+
+run:
+  warmup_samples: 3
+  samples: 10
+  repeat: 1000000
+  sample_timeout_s: 30
+  order: round_robin
+
+metrics:
+  - prog_ns_per_packet
+
+thresholds:
+  default:
+    regression_pct: 5.0
+    regression_abs: 1.0
+
+noise:
+  max_cv_pct: 5.0
+  min_samples: 5

@@ -2,7 +2,8 @@
 
 Status: Draft v1. Implemented (T1.5) with Pydantic v2 models in `netbench_ci/scenario.py` using
 `model_config = ConfigDict(extra="forbid", frozen=True, strict=True)`: loading, validation,
-normalization and hashes. The `netbench validate` command is T1.6; `builtin:<name>` is T2.10.
+normalization and hashes. The `netbench validate` command is T1.6. `builtin:<name>` (§ 6) is
+implemented (T2.10); the wheel ships the built-in data from T4.7, so until then it exits 3.
 
 Types are strict: `samples: "10"` and `ttl: true` are errors, not converted. An integer is fine
 where a number is expected (`regression_pct: 5` is `5.0`).
@@ -247,7 +248,10 @@ sudo netbench run builtin:micro-xdp-pass
    Built-in files are ordinary v1 scenarios. There is no special syntax inside them.
 2. **Names.** The part after `builtin:` must match `^[a-z0-9][a-z0-9-]{0,63}$`. Check the pattern
    before building any path, so a name like `../x` never reaches the filesystem. A malformed or
-   unknown name → exit 2, and the message lists the available names.
+   unknown name → exit 2, and the message lists the available names. It is an invalid scenario
+   like any other, so `validate --json` reports it. The checks run in this order: the pattern,
+   the data directory (item 3), the byte order (item 4), then whether the name exists. A
+   malformed name is exit 2 even where built-ins cannot be used.
 3. **Location.** Resolve the directory with `importlib.resources.files("netbench_ci") / "_builtin"`.
    If that is not a real directory on disk (for example an editable install without the packaged
    data) → exit 3 with the hint: in a source checkout, run `make -C bpf` and use
@@ -261,3 +265,9 @@ sudo netbench run builtin:micro-xdp-pass
    `program.object_sha256` identify exactly what ran.
 6. **Everything else is unchanged.** Validation, normalization, hashes, CLI overrides and safety
    rules apply exactly as for a scenario file.
+7. **No `run.cpu`.** The built-in files do not pin a CPU: a CPU number may not exist on every
+   host. Pass `--cpu N` for stable numbers ([METHODOLOGY § 2](../engineering/BENCHMARK_METHODOLOGY.md#2-sources-of-noise-and-how-netbench-handles-them)).
+
+The built-in scenarios are `micro-xdp-pass`, `micro-xdp-drop` and `micro-xdp-parse-drop` (the
+§ 1 example without `run.cpu`). In a source checkout, run them as files after `make -C bpf`:
+`netbench validate scenarios/micro-xdp-pass.yaml`.

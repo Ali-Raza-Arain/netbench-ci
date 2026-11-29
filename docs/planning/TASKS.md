@@ -270,7 +270,7 @@ for the owner.
 ### [ ] T2.10 🔒 Built-in scenarios and privileged integration tests
 - **Depends:** T2.9 · **Covers:** FR-CFG-010
 - **Files:** `scenarios/micro-xdp-{pass,drop,parse-drop}.yaml`, `src/netbench_ci/scenario.py`,
-  `tests/unit/test_builtin_scenarios.py`, `tests/integration/test_bpf_test_run.py`
+  `tests/unit/test_builtin_scenarios.py`, `tests/integration/test_builtin_scenarios_privileged.py`
 - **Do:** add the scenarios and the `builtin:<name>` resolver from
   [SCENARIO_SPEC § 6](../design/SCENARIO_SPEC.md#6-built-in-scenarios). Unit-test the resolver
   against a fixture root: valid, malformed (`../x`), unknown, missing data directory, big-endian.

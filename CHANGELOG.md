@@ -33,7 +33,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   prints the `netbench.plan` document. With `--json`, a run prints the result on stdout and its text on stderr. Options:
   `--output`, `--samples`, `--warmup`, `--repeat`, `--cpu` (recorded in the result), `--label KEY=VALUE`,
   `--record-hostname`, `--allow-live-interface`, `--allow-sysctl`, `--yes`. Exit 0, 2, 3, 4, 6, 70 or 130. Under
-  `sudo`, what the run wrote in that user's own directories goes back to them. `builtin:` scenarios come later.
+  `sudo`, what the run wrote in that user's own directories goes back to them.
+- Built-in scenarios in `scenarios/`: `micro-xdp-pass`, `micro-xdp-drop` and `micro-xdp-parse-drop`. In a source
+  checkout, run them as files after `make -C bpf`. `validate` and `run` also take `builtin:<name>`, which checks the
+  name before touching the filesystem and lists the available names when it is wrong (exit 2). The package does not
+  ship the built-in data yet, so for now `builtin:` exits 3 with a hint to use the file.
 - `netbench cleanup --stale [--yes]`: lists pin dirs, network namespaces and veths with the names a run gives them, and
   removes them only with `--yes`, as root, and never while a run is in progress.
 - A scenario with several packets is compared per case, matched by name, and reports keep each case together. A case

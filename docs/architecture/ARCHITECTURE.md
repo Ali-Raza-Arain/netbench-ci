@@ -198,7 +198,7 @@ stats, results.models ──► (stdlib, pydantic only)
 results.io ──► results.models, issues, errors
 doctor, environment ──► results.models (plus fsread, toolversions, procs)
 safety ──► adapters.base, results.models, fsread, issues, errors
-scenario ──► packets, issues (+ stdlib, pydantic, yaml); backend metric lists are passed in
+scenario ──► packets, issues, errors (+ stdlib, pydantic, yaml); backend metric lists are passed in
 issues ──► errors
 ```
 

@@ -35,7 +35,7 @@ that lands the feature.
 | F-20 | `report` text + Markdown (GitHub step summary) | M4 | Implemented (T4.1) | FR-RPT-001..002 | Renders only from canonical JSON |
 | F-21 | Project CI (lint, types, tests, build, BPF build, privileged smoke) | M0/M4 | Planned | NFR-MNT-005 | Green on every push |
 | F-22 | User CI guide + example workflows | M4 | Planned | FR-CI-004 | Self-hosted runner example with trust guidance |
-| F-23 | Built-in scenarios by name (`builtin:<name>`) | M2/M4 | Planned | FR-CFG-010 | After `pip install`, `netbench validate builtin:micro-xdp-pass` passes without root |
+| F-23 | Built-in scenarios by name (`builtin:<name>`) | M2/M4 | Partial (T2.10: scenarios and resolver; the wheel ships them in T4.7) | FR-CFG-010 | After `pip install`, `netbench validate builtin:micro-xdp-pass` passes without root |
 
 ## 2. Should
 

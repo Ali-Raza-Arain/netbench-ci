@@ -2,7 +2,7 @@
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
-`validate` (T1.6), `schema` (T1.7), `run` (T2.9; `builtin:` scenarios in T2.10), `baseline` (T3.2), `compare` (T3.5),
+`validate` (T1.6), `schema` (T1.7), `run` (T2.9), `builtin:` scenarios (T2.10; packaged in T4.7), `baseline` (T3.2), `compare` (T3.5),
 `report` (T4.1, T4.2) and `cleanup --stale` (T4.6). Everything else is planned.
 
 ## 1. Conventions
@@ -146,8 +146,9 @@ scenarios/micro-xdp-parse-drop.yaml: valid
 Warnings (for example `run.samples` below `noise.min_samples`) go to stderr as `warning: …`.
 With `--json`, stdout holds one `netbench.validation` document
 ([RESULT_SCHEMA § Validation report](RESULT_SCHEMA.md#validation-report)) for a valid **and** an
-invalid scenario; an invalid one carries the errors and still exits 2. `builtin:<name>` is not
-available until T2.10 and exits 2.
+invalid scenario; an invalid one carries the errors and still exits 2. A malformed or unknown
+`builtin:<name>` is such an invalid scenario. Built-ins that cannot be used on this install or
+host exit 3 ([SCENARIO_SPEC § 6](SCENARIO_SPEC.md#6-built-in-scenarios)).
 
 A scenario or result file may be hostile. Each error text escapes non-printable characters and stops
 at 500 characters. The text output lists the first 100 errors and how many more there are; `--json`

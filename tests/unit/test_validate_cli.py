@@ -129,12 +129,6 @@ def test_warnings_go_to_stderr(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert "warning: run.samples is 3, below noise.min_samples (5)" in err
 
 
-def test_builtin_names_are_not_available_yet(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["validate", "builtin:micro-xdp-pass"]) == 2
-    err = capsys.readouterr().err
-    assert "built-in scenarios are not available yet" in err
-
-
 def test_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["validate", str(tmp_path / "nope.yaml")]) == 2
     assert "cannot read" in capsys.readouterr().err

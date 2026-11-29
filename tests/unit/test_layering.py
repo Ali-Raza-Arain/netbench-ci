@@ -71,8 +71,9 @@ def test_report_computes_nothing_again() -> None:
         assert internal_modules(path) <= allowed
 
 
-def test_scenario_imports_only_packets_and_issues() -> None:
-    assert internal_modules(SRC / "scenario.py") <= {"netbench_ci.packets", "netbench_ci.issues"}
+def test_scenario_imports_only_packets_issues_and_errors() -> None:
+    allowed = {"netbench_ci.packets", "netbench_ci.issues", "netbench_ci.errors"}
+    assert internal_modules(SRC / "scenario.py") <= allowed
 
 
 def test_resources_stays_a_light_leaf() -> None:

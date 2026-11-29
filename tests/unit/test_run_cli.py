@@ -16,7 +16,7 @@ import pytest
 from helpers.fake_adapter import FakeAdapter
 from helpers.run_host import FS, RUN_ID, fake_host
 
-from netbench_ci import __version__, cli, runner
+from netbench_ci import __version__, cli, runner, scenario
 from netbench_ci.adapters import registry
 from netbench_ci.adapters.base import MeasuredValue, PlannedAction, RunPlan
 from netbench_ci.errors import HostEnvironmentError
@@ -377,10 +377,26 @@ def test_an_invalid_scenario_is_exit_2_with_nothing_on_stdout(
     assert "run.samples" in err
 
 
-def test_builtin_scenarios_are_not_available_yet(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["run", "builtin:micro-xdp-pass", "--dry-run"]) == 2
+def test_a_builtin_scenario_is_recorded_without_the_install_path(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Covers: FR-CFG-010 (SCENARIO_SPEC § 6 item 5)
+    root = bench.path / "site-packages" / "netbench_ci" / "_builtin"
+    (root / "scenarios").mkdir(parents=True)
+    (root / "bpf/build").mkdir(parents=True)
+    (root / "bpf/build/x.bpf.o").write_bytes(b"\x7fELF" + b"\0" * 16)
+    program = "program:\n  object: ../bpf/build/x.bpf.o\n  name: p\n"
+    (root / "scenarios/fake-run.yaml").write_text(SCENARIO + program, encoding="utf-8")
+    monkeypatch.setattr(scenario, "packaged_builtin_root", lambda: root)
 
-    assert "built-in scenarios are not available yet" in capsys.readouterr().err
+    assert cli.main(["run", "builtin:fake-run"]) == 0
+
+    result = bench.result()
+    assert result.scenario.file == "builtin:fake-run"
+    assert result.program is not None
+    assert result.program.object_path == "bpf/build/x.bpf.o"
+    (path,) = bench.results()
+    assert str(root.parent) not in path.read_text(encoding="utf-8")
 
 
 def test_a_non_number_override_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:

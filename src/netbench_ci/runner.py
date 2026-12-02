@@ -3,6 +3,9 @@
 ``prepare`` only reads: it is all a dry run does. ``execute`` refuses whatever it must before its
 first side effect. After that it always cleans up and always writes a result, whatever happens in
 between (FR-RUN-010, NFR-REL-002).
+
+``prepare_ab`` and ``execute_ab`` do the same for two runs of one scenario with two program objects,
+in one session, their samples interleaved in ABBA order (FR-AB-001, BENCHMARK_METHODOLOGY § 6).
 """
 
 import logging
@@ -11,9 +14,10 @@ import os
 import re
 import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Literal, NamedTuple, cast
 
@@ -46,6 +50,7 @@ from netbench_ci.resources import (
     SignalState,
     cleanup_error,
     final_exit_code,
+    short_prefix,
     signal_policy,
 )
 from netbench_ci.results.io import check_writable, default_result_path, save_document
@@ -103,6 +108,9 @@ _RUN_FAILING_STATUSES = ("invalid", "error")
 _ADAPTER_EXIT_CODES = (ExitCode.BACKEND_FAILURE, ExitCode.ENVIRONMENT)
 _PHASE_NAMES = {"warmup": "warm-up", "measure": "measurement"}
 _BUG_HINT = "this is a bug in NetBench CI; please report it"
+AB_SIDES = ("a", "b")
+"""How ``netbench ab`` names its two runs, in setup order."""
+_RUN_ID_ATTEMPTS = 3
 
 
 def _set_affinity(cpus: set[int]) -> None:
@@ -187,6 +195,16 @@ class RunOutcome:
     unexpected: BaseException | None
 
 
+@dataclass(frozen=True, slots=True)
+class PreparedAb:
+    """Two checked plans for one session (``netbench ab``), and what they need together."""
+
+    a: PreparedRun
+    b: PreparedRun
+    plan: RunPlan
+    privileges: PlanPrivileges
+
+
 def redact_argv(argv: Sequence[str]) -> list[str]:
     """``argv`` for the result: any argument that looks like a credential becomes ``***``."""
     return ["***" if _SECRET_ARGUMENT.search(arg) else printable(arg) for arg in argv]
@@ -236,6 +254,43 @@ def prepare(scenario: LoadedScenario, adapter: Adapter, host: Host | None = None
     )
 
 
+def prepare_ab(
+    a: LoadedScenario,
+    b: LoadedScenario,
+    adapters: tuple[Adapter, Adapter],
+    host: Host | None = None,
+) -> PreparedAb:
+    """Prepare both runs of ``netbench ab``. Changes nothing, like ``prepare``.
+
+    ``a`` and ``b`` are one scenario loaded with two program objects: everything that makes results
+    comparable must be the same.
+
+    Raises:
+        HostEnvironmentError: as ``prepare``.
+        ValueError: a bug: ``a`` and ``b`` differ in more than the object.
+    """
+    host = Host() if host is None else host
+    if a.comparability_sha256 != b.comparability_sha256 or a.normalized.run != b.normalized.run:
+        raise ValueError("an A/B session needs one scenario with two objects")
+    side_a = prepare(a, adapters[0], host)
+    side_b = prepare(b, adapters[1], host)
+    for _ in range(_RUN_ID_ATTEMPTS):
+        # Resource names start with the run id, so two runs that share a prefix would collide.
+        if short_prefix(side_b.run_id) != short_prefix(side_a.run_id):
+            break
+        side_b = prepare(b, adapters[1], host)
+    else:
+        raise ValueError(f"no distinct run id after {_RUN_ID_ATTEMPTS} attempts")
+    required = side_a.plan.required_capabilities | side_b.plan.required_capabilities
+    return PreparedAb(
+        a=side_a,
+        b=side_b,
+        plan=RunPlan(actions=side_a.plan.actions + side_b.plan.actions,
+                     required_capabilities=required),
+        privileges=read_privileges(required, host.root),
+    )  # fmt: skip
+
+
 def execute(
     prepared: PreparedRun, options: RunOptions | None = None, host: Host | None = None
 ) -> RunOutcome:
@@ -248,7 +303,34 @@ def execute(
     """
     options = RunOptions() if options is None else options
     host = Host() if host is None else host
-    scenario = prepared.scenario
+    (outcome,) = _execute((prepared,), prepared.plan, prepared.privileges, options, host)
+    return outcome
+
+
+def execute_ab(
+    prepared: PreparedAb, options: RunOptions | None = None, host: Host | None = None
+) -> tuple[RunOutcome, RunOutcome]:
+    """Run both plans in one session, samples in ABBA order. Writes two results, A's and B's.
+
+    Both go to the default result paths: ``options.output`` must be None. Raises as ``execute``.
+    """
+    options = RunOptions() if options is None else options
+    host = Host() if host is None else host
+    if options.output is not None:
+        raise ValueError("an A/B session writes two results: options.output must be None")
+    a, b = _execute((prepared.a, prepared.b), prepared.plan, prepared.privileges, options, host)
+    return a, b
+
+
+def _execute(
+    sides: Sequence[PreparedRun],
+    plan: RunPlan,
+    privileges: PlanPrivileges,
+    options: RunOptions,
+    host: Host,
+) -> list[RunOutcome]:
+    """One session: one run, or the two runs of an A/B session. An outcome for each, in order."""
+    scenario = sides[0].scenario
     check_labels(options.labels)
     check_workdir(options.workdir, euid=host.euid(), environ=host.environ)
     # The file name needs the start time, which must not include waiting for an answer below.
@@ -257,47 +339,91 @@ def execute(
     with _pinned(cpu, host):
         # Last of the refusals: nobody should answer a question and then be refused anyway.
         authorize(
-            prepared.plan,
-            prepared.privileges,
+            plan,
+            privileges,
             options.grants,
             scenario_allows_live_interface=scenario.normalized.safety.allow_live_interface,
             ask=options.ask,
         )
         started_at = format_timestamp(host.clock())
-        path = options.output or default_result_path(
-            options.workdir, scenario.normalized.name, started_at, prepared.run_id
-        )
-        identity = _Identity.of(prepared, host)
+        paths = [
+            options.output
+            or default_result_path(
+                options.workdir, side.scenario.normalized.name, started_at, side.run_id
+            )
+            for side in sides
+        ]
+        identities = [_Identity.of(side, host) for side in sides]
         environment = collect(host.sources, pinned_cpu=cpu, record_hostname=options.record_hostname)
         owner = sudo_owner(euid=host.euid(), environ=host.environ)
         # Seen before the run writes anything: what exists now is not the run's to give away.
-        places = (destination(options.workdir / "runs"), destination(path.parent))
-        run_dir = _created_run_dir(options.workdir, prepared.run_id)
-        tracker = ResourceTracker(prepared.run_id)
-        with run_id_context(prepared.run_id), signal_policy(tracker) as signals:
-            context = RunContext(
-                run_id=prepared.run_id,
-                run_dir=run_dir,
-                tracker=tracker,
-                procs=host.procs,
-                fs_root=host.root,
-            )
-            measurement = _Measurement(prepared, context, host, options.workdir, signals)
+        places = (destination(options.workdir / "runs"), destination(paths[0].parent))
+        run_dirs = [_created_run_dir(options.workdir, side.run_id) for side in sides]
+        trackers = [ResourceTracker(side.run_id) for side in sides]
+        # Two runs log their own id in their own steps (_Measurement.attempt).
+        tagged: AbstractContextManager[None] = (
+            run_id_context(sides[0].run_id) if len(sides) == 1 else nullcontext()
+        )
+        with tagged, signal_policy(trackers) as signals:
+            measurements = [
+                _Measurement(
+                    side,
+                    RunContext(
+                        run_id=side.run_id,
+                        run_dir=run_dir,
+                        tracker=tracker,
+                        procs=host.procs,
+                        fs_root=host.root,
+                    ),
+                    host,
+                    options.workdir,
+                    signals,
+                )
+                for side, run_dir, tracker in zip(sides, run_dirs, trackers, strict=True)
+            ]
             try:
-                measurement.run()
+                _drive(measurements)
             finally:
-                outcomes = tracker.cleanup_all()
+                outcomes = _cleanup_all(sides, trackers)
             environment = _writable(_with_end_snapshot(environment, host, cpu))
-            outcome = _finish(
-                prepared, options, host, path, identity, measurement, environment,
-                started_at, outcomes, tracker, signals,
-            )  # fmt: skip
+            finished = [
+                _finish(
+                    side,
+                    options,
+                    host,
+                    path,
+                    identity,
+                    measurement,
+                    environment,
+                    started_at,
+                    side_outcomes,
+                    tracker,
+                    signals,
+                )
+                for side, path, identity, measurement, side_outcomes, tracker in zip(
+                    sides, paths, identities, measurements, outcomes, trackers, strict=True
+                )
+            ]
             if owner is not None:
-                targets: list[tuple[Destination, list[str]]] = [(places[0], [run_dir.name])]
-                if outcome.result_path is not None:
-                    targets.append((places[1], [outcome.result_path.name]))
+                targets: list[tuple[Destination, list[str]]] = [
+                    (places[0], [run_dir.name for run_dir in run_dirs])
+                ]
+                saved = [each.result_path.name for each in finished if each.result_path is not None]
+                if saved:
+                    targets.append((places[1], saved))
                 _give_back(owner, targets, options.workdir, host)
-            return outcome
+            return finished
+
+
+def _cleanup_all(
+    sides: Sequence[PreparedRun], trackers: Sequence[ResourceTracker]
+) -> list[list[CleanupOutcome]]:
+    """Clean up the last run set up first (LIFO across the session). Never raises."""
+    outcomes: list[list[CleanupOutcome]] = [[] for _ in trackers]
+    for index in reversed(range(len(trackers))):
+        with run_id_context(sides[index].run_id):
+            outcomes[index] = trackers[index].cleanup_all()
+    return outcomes
 
 
 def check_labels(labels: Mapping[str, str]) -> None:
@@ -557,13 +683,81 @@ def _sample_order(
         yield index, "warmup" if index < warmup else "measure", case
 
 
+def _turns(sides: int, index: int, warmup: int) -> tuple[int, ...]:
+    """Which run takes sample ``index`` first: ABBA blocks (BENCHMARK_METHODOLOGY § 6).
+
+    Warm-up and measurement each start with A B, so the measured samples form whole ABBA blocks
+    whatever the number of warm-up samples.
+    """
+    if sides == 1:
+        return (0,)
+    position = index if index < warmup else index - warmup
+    return (0, 1) if position % 2 == 0 else (1, 0)
+
+
+def _stopped_by(name: str, cause: _Stop) -> _Stop:
+    """Why a run that did nothing wrong stopped: the other run of its A/B session did."""
+    if cause.status == "interrupted":
+        return replace(cause, unexpected=None)
+    return _Stop(
+        "failed",
+        cause.code,
+        RunError(
+            type="PartnerFailed",
+            message=f"stopped because run {name} failed: {cause.error.message}",
+            hint=cause.error.hint,
+        ),
+    )
+
+
+def _drive(measurements: Sequence["_Measurement"]) -> None:
+    """Set up, sample and tear down every run. Nothing an adapter throws leaves this.
+
+    One run, or the two runs of an A/B session, sample by sample in ABBA order. The first failure
+    stops them all: a comparison needs both, so more samples would only cost time.
+    """
+
+    def stopped() -> bool:
+        return any(measurement.stop is not None for measurement in measurements)
+
+    started: list[_Measurement] = []
+    for measurement in measurements:
+        started.append(measurement)
+        measurement.attempt(measurement.setup)
+        if measurement.stop is not None:
+            break
+    if not stopped():
+        run = measurements[0].scenario.normalized.run
+        order = _sample_order(
+            list(measurements[0].taken), run.warmup_samples, run.samples, run.order
+        )
+        for index, phase, case in order:
+            for side in _turns(len(measurements), index, run.warmup_samples):
+                measurement = measurements[side]
+                measurement.attempt(partial(measurement.sample, index, phase, case))
+                if measurement.stop is not None:
+                    break
+            if stopped():
+                break
+    for measurement in reversed(started):  # never the teardown of a run that was not set up
+        measurement.attempt_teardown()
+    for measurement in measurements:
+        measurement.note_interrupt()
+    stops = [(AB_SIDES[n], m.stop) for n, m in enumerate(measurements) if m.stop is not None]
+    if stops and len(measurements) > 1:
+        name, cause = stops[0]
+        for measurement in measurements:
+            if measurement.stop is None:
+                measurement.stop = _stopped_by(name, cause)
+
+
 def _wanted(spec: MetricSpec, selected: Sequence[str]) -> bool:
     """The scenario selects primary metrics. Derived and informational ones always come along."""
     return spec.derived or spec.direction == "informational" or spec.name in selected
 
 
 class _Measurement:
-    """Setup, samples and teardown. Notes why it stopped instead of raising, so the rest runs."""
+    """Setup, samples and teardown of one run. Notes why it stopped instead of raising."""
 
     def __init__(
         self,
@@ -587,46 +781,59 @@ class _Measurement:
         self.taken: dict[str, list[_Taken]] = {packet.name: [] for packet in normalized.packets}
         self.stop: _Stop | None = None
 
-    def run(self) -> None:
-        """Take the measurement. Nothing an adapter throws leaves this: cleanup comes next."""
-        self._attempt(self._setup_and_sample)
-        self._phase = "teardown"
-        self._attempt(self._teardown)
-        if self._signals.interrupted and self.stop is None:  # after the last sample, no raise
-            self.stop = _interrupted(self._phase, self._signals)
+    @property
+    def scenario(self) -> LoadedScenario:
+        """The scenario this run measures."""
+        return self._prepared.scenario
 
-    def _attempt(self, step: Callable[[], None]) -> None:
-        try:
-            step()
-        except KeyboardInterrupt:
-            self.stop = _merged(self.stop, _interrupted(self._phase, self._signals))
-        except BaseException as err:  # also SystemExit: a resource may exist, so clean it up
-            logger.debug("%s stopped the run", type(err).__name__, exc_info=True)
-            self.stop = _merged(self.stop, _from_exception(err))
+    def attempt(self, step: Callable[[], None]) -> None:
+        """Run one step. What it throws becomes ``stop``: cleanup and the result come next."""
+        with run_id_context(self._context.run_id):
+            try:
+                step()
+            except KeyboardInterrupt:
+                self.stop = _merged(self.stop, _interrupted(self._phase, self._signals))
+            except BaseException as err:  # also SystemExit: a resource may exist, so clean it up
+                logger.debug("%s stopped the run", type(err).__name__, exc_info=True)
+                self.stop = _merged(self.stop, _from_exception(err))
 
-    def _setup_and_sample(self) -> None:
-        scenario = self._prepared.scenario
-        adapter = self._prepared.adapter
-        run = scenario.normalized.run
+    def setup(self) -> None:
+        """Create the run's resources."""
         with self._signals.stoppable():
             self._raise_if_interrupted()
-            adapter.setup(scenario, self._context)
-        order = _sample_order(list(self.taken), run.warmup_samples, run.samples, run.order)
-        for index, phase, case in order:
-            self._phase = _PHASE_NAMES[phase]
-            started_at = format_timestamp(self._host.clock())
-            with self._signals.stoppable():
-                self._raise_if_interrupted()
-                outcome = adapter.run_sample(scenario, self._context, index, phase, case)
-            problem = self._record(index, phase, case, started_at, outcome)
-            if problem is not None:
-                # A failed run cannot be compared, so more samples would only cost time.
-                raise BackendError(f"sample {index} of case {case} failed: {problem}")
+            self._prepared.adapter.setup(self.scenario, self._context)
 
-    def _teardown(self) -> None:
-        # No check first: a run that was stopped still needs its teardown.
+    def sample(self, index: int, phase: str, case: str) -> None:
+        """Take one sample of one case.
+
+        Raises:
+            BackendError: the sample failed. A failed run cannot be compared.
+        """
+        self._phase = _PHASE_NAMES[phase]
+        started_at = format_timestamp(self._host.clock())
         with self._signals.stoppable():
-            self._prepared.adapter.teardown(self._context)
+            self._raise_if_interrupted()
+            outcome = self._prepared.adapter.run_sample(
+                self.scenario, self._context, index, phase, case
+            )
+        problem = self._record(index, phase, case, started_at, outcome)
+        if problem is not None:
+            raise BackendError(f"sample {index} of case {case} failed: {problem}")
+
+    def attempt_teardown(self) -> None:
+        """The adapter's teardown. No check first: a run that was stopped still needs it."""
+        self._phase = "teardown"
+
+        def teardown() -> None:
+            with self._signals.stoppable():
+                self._prepared.adapter.teardown(self._context)
+
+        self.attempt(teardown)
+
+    def note_interrupt(self) -> None:
+        """A signal after the last adapter call raised nothing: the run still stopped for it."""
+        if self._signals.interrupted and self.stop is None:
+            self.stop = _interrupted(self._phase, self._signals)
 
     def _raise_if_interrupted(self) -> None:
         """Stop for a signal that landed before this block, where it only got counted.

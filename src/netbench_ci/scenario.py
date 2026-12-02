@@ -319,6 +319,7 @@ def load_scenario(
     overrides: Overrides | None = None,
     source: str | None = None,
     builtin_root: Path | None = None,
+    program_object: Path | None = None,
 ) -> LoadedScenario:
     """Load, validate and normalize a scenario file. Has no side effects.
 
@@ -328,23 +329,38 @@ def load_scenario(
         overrides: CLI overrides, applied to ``run`` before validation.
         source: How the user named the file (default: ``str(path)``).
         builtin_root: The ``_builtin`` directory, for a built-in scenario (``resolve_builtin``).
+        program_object: An object file named on the command line (``netbench ab --a``), in place
+            of ``program.object``. Relative to the working directory, and recorded as given.
 
     Raises:
-        ScenarioError: the file cannot be read or parsed, or the scenario is invalid.
+        ScenarioError: the file cannot be read or parsed, or the scenario is invalid, or it has no
+            ``program`` section to put ``program_object`` in.
     """
     source = str(path) if source is None else source
     overrides = overrides or Overrides()
     doc = _read_document(path, source)
+    object_dir = path.parent
+    if program_object is not None:
+        program = doc.get("program")
+        if not isinstance(program, dict):
+            raise ScenarioError(
+                source,
+                [Issue("program", "required: this command replaces program.object, so the "
+                       "scenario must name the program")],
+            )  # fmt: skip
+        doc["program"] = {**program, "object": str(program_object)}
+        object_dir = Path.cwd()
     run_overrides = {key: value for key, value in asdict(overrides).items() if value is not None}
     if run_overrides:
         run = doc.get("run")
         doc["run"] = {**(run if isinstance(run, dict) else {}), **run_overrides}
-    issues = _structural_issues(doc) + _semantic_issues(doc, path.parent, backends)
+    issues = _structural_issues(doc) + _semantic_issues(doc, path.parent, backends, object_dir)
     if issues:
         raise ScenarioError(source, dedupe_sorted(issues))
     scenario = Scenario.model_validate(doc)
-    loaded = _normalize(scenario, path, backends[scenario.backend], overrides, source)
-    return replace(loaded, builtin_root=builtin_root)
+    loaded = _normalize(scenario, path, backends[scenario.backend], overrides, source, object_dir)
+    # An object from the command line is not under _builtin/, so it is recorded like any CLI path.
+    return replace(loaded, builtin_root=builtin_root if program_object is None else None)
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
@@ -497,7 +513,10 @@ def _primary_metrics(info: BackendLike) -> list[str]:
 
 
 def _semantic_issues(
-    doc: Mapping[str, Any], base_dir: Path, backends: Mapping[str, BackendLike]
+    doc: Mapping[str, Any],
+    base_dir: Path,
+    backends: Mapping[str, BackendLike],
+    object_dir: Path,
 ) -> list[Issue]:
     issues: list[Issue] = []
     version = doc.get("schema_version")
@@ -527,7 +546,7 @@ def _semantic_issues(
 
     program = doc.get("program")
     if isinstance(program, dict) and isinstance(program.get("object"), str) and program["object"]:
-        issues += _object_issues(program["object"], base_dir)
+        issues += _object_issues(program["object"], object_dir)
 
     packet_list = doc.get("packets")
     if isinstance(packet_list, list):
@@ -712,13 +731,18 @@ def compute_hashes(normalized: NormalizedScenario) -> tuple[str, str]:
 
 
 def _normalize(
-    scenario: Scenario, path: Path, info: BackendLike, overrides: Overrides, source: str
+    scenario: Scenario,
+    path: Path,
+    info: BackendLike,
+    overrides: Overrides,
+    source: str,
+    object_dir: Path,
 ) -> LoadedScenario:
     base_dir = path.parent
     program = None
     object_path = None
     if scenario.program is not None:
-        object_path = _resolve(scenario.program.object, base_dir)
+        object_path = _resolve(scenario.program.object, object_dir)
         program = NormalizedProgram(
             **scenario.program.model_dump(), object_sha256=_sha256(object_path.read_bytes())
         )

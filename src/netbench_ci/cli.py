@@ -59,6 +59,13 @@ examples:
   sudo netbench run my-scenario.yaml --samples 20 --cpu 2 --output current.json --json
 """
 
+AB_EPILOG = """\
+examples:
+  netbench ab my-scenario.yaml --a base/xdp_prog.bpf.o --b xdp_prog.bpf.o --dry-run
+  sudo netbench ab my-scenario.yaml --a base/xdp_prog.bpf.o --b xdp_prog.bpf.o --cpu 2
+  sudo netbench ab my-scenario.yaml --a old.o --b new.o --pairs 20 --output comparison.json
+"""
+
 SCHEMA_EPILOG = """\
 examples:
   netbench schema result
@@ -173,6 +180,7 @@ def build_parser() -> argparse.ArgumentParser:
     schema.set_defaults(handler=_schema)
     _add_baseline_commands(commands)
     _add_compare_command(commands)
+    _add_ab_command(commands)
     _add_report_command(commands)
     _add_cleanup_command(commands)
     return parser
@@ -206,38 +214,49 @@ def _add_run_command(
         action="store_true",
         help="print the result as JSON (with --dry-run, the plan); text goes to stderr",
     )
+    run.add_argument(
+        "--samples",
+        dest="samples",
+        type=int,
+        metavar="N",
+        help="override run.samples: measured samples per case",
+    )
+    _add_session_options(run, result="the result")
+    _add_global_options(run, suppress_defaults=True)
+    run.set_defaults(handler=_run)
+
+
+def _add_session_options(parser: argparse.ArgumentParser, *, result: str) -> None:
+    """The options ``run`` and ``ab`` share: overrides, labels and grants (CLI_SPEC § 3.3)."""
     for flag, dest, what in (
-        ("--samples", "samples", "run.samples: measured samples per case"),
         ("--warmup", "warmup_samples", "run.warmup_samples: warm-up samples per case"),
         ("--repeat", "repeat", "run.repeat: packets per sample"),
         ("--cpu", "cpu", "run.cpu: the CPU to pin the run to"),
     ):
-        run.add_argument(flag, dest=dest, type=int, metavar="N", help=f"override {what}")
-    run.add_argument(
+        parser.add_argument(flag, dest=dest, type=int, metavar="N", help=f"override {what}")
+    parser.add_argument(
         "--label",
         action="append",
         default=[],
         metavar="KEY=VALUE",
-        help="attach metadata to the result, e.g. git_sha=abc123 (repeatable)",
+        help=f"attach metadata to {result}, e.g. git_sha=abc123 (repeatable)",
     )
-    run.add_argument(
-        "--record-hostname", action="store_true", help="record this host's name in the result"
+    parser.add_argument(
+        "--record-hostname", action="store_true", help=f"record this host's name in {result}"
     )
-    run.add_argument(
+    parser.add_argument(
         "--allow-live-interface",
         action="store_true",
         help="allow attaching to an existing interface (the scenario must allow it too)",
     )
-    run.add_argument(
+    parser.add_argument(
         "--allow-sysctl", action="store_true", help="allow planned sysctl changes (restored after)"
     )
-    run.add_argument(
+    parser.add_argument(
         "--yes",
         action="store_true",
         help="confirm the plan without asking; never replaces an --allow-* flag",
     )
-    _add_global_options(run, suppress_defaults=True)
-    run.set_defaults(handler=_run)
 
 
 def _add_baseline_commands(
@@ -313,31 +332,80 @@ def _add_compare_command(
     compare.add_argument(
         "--current", required=True, type=Path, metavar="PATH", help="the result to judge"
     )
-    compare.add_argument(
+    _add_comparison_options(compare)
+    compare.add_argument("--json", action="store_true", help="print the comparison as JSON")
+    _add_global_options(compare, suppress_defaults=True)
+    compare.set_defaults(handler=_compare)
+
+
+def _add_comparison_options(parser: argparse.ArgumentParser) -> None:
+    """The options ``compare`` and ``ab`` share (CLI_SPEC § 3.5)."""
+    parser.add_argument(
         "--allow-mismatch",
         action="append",
         default=[],
         metavar="FIELD",
         help="accept a difference in this field, e.g. kernel.release; it stays reported",
     )
-    compare.add_argument(
+    parser.add_argument(
         "--threshold",
         action="append",
         default=[],
         metavar="METRIC=PCT[:ABS]",
         help="override a metric's regression threshold, or default's",
     )
-    compare.add_argument(
+    parser.add_argument(
         "--allow-inconclusive",
         action="store_true",
         help="exit 0, with a warning, when the result is inconclusive",
     )
-    compare.add_argument(
+    parser.add_argument(
         "--output", type=Path, metavar="PATH", help="also write the comparison JSON to PATH"
     )
-    compare.add_argument("--json", action="store_true", help="print the comparison as JSON")
-    _add_global_options(compare, suppress_defaults=True)
-    compare.set_defaults(handler=_compare)
+
+
+def _add_ab_command(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    ab = commands.add_parser(
+        "ab",
+        help="run two builds of a program interleaved (ABBA) and compare them",
+        description="Run one scenario with two program objects in one session, samples in ABBA "
+        "order so drift affects both alike, save both results and compare B against A. "
+        "--dry-run prints both plans: it changes nothing and needs no root. Exit 0 pass or "
+        "improvement, 1 regression, 2 invalid input, 3 environment or privileges, 4 backend "
+        "failure or failed check, 5 inconclusive, 6 cleanup failure, 130 interrupted.",
+        epilog=AB_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ab.add_argument("scenario", metavar="SCENARIO", help=SCENARIO_HELP)
+    ab.add_argument(
+        "--a", required=True, type=Path, metavar="OBJ_A", help="the baseline object file (A)"
+    )
+    ab.add_argument(
+        "--b", required=True, type=Path, metavar="OBJ_B", help="the candidate object file (B)"
+    )
+    ab.add_argument(
+        "--pairs",
+        dest="samples",
+        type=int,
+        metavar="N",
+        help="measured samples per case for each object (overrides run.samples)",
+    )
+    ab.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print both plans only; changes nothing, needs no root",
+    )
+    ab.add_argument(
+        "--json",
+        action="store_true",
+        help="print the comparison as JSON (with --dry-run, both plans); text goes to stderr",
+    )
+    _add_session_options(ab, result="both results")
+    _add_comparison_options(ab)
+    _add_global_options(ab, suppress_defaults=True)
+    ab.set_defaults(handler=_ab)
 
 
 def _add_report_command(
@@ -593,8 +661,12 @@ def _doctor(args: argparse.Namespace) -> int:
     return report.exit_code
 
 
-def _load_scenario(name: str, overrides: "Overrides | None" = None) -> "LoadedScenario":
+def _load_scenario(
+    name: str, overrides: "Overrides | None" = None, program_object: Path | None = None
+) -> "LoadedScenario":
     """Load a scenario named on the command line: a file path or ``builtin:<name>``.
+
+    ``program_object`` replaces ``program.object`` (``netbench ab --a/--b``).
 
     Raises:
         ScenarioError: exit 2: the scenario is invalid, or no built-in scenario has that name.
@@ -614,8 +686,15 @@ def _load_scenario(name: str, overrides: "Overrides | None" = None) -> "LoadedSc
             overrides=overrides,
             source=source,
             builtin_root=found.root,
+            program_object=program_object,
         )
-    return load_scenario(Path(name), backends=backends, overrides=overrides, source=source)
+    return load_scenario(
+        Path(name),
+        backends=backends,
+        overrides=overrides,
+        source=source,
+        program_object=program_object,
+    )
 
 
 def _validate(args: argparse.Namespace) -> int:
@@ -765,9 +844,17 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _after_run(
-    args: argparse.Namespace, loaded: "LoadedScenario", outcome: "RunOutcome", shown: set[str]
+    args: argparse.Namespace,
+    loaded: "LoadedScenario",
+    outcome: "RunOutcome",
+    shown: set[str],
+    *,
+    print_result: bool = True,
 ) -> int:
-    """Show how the run ended. The result is saved already, so nothing here may hide its code."""
+    """Show how the run ended. The result is saved already, so nothing here may hide its code.
+
+    With ``--json``, the summary goes to stderr and, if ``print_result``, the result to stdout.
+    """
     from netbench_ci.issues import short_and_printable  # lazy imports: pydantic is slow to import
     from netbench_ci.report.run_text import render_summary
 
@@ -784,7 +871,8 @@ def _after_run(
     codes = [outcome.exit_code]
     if args.json:
         _print_err_block(summary)
-        codes.append(_code_of_step(lambda: _print_json(result.to_json())))
+        if print_result:
+            codes.append(_code_of_step(lambda: _print_json(result.to_json())))
     else:
         codes.append(_code_of_step(lambda: _print_out(summary)))
     for warning in result.warnings:
@@ -799,6 +887,147 @@ def _after_run(
     for error in (outcome.cleanup_error, outcome.save_error):
         if error is not None:
             _print_error(error.message, error.hint)
+    return most_severe(codes)
+
+
+def _ab(args: argparse.Namespace) -> int:
+    """Run A and B interleaved, save both results, compare B with A (CLI_SPEC § 3.8)."""
+    from netbench_ci import runner, safety  # lazy imports: pydantic is slow to import
+    from netbench_ci.adapters import registry
+    from netbench_ci.compare.comparison import check_comparison_options
+    from netbench_ci.issues import printable
+    from netbench_ci.report.run_text import render_header
+    from netbench_ci.results.io import check_writable
+    from netbench_ci.scenario import Overrides
+
+    labels = _parse_labels(args.label)
+    runner.check_labels(labels)
+    for flag, path in (("--a", args.a), ("--b", args.b)):
+        if not path.is_file():
+            raise InputError(
+                f"{flag} {printable(str(path))}: no such file",
+                hint="build both objects first, for example with make -C bpf",
+            )
+    overrides = Overrides(
+        samples=args.samples, warmup_samples=args.warmup_samples, repeat=args.repeat, cpu=args.cpu
+    )
+    sides = (
+        _load_scenario(args.scenario, overrides, program_object=args.a),
+        _load_scenario(args.scenario, overrides, program_object=args.b),
+    )
+    normalized = sides[0].normalized
+    adapters = (registry.get_adapter(normalized.backend), registry.get_adapter(normalized.backend))
+    # A typo must fail now, not after the whole session.
+    check_comparison_options(
+        {
+            spec.name
+            for spec in adapters[0].info.metrics
+            if spec.name in normalized.metrics
+            and not spec.derived
+            and spec.direction != "informational"
+        },
+        set(normalized.thresholds),
+        allow_mismatch=args.allow_mismatch,
+        written_thresholds=args.threshold,
+    )
+    if args.output is not None:
+        if _is_one_of(args.output, *_inputs_of(sides[0]), *_inputs_of(sides[1])):
+            raise InputError(
+                f"--output {printable(str(args.output))} is a file the scenario reads",
+                hint="choose another path, so the input is not overwritten",
+            )
+        check_writable(args.output)
+    host = runner.Host.of_this_process()
+    prepared = runner.prepare_ab(sides[0], sides[1], adapters, host)
+    shown: list[str] = []
+    for warning in [
+        *sides[0].warnings,
+        *(warning.message for side in (prepared.a, prepared.b) for warning in side.warnings),
+    ]:
+        if warning not in shown:
+            shown.append(warning)
+            logger.warning("%s", warning)
+    reports = (prepared.a.report, prepared.b.report)
+    if args.dry_run and args.json:
+        _print_json(
+            json.dumps([json.loads(report.to_json()) for report in reports], indent=2,
+                       ensure_ascii=False)
+        )  # fmt: skip
+        return ExitCode.OK
+    plan = render_header(reports[0]) + "".join(
+        f"\nRun {name}: {printable(str(path))}\n" + safety.render_plan_text(report)
+        for name, path, report in zip(runner.AB_SIDES, (args.a, args.b), reports, strict=True)
+    )
+    if args.dry_run:
+        _print_out(plan)
+        return ExitCode.OK
+    show = _print_err_block if args.json else _print_out
+    show(plan)
+    options = runner.RunOptions(
+        workdir=args.workdir,
+        labels=labels,
+        argv=["netbench", *args.arguments],
+        record_hostname=args.record_hostname,
+        grants=safety.Grants(
+            allow_sysctl=args.allow_sysctl,
+            allow_live_interface=args.allow_live_interface,
+            yes=args.yes,
+        ),
+        ask=safety.prompter(sys.stdin, sys.stderr, os.environ),
+    )
+    outcomes = runner.execute_ab(prepared, options, host)
+    codes: list[ExitCode] = []
+    for name, loaded, outcome in zip(runner.AB_SIDES, sides, outcomes, strict=True):
+        show(f"\nRun {name}:")
+        codes.append(ExitCode(_after_run(args, loaded, outcome, set(shown), print_result=False)))
+    return most_severe([*codes, _compare_ab(args, outcomes)])
+
+
+def _compare_ab(args: argparse.Namespace, outcomes: "tuple[RunOutcome, RunOutcome]") -> ExitCode:
+    """Compare B with A when both runs succeeded. The verdict's exit code, as ``compare``."""
+    from netbench_ci.compare.comparison import compare_results  # lazy imports: pydantic
+    from netbench_ci.issues import printable
+    from netbench_ci.report.text import render_comparison
+    from netbench_ci.results.io import save_document
+    from netbench_ci.runner import AB_SIDES
+    from netbench_ci.workspace import portable_from_here
+
+    failed = [
+        name
+        for name, outcome in zip(AB_SIDES, outcomes, strict=True)
+        if outcome.result.run.status != "success"
+    ]
+    if failed:
+        _print_err(f"No comparison: run {' and '.join(failed)} did not succeed.")
+        return ExitCode.OK  # the runs' own codes say why
+
+    def ref(name: str, outcome: "RunOutcome") -> str:
+        if outcome.result_path is None:
+            return f"run {name} {outcome.result.run.id} (not saved)"
+        return printable(portable_from_here(outcome.result_path))
+
+    comparison = compare_results(
+        outcomes[0].result,
+        outcomes[1].result,
+        baseline_ref=ref("a", outcomes[0]),
+        current_ref=ref("b", outcomes[1]),
+        allow_mismatch=args.allow_mismatch,
+        thresholds=args.threshold,
+        allow_inconclusive=args.allow_inconclusive,
+    )
+    for warning in comparison.warnings:
+        logger.warning("%s", warning.message)
+
+    def show() -> None:
+        if args.json:
+            _print_json(comparison.to_json())
+        else:
+            verbose = args.verbose > 0
+            _print_out("\n" + render_comparison(comparison, verbose=verbose, samples=verbose))
+
+    codes = [ExitCode(comparison.exit_code), _code_of_step(show)]
+    if args.output is not None:
+        codes.append(_code_of_step(lambda: save_document(comparison, args.output)))
     return most_severe(codes)
 
 

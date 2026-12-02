@@ -5,7 +5,7 @@ It receives results and returns a document. ``cli`` reads the files and shows th
 
 import math
 import re
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence, Set
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import cast
@@ -112,22 +112,7 @@ def _thresholds(
         for name, threshold in current.scenario.normalized["thresholds"].items()
     }
     overrides = dict(_parse_threshold(text) for text in written)
-    known = _gating_names(baseline, current)
-    names = ", ".join(sorted(known)[:_MAX_NAMES_SHOWN])
-    for text in written:
-        name = text.partition("=")[0]
-        if name == _DEFAULT:
-            if known <= thresholds.keys():
-                raise InputError(
-                    f"--threshold {shown(text)}: every metric that gates has its own threshold, "
-                    "so this would change nothing",
-                    hint=short_and_printable(f"name the metric: {names}", _MAX_HINT),
-                )
-        elif name not in known:
-            raise InputError(
-                f"--threshold {shown(text)}: no metric of that name gates this comparison",
-                hint=short_and_printable(f"use {_DEFAULT} or one of: {names}", _MAX_HINT),
-            )
+    _check_threshold_names(written, _gating_names(baseline, current), thresholds.keys())
     for name in sorted(overrides, key=lambda name: name != _DEFAULT):
         override = overrides[name]
         start = thresholds.get(name) or thresholds[_DEFAULT]
@@ -139,6 +124,58 @@ def _thresholds(
             improvement_pct=start.improvement_pct,
         )
     return thresholds
+
+
+def _check_threshold_names(written: Sequence[str], known: Set[str], own: Set[str]) -> None:
+    """Refuse a ``--threshold`` that would look like a gate and be none.
+
+    Args:
+        written: the values of ``--threshold``.
+        known: the metrics that gate.
+        own: the metrics with a threshold of their own (and ``default``).
+
+    Raises:
+        InputError: exit 2.
+    """
+    names = ", ".join(sorted(known)[:_MAX_NAMES_SHOWN])
+    for text in written:
+        name = text.partition("=")[0]
+        if name == _DEFAULT:
+            if known <= own:
+                raise InputError(
+                    f"--threshold {shown(text)}: every metric that gates has its own threshold, "
+                    "so this would change nothing",
+                    hint=short_and_printable(f"name the metric: {names}", _MAX_HINT),
+                )
+        elif name not in known:
+            raise InputError(
+                f"--threshold {shown(text)}: no metric of that name gates this comparison",
+                hint=short_and_printable(f"use {_DEFAULT} or one of: {names}", _MAX_HINT),
+            )
+
+
+def check_comparison_options(
+    gating: Set[str],
+    thresholds: Set[str],
+    *,
+    allow_mismatch: Sequence[str] = (),
+    written_thresholds: Sequence[str] = (),
+) -> None:
+    """Refuse, before any result exists, what ``compare_results`` would refuse (``netbench ab``).
+
+    Args:
+        gating: the metrics that will gate: the scenario's selected primary metrics.
+        thresholds: the metrics the scenario gives a threshold of their own, and ``default``.
+        allow_mismatch: the values of ``--allow-mismatch``.
+        written_thresholds: the values of ``--threshold``.
+
+    Raises:
+        InputError: exit 2.
+    """
+    allowed_names(allow_mismatch)
+    for text in written_thresholds:
+        _parse_threshold(text)
+    _check_threshold_names(written_thresholds, gating, thresholds)
 
 
 def _side(result: Result, ref: str) -> ComparisonSide:

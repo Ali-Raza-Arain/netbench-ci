@@ -197,9 +197,13 @@ class SignalState:
 
 @contextmanager
 def signal_policy(
-    tracker: ResourceTracker, signals: Iterable[int] = (signal.SIGINT, signal.SIGTERM)
+    tracker: ResourceTracker | Sequence[ResourceTracker],
+    signals: Iterable[int] = (signal.SIGINT, signal.SIGTERM),
 ) -> Generator[SignalState, None, None]:
     """Apply FR-SAFE-005 inside the block. SIGINT and SIGTERM count together.
+
+    ``tracker`` can be several, for runs that share one session (``netbench ab``). A third signal
+    aborts the cleanup of all of them.
 
     - First: stops the run: raises ``KeyboardInterrupt`` inside ``SignalState.stoppable``. Anywhere
       else it is only counted, and the run stops at its next check of ``interrupted``.
@@ -214,6 +218,7 @@ def signal_policy(
 
     The caller runs ``tracker.cleanup_all()`` inside the block, so cleanup stays protected.
     """
+    trackers = (tracker,) if isinstance(tracker, ResourceTracker) else tuple(tracker)
     state = SignalState()
 
     def handler(signum: int, frame: FrameType | None) -> None:
@@ -223,7 +228,7 @@ def signal_policy(
         if count == 1:
             state.first_signal = name
             signal.setitimer(signal.ITIMER_REAL, _WAKE_INTERVAL_SECONDS, _WAKE_INTERVAL_SECONDS)
-            if tracker.cleanup_started:
+            if any(each.cleanup_started for each in trackers):
                 _log_in_handler(
                     logging.WARNING, "received %s during cleanup: cleanup continues", name
                 )
@@ -240,7 +245,8 @@ def signal_policy(
         _log_in_handler(
             logging.ERROR, "received %s a third time: aborting cleanup, resources may remain", name
         )
-        tracker.abort()
+        for each in trackers:
+            each.abort()
 
     previous_alarm = signal.signal(signal.SIGALRM, lambda *_: None)
     previous = {signum: signal.signal(signum, handler) for signum in signals}

@@ -351,6 +351,8 @@ for the owner.
 - **Depends:** T2.8, T3.4 · **Covers:** FR-AB-001
 - **Acceptance:** ABBA ordering verified with FakeAdapter. 🔒 Privileged: `parse_drop` vs
   `parse_drop_slow` gives regression.
+- **State (2026-12-04):** FakeAdapter part done (`tests/unit/test_ab.py`). 🔒 part open: needs a VM, and
+  the slow program's function name (STATUS question 13); `tests/integration/test_ab_privileged.py`.
 
 ### [ ] T4.4 Project CI: BPF build and privileged smoke
 - **Depends:** T2.10 · **Files:** `.github/workflows/{bpf,privileged-smoke}.yml`

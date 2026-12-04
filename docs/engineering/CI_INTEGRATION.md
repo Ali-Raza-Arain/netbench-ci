@@ -92,8 +92,9 @@ jobs:
         with: { name: netbench, path: .netbench/ }
 ```
 
-Until `netbench ab` exists, run the base scenario, then the head scenario, back to back in the
-same job, and `netbench compare` them.
+Without `netbench ab`, run the base scenario, then the head scenario, back to back in the same
+job, and `netbench compare` them. `netbench ab` is implemented, but not yet run on a real kernel
+(T4.3), and this workflow has not been run yet (T4.5).
 
 ### B.3 Stored-baseline flow (main branch history)
 - On every push to `main`: `netbench run …` → `netbench baseline save … --name main-<runner>` →

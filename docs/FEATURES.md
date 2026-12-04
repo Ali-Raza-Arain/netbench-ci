@@ -41,7 +41,7 @@ that lands the feature.
 
 | ID | Feature | Milestone | Status | Notes |
 |---|---|---|---|---|
-| F-30 | Interleaved A/B mode (`netbench ab`) | M4 | Planned | Alternates baseline and candidate programs in one session to cancel drift. Best noise control for pull-request gating |
+| F-30 | Interleaved A/B mode (`netbench ab`) | M4 | Partial (T4.3: done with a fake backend; real-kernel check pending) | Alternates baseline and candidate programs in one session to cancel drift. Best noise control for pull-request gating |
 | F-31 | CSV export | M4 | Implemented (T4.2) | Never replaces canonical JSON |
 | F-32 | `chown` outputs to `SUDO_UID`/`SUDO_GID` under sudo | M2 | Implemented for `run` (T2.9; its privileged test waits for a VM) | Avoids root-owned files in the user's tree |
 | F-33 | Lab mode: netns/veth topology manager | M5 | Planned | Owned, prefixed resources |

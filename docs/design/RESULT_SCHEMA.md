@@ -120,6 +120,7 @@ Field notes:
 - `run.status`: `success` | `failed` | `interrupted`. `failed`/`interrupted` carry
   `error: {type, message, hint}` and a non-zero `exit_code`. `success` has no `error` and exit code 0,
   or 6 when it measured fine but cleanup failed. A `success` has at least one case and no failed check.
+  `error.type` `PartnerFailed`: a run of `netbench ab` that was stopped because the other run failed.
 - `run.argv_redacted`: anything that looks like a credential (matches
   `(?i)(token|secret|passw(or)?d|pass|pwd|key|auth|credential)=`) is replaced with `***`. A label that
   matches is refused before the run, so `labels` never holds one (FR-RUN-011).

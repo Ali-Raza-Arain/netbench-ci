@@ -187,11 +187,14 @@ Comparing against a stored baseline mixes the code change with everything else t
 (thermal state, background load, kernel updates). Interleaving removes most of that:
 
 - Load both programs (A = base commit build, B = head commit build) in one session.
-- Run samples in ABBA blocks (A B B A, A B B A, …) so linear drift affects both equally.
-- Compare with the same rule (§ 4.2). Compatibility is trivially satisfied (same session).
+- Run samples in ABBA blocks (A B B A, A B B A, …) so linear drift affects both equally. The
+  blocks are per sample of each case; warm-up and measurement each start a new block, so an even
+  number of measured samples gives whole blocks.
+- Compare with the same rule (§ 4.2). Compatibility is trivially satisfied (same session, one
+  environment snapshot).
 
-This is `netbench ab` (F-30). Until it exists, run baseline and current back to back on the same
-runner in the same job, never days apart.
+This is `netbench ab` (F-30, CLI_SPEC § 3.8). Without it, run baseline and current back to back
+on the same runner in the same job, never days apart.
 
 ## 7. Host preparation (manual)
 

@@ -119,7 +119,7 @@ netbench-ci/
 | `packets` | Build packet bytes from templates with correct checksums | Use external libraries (no scapy) |
 | `safety` | Check effective capabilities (`CapEff`), opt-in flags, plan sanity | Prompt for sudo |
 | `resources` | Track created resources with cleanup callables. LIFO teardown. Signal handlers. Record outcomes | Remove anything it did not register |
-| `runner` | Orchestrate a run (§ 5). Assemble the `Result` | Parse tool output (adapters do) |
+| `runner` | Orchestrate a run (§ 5), or the two interleaved runs of `netbench ab`. Assemble the `Result` | Parse tool output (adapters do) |
 | `adapters/*` | Backend specifics: plan, probe, setup, run one sample, parse, teardown | Compute aggregates or verdicts |
 | `stats` | Pure functions over `list[float]` | Do I/O |
 | `results` | Models, JSON Schema, atomic I/O, version policy | Contain business rules beyond validation |

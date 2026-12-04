@@ -38,6 +38,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   checkout, run them as files after `make -C bpf`. `validate` and `run` also take `builtin:<name>`, which checks the
   name before touching the filesystem and lists the available names when it is wrong (exit 2). The package does not
   ship the built-in data yet, so for now `builtin:` exits 3 with a hint to use the file.
+- `netbench ab SCENARIO --a OBJ_A --b OBJ_B`: runs one scenario with two program objects in one session, samples in
+  ABBA order so drift affects both alike, saves both results and compares B with A. `--pairs N` sets the samples per
+  object; `--warmup`, `--repeat`, `--cpu`, labels, grants, `--dry-run`, `--json` and the comparison options work as in
+  `run` and `compare`. The comparison is written with `--output`. When one run fails, both stop, and the other says
+  why. Not yet run on a real kernel.
 - `netbench cleanup --stale [--yes]`: lists pin dirs, network namespaces and veths with the names a run gives them, and
   removes them only with `--yes`, as root, and never while a run is in progress.
 - A scenario with several packets is compared per case, matched by name, and reports keep each case together. A case

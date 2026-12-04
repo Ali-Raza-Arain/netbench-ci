@@ -173,7 +173,8 @@ direction, plus the noise and CI conditions in BENCHMARK_METHODOLOGY § 4.
 
 Details of the normalized scenario:
 - Paths (`program.object`, `packets[].file`) stay **as written** (relative to the scenario file),
-  so `config_sha256` does not depend on where the files are checked out. The resolved paths are
+  so `config_sha256` does not depend on where the files are checked out. `netbench ab --a/--b`
+  replaces `program.object` with the path given, relative to the working directory (CLI_SPEC § 3.8). The resolved paths are
   used to run, never stored here.
 - Template packets get their `size` and every `fields` default. File packets get `size` = the
   file's length and empty `fields`.

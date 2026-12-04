@@ -3,7 +3,7 @@
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
 `validate` (T1.6), `schema` (T1.7), `run` (T2.9), `builtin:` scenarios (T2.10; packaged in T4.7), `baseline` (T3.2), `compare` (T3.5),
-`report` (T4.1, T4.2) and `cleanup --stale` (T4.6). Everything else is planned.
+`report` (T4.1, T4.2), `cleanup --stale` (T4.6) and `ab` (T4.3; not yet run on a real kernel). Everything else is planned.
 
 ## 1. Conventions
 
@@ -369,10 +369,39 @@ NetBench loads a file (RESULT_SCHEMA § 6).
 
 ### 3.8 `netbench ab` *(Should, M4)*
 ```
-netbench ab SCENARIO --a OBJ_A --b OBJ_B [--pairs N] [--output PATH] [comparison options]
+netbench ab SCENARIO --a OBJ_A --b OBJ_B [--pairs N] [--warmup N] [--repeat N] [--cpu N]
+            [--dry-run] [--json] [--output PATH] [--label KEY=VALUE]... [--record-hostname]
+            [--allow-live-interface] [--allow-sysctl] [--yes]
+            [--allow-mismatch FIELD]... [--threshold METRIC=PCT[:ABS]]... [--allow-inconclusive]
 ```
-Runs A and B in ABBA order in one session (same environment, setup once per object) and writes a
-comparison directly. Exit codes as `compare`.
+Runs one scenario with two program objects in one session, samples in ABBA order, saves both results and compares B
+(current) with A (baseline), as `compare` does (BENCHMARK_METHODOLOGY § 6).
+
+- **Objects.** `--a` and `--b` replace the scenario's `program.object`, which is not read. They are relative to the
+  working directory, and the result's `scenario.normalized.program.object` holds them as given. The scenario must have
+  a `program` section. A missing file is exit 2, naming the flag. `--a` and `--b` may be the same file: an A/A run.
+- **Order.** Setup A, setup B. Then, for each sample of each case (in `run.order`), both objects: A B for the first,
+  B A for the second, and so on, so each case gets A B B A blocks. Warm-up and measurement each start with A B.
+  Teardown and cleanup run B, then A.
+- **`--pairs N`**: measured samples per case for each object. It is the `--samples` override, recorded as
+  `run.overrides.samples` in both results. Default: `run.samples`. `--warmup`, `--repeat` and `--cpu` as in `run`.
+- **One session.** One plan check and one confirmation for both plans, one CPU pin, one environment snapshot shared
+  by both results.
+- **Files.** Two ordinary results, A's and B's, at the default result paths (`--output` is not theirs). The
+  comparison is written only with `--output`, like `compare`; its `baseline.ref` and `current.ref` are the result
+  paths.
+- **When a run fails.** The first failure stops both runs. The failing run keeps its error. The other is `failed` too,
+  with the same exit code and error type `PartnerFailed` ("stopped because run a failed: …"), or `interrupted` if
+  the cause was a signal. Both results are still written. There is no comparison unless both runs succeed.
+- **Before anything runs**: labels, `--threshold` and `--allow-mismatch` are checked against the scenario (exit 2),
+  so a typo does not cost a whole session.
+- **Output.** Text: both plans, each under `Run a: OBJ_A` / `Run b: OBJ_B`, both run summaries, then the comparison as
+  `compare` prints it. `--json`: stdout holds only the comparison document, or nothing when there is none; the rest
+  goes to stderr. `--dry-run` prints both plans and changes nothing; with `--json` it prints one JSON array holding
+  the two `netbench.plan` documents.
+
+Exit: as `compare` (0, 1, 5) when both runs succeed. Otherwise the most severe run code (2, 3, 4, 6, 70, 130). The
+precedence in § Exit codes decides between them; writing `--output` can add 3.
 
 ### 3.9 `netbench cleanup --stale` *(Should)*
 ```

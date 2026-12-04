@@ -746,3 +746,31 @@ def test_a_process_exits_6_and_prints_leftovers_after_three_signals(signum: int)
     assert f"sudo rm -rf {PIN_DIR}" in err
     assert "sudo ip netns del nb1a2b3cg" in err
     assert "Traceback" not in err
+
+
+def test_one_policy_covers_several_trackers_and_a_third_signal_aborts_them_all() -> None:
+    # netbench ab: two runs, two trackers, one session (FR-AB-001 with FR-SAFE-005).
+    other_id = "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f"
+    calls: list[str] = []
+    first = ResourceTracker(RUN_ID)
+    first.register(pin_dir("a", calls))
+    second = ResourceTracker(other_id)
+    second.register(
+        Resource(  # type: ignore[arg-type]
+            "bpffs_pin_dir",
+            "/sys/fs/bpf/netbench-9f8e7d6c",
+            lambda: (calls.append("b"), send(), send())[0] or "removed",
+            "sudo rm -rf /sys/fs/bpf/netbench-9f8e7d6c",
+        )
+    )
+
+    with signal_policy([first, second]) as signals:
+        with pytest.raises(KeyboardInterrupt), signals.stoppable():
+            send()
+        later = second.cleanup_all()  # the second and third signal land in here
+        earlier = first.cleanup_all()
+
+    assert calls == ["b"]  # the first tracker was aborted too: its resource was not attempted
+    assert first.aborted and second.aborted
+    assert [o.status for o in later + earlier] == ["failed", "failed"]
+    assert final_exit_code(ExitCode.OK, signals, first) == ExitCode.CLEANUP_FAILED

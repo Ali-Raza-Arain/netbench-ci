@@ -226,9 +226,29 @@ def is_builtin(argument: str) -> bool:
 
 
 def packaged_builtin_root() -> Path | None:
-    """The package's ``_builtin`` directory, or None if the package is not a directory on disk."""
-    candidate = resources.files("netbench_ci") / "_builtin"
-    return candidate if isinstance(candidate, Path) else None
+    """Where the built-in data is: see ``builtin_root_for``. None if the package is not on disk."""
+    package = resources.files("netbench_ci")
+    return builtin_root_for(package) if isinstance(package, Path) else None
+
+
+def builtin_root_for(package: Path) -> Path:
+    """The ``_builtin`` directory of the package at ``package``, as a wheel installs it.
+
+    A package that runs from a source checkout (``src/netbench_ci`` next to ``pyproject.toml`` and
+    ``scenarios/``, as an editable install does) has no ``_builtin``. The checkout's root has the
+    same layout, so it is used instead, always current (SCENARIO_SPEC § 6).
+    """
+    packaged = package / "_builtin"
+    if _is_dir(packaged):
+        return packaged
+    checkout = package.parent.parent
+    if (
+        package.parent.name == "src"
+        and _is_file(checkout / "pyproject.toml")
+        and _is_dir(checkout / "scenarios")
+    ):
+        return checkout
+    return packaged
 
 
 def builtin_names(root: Path) -> list[str]:
@@ -241,6 +261,13 @@ def builtin_names(root: Path) -> list[str]:
         )
     except OSError:  # missing, or no permission to look: nothing usable
         return []
+
+
+def _is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
 
 
 def _is_dir(path: Path) -> bool:

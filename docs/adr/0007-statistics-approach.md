@@ -1,6 +1,6 @@
 # ADR-0007: Statistics: robust summaries, noise gating, seeded bootstrap
 
-- **Status:** Accepted (owner, 2026-10-30)
+- **Status:** Accepted (owner, 2026-10-30); amended (owner, 2026-12-05)
 - **Date:** 2026-10-30
 - **Related:** BENCHMARK_METHODOLOGY § 4, FR-CMP-*
 
@@ -27,3 +27,17 @@ Fixed seed `20261030`, B = 2000.
   (host prep, A/B interleaving).
 - Revisit if A/A validation shows a false-positive rate above 5%, or sensitivity below 95% on
   the reference host.
+
+## Amendment 2026-12-05 (owner): resolution floor for the CV gate
+- **Found:** in a VM, `netbench ab` of a 5 ns program against a 60 ns build of it was `inconclusive`, not a
+  regression (Δ +1100 %, CI [+1080 %, +1120 %]). The fast side's values were `[5,5,5,5,6,5,5,5,5,5]` ns: a CV of
+  6.2 %, over the 5 % limit. The kernel reports `BPF_PROG_TEST_RUN` time in whole ns, so one tick is 20 % of a 5 ns
+  program. The CV gate could never pass for programs of a few ns, however stable.
+- **Decision:** a side is too noisy only when its CV is over `max_cv_pct` **and** its stdev is more than the
+  metric's resolution. The adapter declares each metric's resolution (`MetricSpec.resolution`; 1 ns for
+  `prog_ns_per_packet`), the result records it per metric (`metrics[].resolution`), and `compare` uses the larger of
+  the two sides. Options not taken: a lower CV limit per scenario (pushes the problem to every user), a larger
+  `repeat` (the kernel truncates the average, so the step stays 1 ns), MAD instead of stdev (0 for most such runs,
+  so it would hide real noise too).
+- **Consequence:** real noise is still caught: a spread larger than one step still trips the gate. A result
+  without a resolution (an older file, or a metric with none) is judged by the CV alone, as before.

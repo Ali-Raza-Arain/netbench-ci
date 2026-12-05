@@ -96,6 +96,11 @@ Decision, in order. The first match wins:
    (they cancel out to mean 0) → `inconclusive` (too noisy, or noise cannot be judged). An all-zero
    side has no noise and goes on to the next rules: a throughput that collapsed to 0 must still be a
    `regression`, not hidden as `inconclusive`.
+   **Resolution floor** (ADR-0007, amended 2026-12-05): a side over `max_cv_pct` is still not too noisy
+   when its stdev is at most the metric's `resolution`, the larger of the two sides' (RESULT_SCHEMA). A
+   spread of one step of the source is all the source can show, not noise: the kernel reports
+   `prog_ns_per_packet` in whole ns, so on a 5 ns program a single 6 among nine 5s is a CV of 6.2 %. With
+   no resolution on either side the CV alone decides. The reason then names the stdev and the resolution.
 5. `median(b) = 0` → `inconclusive` (relative change undefined). Also numbers too extreme to compute with.
 6. `worse` and `|Δ%| ≥ regression_pct` and `|Δ| ≥ regression_abs`:
    - CI lies entirely on the worse side of 0 → **`regression`**

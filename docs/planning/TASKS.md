@@ -39,14 +39,15 @@ for the owner.
 - **Acceptance:** `netbench --version` prints the pyproject version. `python -m netbench_ci --version`
   matches. Tests call `main([...])` and assert return codes.
 
-### [ ] T0.4 Project CI workflow
+### [x] T0.4 Project CI workflow
 - **Depends:** T0.2 · **Covers:** NFR-MNT-005, NFR-SEC-005
 - **Files:** `.github/workflows/ci.yml`
 - **Do:** follow [CI_INTEGRATION § A.1](../engineering/CI_INTEGRATION.md#a1-ciyml-every-push-and-pull-request-github-hosted-unprivileged).
 - **Acceptance:** workflow green on push. It fails if `shell=True` is introduced (verify once
   with a throwaway commit).
 - Progress 2026-10-30: workflow written and verified locally (actionlint, zizmor, matrix
-  3.11–3.13, throwaway `shell=True` check). Open until the owner pushes and it runs green.
+  3.11–3.13, throwaway `shell=True` check). Green on GitHub, reported by the owner 2026-12-05
+  (commit a3dcfef, including the `make wheel-check` build job).
 
 ### [x] T0.5 Exit codes and error hierarchy
 - Done 2026-10-30: `ExitCode` + `most_severe()` (CLI_SPEC precedence), `NetbenchError` tree,
@@ -168,7 +169,7 @@ for the owner.
 
 ## M2 — First vertical slice: micro benchmark
 
-### [ ] T2.1 Sample XDP programs and build
+### [x] T2.1 Sample XDP programs and build
 - **Depends:** none (ADR-0008 accepted) · **Covers:** F-08
 - **Files:** `bpf/Makefile`, `bpf/*.bpf.c`, `bpf/xdp_parse.h`, `bpf/LICENSE`, `README.md`,
   `.github/workflows/bpf.yml`
@@ -268,7 +269,7 @@ for the owner.
 - **Acceptance:** CLI tests with FakeAdapter for each exit code. `--json` purity. `--dry-run` as
   non-root prints the plan and exits 0, without stopping at the backend probe (ADR-0010).
 
-### [ ] T2.10 🔒 Built-in scenarios and privileged integration tests
+### [x] T2.10 🔒 Built-in scenarios and privileged integration tests
 - **Depends:** T2.9 · **Covers:** FR-CFG-010
 - **Files:** `scenarios/micro-xdp-{pass,drop,parse-drop}.yaml`, `src/netbench_ci/scenario.py`,
   `tests/unit/test_builtin_scenarios.py`, `tests/integration/test_builtin_scenarios_privileged.py`
@@ -277,7 +278,13 @@ for the owner.
   against a fixture root: valid, malformed (`../x`), unknown, missing data directory, big-endian.
 - **Acceptance (M2 exit):** in an Ubuntu 24.04 VM, the scenarios produce schema-valid results. A
   wrong `expect_action` → exit 4. SIGINT mid-run → exit 130 and no `/sys/fs/bpf/netbench-*` left.
-  Two consecutive runs have CV ≤ 5%. Record the outcome in TESTING_STRATEGY § 6 notes.
+  Two consecutive runs: in each case CV ≤ 5% or stdev ≤ the metric's resolution (METHODOLOGY § 4.2 rule 4).
+  Record the outcome in `tests/integration/README.md` (TESTING_STRATEGY § 6).
+- **Owner 2026-12-05:** the two-run check was first "CV ≤ 5%". In the VM, 4–6 ns programs gave CV 0–39 % with stable
+  medians (whole-ns values, VM spikes), so it now matches the compare noise rule. In a VM on a busy host the numbers
+  are recorded, not required; T3.7 checks it on the reference host.
+- **Done 2026-12-05** in VM `nb` (kernel 6.8): every privileged test passes, 5 runs in a row; numbers in
+  `tests/integration/README.md`.
 
 ### [ ] T2.11 Docs for the slice
 - **Depends:** T2.10
@@ -329,7 +336,8 @@ for the owner.
 - **Depends:** T3.5, T2.10
 - **Do:** add a script or test running METHODOLOGY § 10 on the reference VM.
 - **Acceptance (M3 exit):** A/A gives 0 regressions in 20. Sensitivity detects ≥ 19 in 20.
-  Results recorded in COMPATIBILITY.md.
+  Results recorded in COMPATIBILITY.md. Also the two-run noise check from T2.10 (CV ≤ 5% or stdev ≤ resolution),
+  on the reference host (owner, 2026-12-05).
 
 ### [x] T3.8 Packet mix polish (F-36)
 - **Depends:** T3.5
@@ -348,12 +356,12 @@ for the owner.
 ### [x] T4.2 CSV export (Should)
 - **Covers:** FR-RPT-003 · **Acceptance:** one row per sample per case per metric. Header documented.
 
-### [ ] T4.3 Interleaved A/B `netbench ab` (Should)
+### [x] T4.3 Interleaved A/B `netbench ab` (Should)
 - **Depends:** T2.8, T3.4 · **Covers:** FR-AB-001
 - **Acceptance:** ABBA ordering verified with FakeAdapter. 🔒 Privileged: `parse_drop` vs
   `parse_drop_slow` gives regression.
-- **State (2026-12-04):** FakeAdapter part done (`tests/unit/test_ab.py`). 🔒 part open: needs a VM, and
-  the slow program's function name (STATUS question 13); `tests/integration/test_ab_privileged.py`.
+- **Done 2026-12-05:** FakeAdapter part (`tests/unit/test_ab.py`); 🔒 part in VM `nb`
+  (`tests/integration/test_ab_privileged.py`, pinned, 10 pairs), after the resolution floor (ADR-0007 amendment).
 
 ### [ ] T4.4 Project CI: BPF build and privileged smoke
 - **Depends:** T2.10 · **Files:** `.github/workflows/{bpf,privileged-smoke}.yml`

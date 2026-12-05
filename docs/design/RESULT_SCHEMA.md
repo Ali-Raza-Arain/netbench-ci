@@ -68,6 +68,7 @@ Fixtures for every document kind live in `tests/fixtures/results/`.
           "direction": "lower_is_better",
           "derived": false,
           "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
+          "resolution": 1.0,
           "status": "available",
           "reason": null,
           "warmup_values": [19.0, 18.0, 18.0],
@@ -84,6 +85,7 @@ Fixtures for every document kind live in `tests/fixtures/results/`.
           "direction": "higher_is_better",
           "derived": true,
           "method": "1000 / prog_ns_per_packet per sample",
+          "resolution": null,
           "status": "available",
           "reason": null,
           "warmup_values": [52.63, 55.56, 55.56],
@@ -135,6 +137,9 @@ Field notes:
 - `metrics[].status`: `available` | `unsupported` | `unavailable` | `invalid` | `error`. If not
   `available`: `values: []`, `warmup_values: []`, `summary: null`, and `reason` is required. If
   `available`: `reason` is `null`, `values` is not empty, and `summary.n` equals its length.
+- `metrics[].resolution`: the smallest step the source reports, in `unit`, or `null` when the adapter declares none
+  (always `null` for a derived metric). Greater than 0. From the adapter (ADAPTER_SPEC `MetricSpec.resolution`).
+  `compare` does not call a side too noisy when its stdev is at most this (BENCHMARK_METHODOLOGY § 4.2 rule 4).
 - `metrics[].values`: numbers, or text for a metric of unit `action` (`xdp_action`, values like
   `XDP_DROP`), never a mix. A text metric has `summary: null`. NaN and infinity are never valid. A finished
   run in which a case has no selected metric with numbers is `failed` (FR-RUN-006). At most 1,000 values and

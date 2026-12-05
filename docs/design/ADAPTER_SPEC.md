@@ -34,6 +34,8 @@ class MetricSpec:
     method: str
     derive_from: str | None = None     # the metric a derived one is computed from
     derive: Callable[[float], float] | None = None   # computed by the runner, per sample
+    resolution: float | None = None    # smallest step the source reports, in unit; recorded in the
+                                       # result, used by compare's noise rule (METHODOLOGY § 4.2 rule 4)
 
 
 @dataclass(frozen=True)

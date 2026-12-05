@@ -75,6 +75,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   log whatever the console level.
 
 ### Changed
+- `compare` no longer calls a side too noisy when its stdev is at most the metric's resolution: the kernel reports
+  `prog_ns_per_packet` in whole ns, so a stable program of a few ns always had a CV over 5 %. Results record each
+  metric's `resolution` (`1.0` for `prog_ns_per_packet`, `null` when the adapter declares none).
 - A result holds at most 16 cases, as a scenario has at most 16 packets, and at most 32 metrics in a case: each
   gating metric costs a bootstrap, and a hostile file must not be able to ask for hours of work.
 - `doctor --backend bpf_test_run` requires `CAP_PERFMON` too: on a real kernel the verifier refuses packet pointer arithmetic

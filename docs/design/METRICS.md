@@ -30,7 +30,7 @@ here and a parser test.
 
 | Metric | Unit | Direction | Derived | Method |
 |---|---|---|---|---|
-| `prog_ns_per_packet` | ns | lower_is_better | no | `duration` from `BPF_PROG_TEST_RUN` via `bpftool -j prog run … repeat N`: kernel-measured time over N iterations divided by N, **truncated to an integer ns** by the kernel |
+| `prog_ns_per_packet` | ns | lower_is_better | no | `duration` from `BPF_PROG_TEST_RUN` via `bpftool -j prog run … repeat N`: kernel-measured time over N iterations divided by N, **truncated to an integer ns** by the kernel. Resolution 1 ns: recorded as `resolution: 1.0` and used by `compare`'s noise rule |
 | `prog_mpps_single_core` | Mpps | higher_is_better | yes | `1000 / prog_ns_per_packet` per sample |
 | `xdp_action` | action | informational | no | `retval` mapped to the XDP action name. Used for `expect_action` checks |
 

@@ -112,7 +112,7 @@ sudo -E env NETBENCH_LAB_TESTS=1 .venv/bin/pytest -m lab   # M5
 ```
 
 `tests/conftest.py` skips privileged and lab tests anywhere in the tree unless the env var is
-set to `1` **and** `os.geteuid() == 0` (tested in `tests/unit/test_test_gates.py`). Ask the
+set to `1` **and** `os.geteuid() == 0` (NFR-SEC-009, tested in `tests/unit/test_test_gates.py`). Ask the
 owner of the machine before running them.
 
 ## 8. Requirement traceability

@@ -90,6 +90,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   replaced a device such as `/dev/null`. This also protects `run`.
 - What happens to stdout or stderr no longer changes an exit code: a closed pipe, a locale that cannot show a
   character, or a full disk. `--json` is always UTF-8.
+- New requirement NFR-SEC-009: tests that touch the real kernel are opt-in and root-gated. The gate already existed;
+  it now has an ID that its test cites.
 - NFR-PERF-002 now states what was measured: `compare` takes under 2 s for one gating metric at 1,000 samples per
   side, or for 16 cases at 100.
 - **Behavior change:** bare `netbench` (no command) prints help to stderr and exits 2. In

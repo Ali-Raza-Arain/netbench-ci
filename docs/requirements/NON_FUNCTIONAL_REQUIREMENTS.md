@@ -26,6 +26,7 @@ x86_64 machine or VM with an SSD.
 | NFR-SEC-006 | Cleanup touches only resources registered by the current run | Unit tests on the tracker. Stale cleanup requires `--yes` |
 | NFR-SEC-007 | Temporary directories are created with `tempfile.mkdtemp` (mode 0700). No predictable `/tmp` paths | Code review + test |
 | NFR-SEC-008 | No network calls or telemetry | Code review. No HTTP client dependency |
+| NFR-SEC-009 | Tests that touch the real kernel (markers `privileged` and `lab`) are opt-in and root-gated: deselected by default, and skipped unless their opt-in variable is `1` and the process runs as root. A plain `pytest` never changes the host | `tests/unit/test_test_gates.py` |
 
 ## Performance of NetBench itself (PERF)
 

@@ -6,8 +6,8 @@ Root only: use a VM.
 make -C bpf
 sudo -E env NETBENCH_PRIVILEGED_TESTS=1 .venv/bin/pytest -m privileged tests/integration
 
-The regression check (parse_drop against parse_drop_slow) waits for STATUS question 13: the slow
-program has another function name, so the scenario's ``program.name`` is not in its object.
+The slow object holds a program named ``xdp_parse_drop`` too, a slower build of the same program,
+so the scenario's ``program.name`` is in both objects.
 """
 
 import json
@@ -58,8 +58,8 @@ def test_the_same_object_twice_gives_two_results_and_no_regression(tmp_path: Pat
     assert ours() == before
 
 
-@pytest.mark.skip(reason="needs STATUS question 13: xdp_parse_drop_slow has another function name")
-def test_the_slow_build_is_a_regression(tmp_path: Path) -> None:  # pragma: no cover
+def test_the_slow_build_is_a_regression(tmp_path: Path) -> None:
+    # T4.3 acceptance. The slow build does about 5 times the work (T2.2), far above any threshold.
     code, _, comparison = ab(
         tmp_path, BUILD / "xdp_parse_drop.bpf.o", BUILD / "xdp_parse_drop_slow.bpf.o"
     )

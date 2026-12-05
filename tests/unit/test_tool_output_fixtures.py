@@ -103,6 +103,8 @@ def test_capabilities_are_not_enough_without_uid_0() -> None:
 
 
 def test_the_pin_name_is_the_whole_function_name() -> None:
+    # Captured in T2.2, before the slow program took the name xdp_parse_drop (2026-12-04): the
+    # capture still shows how bpftool treats a name over 15 characters.
     pins = (BPFTOOL / "ls-pins.xdp_parse_drop_slow.txt").read_text(encoding="utf-8").split()
     shown = json.loads((BPFTOOL / "prog-show.long-name.txt").read_text(encoding="utf-8"))
 

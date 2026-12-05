@@ -42,12 +42,17 @@ def test_every_file_has_the_dual_license_spdx_line(name: str) -> None:
     assert "SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)" in first_line
 
 
+# The slow build keeps the program name of the one it slows down, so the two can be compared.
+FUNCTION = {program: program for program in PROGRAMS} | {"xdp_parse_drop_slow": "xdp_parse_drop"}
+
+
 @pytest.mark.parametrize("program", PROGRAMS)
 def test_section_license_and_function_name(program: str) -> None:
     source = (BPF / f"{program}.bpf.c").read_text(encoding="utf-8")
     assert source.count('SEC("xdp")') == 1
     assert 'char LICENSE[] SEC("license") = "Dual BSD/GPL";' in source
-    assert re.search(rf'SEC\("xdp"\)\nint {program}\(struct xdp_md \*ctx\)\n', source)
+    function = FUNCTION[program]
+    assert re.search(rf'SEC\("xdp"\)\nint {function}\(struct xdp_md \*ctx\)\n', source)
 
 
 @pytest.mark.parametrize("program", ["xdp_parse_drop", "xdp_parse_drop_slow"])
@@ -123,7 +128,7 @@ def test_object_has_the_sections_a_loader_needs(built: Path, program: str) -> No
     assert sections["xdp"]
     assert sections["license"] == b"Dual BSD/GPL\0"
     assert ".BTF" in sections
-    assert f"\0{program}\0".encode() in sections[".strtab"]
+    assert f"\0{FUNCTION[program]}\0".encode() in sections[".strtab"]
 
 
 @needs_toolchain

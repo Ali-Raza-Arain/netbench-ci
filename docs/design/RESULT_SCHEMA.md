@@ -216,7 +216,9 @@ identified.
 | `cpu_freq_changed` | `cpu.freq_mhz` changed by more than 10 % (thermal throttling) |
 | `load_avg_increased` | the 1-minute load average rose by 1.0 or more |
 
-Smaller frequency and load movements happen on every run and are not reported.
+Smaller frequency and load movements happen on every run and are not reported. A field that could not be read
+at the start or the end gives no warning, since there is nothing to compare: its `collection_errors` entry
+(`end.` prefix for the end) says why. Thresholds approved by the owner, 2026-12-04.
 
 ## Hashes
 

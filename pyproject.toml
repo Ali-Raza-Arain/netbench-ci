@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]  # 1.27: license-files (PEP 639)
 build-backend = "hatchling.build"
 
 [project]
@@ -8,7 +8,8 @@ version = "0.1.0"
 description = "Reproducible XDP/eBPF performance regression testing for Linux"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "Apache-2.0"
+license = "Apache-2.0 AND (GPL-2.0-only OR BSD-2-Clause)"  # ADR-0008: Python code, BPF samples
+license-files = ["LICENSE", "bpf/LICENSE", "bpf/GPL-2.0-only.txt"]
 authors = [
   { name = "Ali Raza Arain" }
 ]
@@ -28,6 +29,7 @@ dev = [
   "types-PyYAML",
   "build",
   "twine",
+  "hatchling>=1.27",  # tests import hatch_build.py, the wheel build hook
 ]
 
 [project.scripts]
@@ -35,7 +37,15 @@ netbench = "netbench_ci.cli:main"
 
 [tool.hatch.build.targets.sdist]
 # Explicit list so local, untracked files (agent config, editor files) never end up in the sdist.
-include = ["/src", "/tests", "/bpf", "/scenarios", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = [
+  "/src", "/tests", "/bpf", "/scenarios", "/hatch_build.py", "/README.md", "/LICENSE", "/CHANGELOG.md",
+]
+# bpf/build is git-ignored, so it is named here: a wheel built from the sdist needs the objects
+# (hatch_build.py), and installing from the sdist then needs no clang. Sources ship alongside.
+artifacts = ["/bpf/build/*.bpf.o"]
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+# hatch_build.py: adds scenarios/ and bpf/build/ as netbench_ci/_builtin/ (ADR-0009), or fails.
 
 [tool.ruff]
 line-length = 100
@@ -54,6 +64,7 @@ convention = "google"
 "tests/**" = ["S101", "S311", "D", "T20"]
 "src/netbench_ci/cli.py" = ["T20"]
 "src/netbench_ci/report/**" = ["T20"]
+"scripts/**" = ["T20"]  # command-line helpers: printing is their output
 
 [tool.mypy]
 python_version = "3.11"

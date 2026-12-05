@@ -389,6 +389,18 @@ BAD_RESULTS: list[tuple[str, Callable[[Doc], None], str, str]] = [
         "has no error",
     ),
     (
+        "zero resolution",
+        lambda d: metric(d).update(resolution=0),
+        f"{METRIC}.resolution",
+        "greater than 0",
+    ),
+    (
+        "negative resolution",
+        lambda d: metric(d).update(resolution=-1.0),
+        f"{METRIC}.resolution",
+        "greater than 0",
+    ),
+    (
         "unknown sample phase",
         lambda d: d["samples"][0].update(phase="cooldown"),
         "samples[0].phase",

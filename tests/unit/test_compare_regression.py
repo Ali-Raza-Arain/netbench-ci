@@ -68,6 +68,7 @@ def metric(
     derived: bool = False,
     status: str = "available",
     reason: str | None = None,
+    resolution: float | None = None,
 ) -> dict[str, Any]:
     numeric = bool(values) and not isinstance(values[0], str)
     return {
@@ -76,6 +77,7 @@ def metric(
         "direction": direction,
         "derived": derived,
         "method": "test",
+        "resolution": resolution,
         "status": status,
         "reason": reason,
         "warmup_values": [],
@@ -122,10 +124,11 @@ def decide(
     direction: str = LOWER,
     using: ComparisonPolicy | None = None,
     compatibility: Compatibility = COMPATIBLE,
+    resolution: tuple[float | None, float | None] = (None, None),
 ) -> MetricComparison:
     rows = evaluate_metrics(
-        result(metric(baseline, direction=direction)),
-        result(metric(current, direction=direction)),
+        result(metric(baseline, direction=direction, resolution=resolution[0])),
+        result(metric(current, direction=direction, resolution=resolution[1])),
         compatibility,
         using or policy(),
     )
@@ -451,6 +454,54 @@ def test_a_cv_exactly_at_the_limit_is_not_too_noisy() -> None:
 
     assert decide(values, values, using=policy(max_cv_pct=cv)).verdict == "pass"
     assert decide(values, values, using=policy(max_cv_pct=cv - 0.001)).verdict == "inconclusive"
+
+
+# Rule 4 and the resolution (ADR-0007 amendment, 2026-12-05). Measured in a VM: the kernel reports
+# whole ns, so one 6 among nine 5s is a CV of 6.2 % on a perfectly stable 5 ns program.
+TICKS = [5.0, 5.0, 5.0, 5.0, 6.0, 5.0, 5.0, 5.0, 5.0, 5.0]
+SLOW = [59.0, 60.0, 61.0, 62.0, 63.0, 65.0, 60.0, 61.0, 62.0, 61.0]
+
+
+def test_a_cv_over_the_limit_from_one_tick_of_resolution_is_not_noise() -> None:
+    assert decide(TICKS, SLOW).verdict == "inconclusive"  # without a resolution: too noisy
+
+    row = decide(TICKS, SLOW, resolution=(1.0, 1.0))
+
+    assert row.verdict == "regression"
+
+
+def test_a_stdev_exactly_at_the_resolution_is_not_too_noisy() -> None:
+    stdev = summarize(NOISE).stdev
+    assert stdev is not None
+
+    assert decide(NOISE, NOISE, resolution=(stdev, stdev)).verdict == "pass"
+    row = decide(NOISE, NOISE, resolution=(stdev - 0.001, stdev - 0.001))
+    assert row.verdict == "inconclusive"
+    assert "over the resolution" in row.reasons[0]
+
+
+@pytest.mark.parametrize("resolution", [(1.0, None), (None, 1.0), (0.5, 1.0), (1.0, 0.5)])
+def test_the_coarser_resolution_of_either_side_counts(
+    resolution: tuple[float | None, float | None],
+) -> None:
+    spread = [4.0, 6.0, 5.0, 5.0, 4.0, 6.0, 5.0, 5.0, 4.0, 6.0]  # stdev 0.82, CV 16 %
+    assert decide(spread, spread, resolution=(0.5, 0.5)).verdict == "inconclusive"
+
+    assert decide(spread, spread, resolution=resolution).verdict == "pass"
+
+
+def test_real_noise_is_still_noise_with_a_resolution() -> None:
+    row = decide(BASE, NOISE, resolution=(1.0, 1.0))
+
+    assert row.verdict == "inconclusive"
+    assert row.reasons[0].startswith("too noisy: current CV ")
+    assert row.reasons[0].endswith(" ns is over the resolution 1 ns")
+
+
+def test_without_a_resolution_the_reason_names_only_the_cv() -> None:
+    row = decide(BASE, NOISE)
+
+    assert "resolution" not in row.reasons[0]
 
 
 def test_values_that_cancel_out_to_mean_zero_cannot_have_their_noise_judged() -> None:

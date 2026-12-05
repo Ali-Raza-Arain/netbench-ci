@@ -516,6 +516,19 @@
           "title": "Method",
           "type": "string"
         },
+        "resolution": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution"
+        },
         "status": {
           "enum": [
             "available",
@@ -585,6 +598,7 @@
         "direction",
         "derived",
         "method",
+        "resolution",
         "status",
         "reason",
         "warmup_values",

@@ -86,6 +86,7 @@ def test_a_shipped_scenario_gives_a_schema_valid_result(
     code, document, text = run(tmp_path, name)
 
     assert code == ExitCode.OK, document["run"]
+    capsys.readouterr()  # the run's own text; the schema comes next
     assert cli.main(["schema", "result"]) == 0
     jsonschema.Draft202012Validator(json.loads(capsys.readouterr().out)).validate(document)
     assert document["scenario"]["file"] == f"builtin:{name}"  # type: ignore[index]

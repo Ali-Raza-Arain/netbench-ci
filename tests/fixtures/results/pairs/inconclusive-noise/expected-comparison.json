@@ -101,7 +101,7 @@
       },
       "verdict": "inconclusive",
       "reasons": [
-        "too noisy: current CV 15.81% is over 5%"
+        "too noisy: current CV 15.81% is over 5% and its stdev 15.81 ns is over the resolution 1 ns"
       ]
     },
     {

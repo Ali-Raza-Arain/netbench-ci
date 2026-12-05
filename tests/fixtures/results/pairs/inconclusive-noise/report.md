@@ -14,7 +14,7 @@
 
 ### Why
 
-- udp-64 prog\_ns\_per\_packet\: too noisy\: current CV 15\.81\% is over 5\%
+- udp-64 prog\_ns\_per\_packet\: too noisy\: current CV 15\.81\% is over 5\% and its stdev 15\.81 ns is over the resolution 1 ns
 - udp-1500 prog\_ns\_per\_packet\: no change
 - udp-other-port prog\_ns\_per\_packet\: no change
 

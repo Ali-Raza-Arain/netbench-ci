@@ -236,6 +236,8 @@ def test_metrics_carry_everything_the_spec_asks_for(
         ("fake_action", "action", "informational", False, "available"),
         ("fake_extra", "ns", "lower_is_better", False, "available"),
     ]
+    # The adapter's resolution is recorded per metric; a derived metric has none of its own.
+    assert [m.resolution for m in metrics] == [0.5, None, None, None]
 
 
 def test_a_primary_metric_the_scenario_did_not_select_is_left_out(tmp_path: Path) -> None:

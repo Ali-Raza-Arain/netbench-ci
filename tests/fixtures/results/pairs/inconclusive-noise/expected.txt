@@ -7,7 +7,7 @@ udp-64          prog_ns_per_packet  100 ns    100 ns   0 ns  0.0%  [-20.0%, +20.
 udp-1500        prog_ns_per_packet  100 ns    100 ns   0 ns  0.0%  [-1.0%, +1.0%]    5% & 1 ns  pass
 udp-other-port  prog_ns_per_packet  100 ns    100 ns   0 ns  0.0%  [-1.0%, +1.0%]    5% & 1 ns  pass
 Why
-  udp-64 prog_ns_per_packet: too noisy: current CV 15.81% is over 5%
+  udp-64 prog_ns_per_packet: too noisy: current CV 15.81% is over 5% and its stdev 15.81 ns is over the resolution 1 ns
   udp-1500 prog_ns_per_packet: no change
   udp-other-port prog_ns_per_packet: no change
 Overall inconclusive → exit 5

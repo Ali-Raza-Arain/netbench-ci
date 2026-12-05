@@ -32,7 +32,9 @@ class FakeAdapter(Adapter):
         name="fake",
         adapter_version="test",
         metrics=(
-            MetricSpec("fake_ns", "ns", Direction.LOWER_IS_BETTER, False, "scripted"),
+            MetricSpec(
+                "fake_ns", "ns", Direction.LOWER_IS_BETTER, False, "scripted", resolution=0.5
+            ),
             MetricSpec(
                 "fake_mpps",
                 "Mpps",

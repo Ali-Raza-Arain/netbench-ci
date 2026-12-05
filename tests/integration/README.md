@@ -1,0 +1,47 @@
+# Privileged integration tests
+
+These tests load BPF programs and need root. They are skipped unless `NETBENCH_PRIVILEGED_TESTS=1` is set
+**and** the process runs as root (`tests/conftest.py`). Run them in a disposable VM, never on a workstation you care
+about:
+
+```bash
+make -C bpf
+sudo -E env PYTHONDONTWRITEBYTECODE=1 NETBENCH_PRIVILEGED_TESTS=1 .venv/bin/pytest -m privileged tests/integration
+```
+
+`PYTHONDONTWRITEBYTECODE=1` keeps root from leaving `__pycache__` directories the normal user cannot remove.
+
+Afterwards check that nothing is left: `sudo ls -A /sys/fs/bpf` shows no `netbench-*`, and
+`sudo bpftool prog show` lists no XDP program from the run.
+
+## Files and when they last passed
+
+| File | What it proves | Last verified |
+|---|---|---|
+| `test_bpf_test_run_privileged.py` | The adapter measures every packet on a real kernel; a wrong action fails the run; a missing program name cleans up | 2026-12-05 |
+| `test_builtin_scenarios_privileged.py` | Each shipped scenario gives a schema-valid result; a wrong `expect_action` is exit 4; SIGINT mid-run is exit 130 and leaves no pin | 2026-12-05 |
+| `test_run_command_privileged.py` | Under `sudo`, `netbench run` gives the files it wrote back to the user and changes no other owner | 2026-12-05 |
+| `test_stale_privileged.py` | `cleanup --stale` lists stale pins and removes them with `--yes` | 2026-12-05 |
+| `test_ab_privileged.py` | `netbench ab`: an A/A run is not a regression; the slow sample is a regression | 2026-12-05 |
+
+Host of the last run: a Multipass VM, Ubuntu 24.04, kernel 6.8.0, bpftool 7.4.0, 2 vCPU, 4 GB. All 13 tests passed,
+5 runs in a row, 8–9 s each. Nothing was left in `/sys/fs/bpf` afterwards.
+
+## Two-run noise check (T2.10)
+
+Each built-in scenario run twice with `--cpu 1` in that VM. The acceptance is: in each case, CV ≤ 5 % or stdev ≤ the
+metric's resolution (1 ns for `prog_ns_per_packet`). In this VM it was **not met** everywhere, and is recorded
+rather than required (owner, 2026-12-05). The check on a quiet reference host is part of T3.7.
+
+| Scenario | Run | CV % per case | Values (ns) |
+|---|---|---|---|
+| `micro-xdp-pass` | a | 11.2, 10.0 | 4–5 |
+| `micro-xdp-pass` | b | 0.0, 0.0 | all 4 |
+| `micro-xdp-drop` | a | 18.3, 15.7 | 4–6 |
+| `micro-xdp-drop` | b | 28.7, 15.9 | 4–8 |
+| `micro-xdp-parse-drop` | a | 12.2, 33.1, 12.7 | 5–11 |
+| `micro-xdp-parse-drop` | b | 23.6, 20.8, 39.1 | 5–13 |
+
+The medians were stable (4 and 4 ns, 5 and 5.5–6 ns). The CV is high for two reasons. The kernel reports whole
+nanoseconds, so on a 4–6 ns program one step is 17–25 %. And the VM had single spikes of 7–13 ns: pinning inside the
+guest does not pin the virtual CPU on the host. 9 of the 14 cases were within the 1 ns resolution.

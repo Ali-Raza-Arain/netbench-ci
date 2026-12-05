@@ -254,6 +254,7 @@
           "direction": "lower_is_better",
           "derived": false,
           "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
+          "resolution": 1.0,
           "status": "available",
           "reason": null,
           "warmup_values": [
@@ -289,6 +290,7 @@
           "direction": "higher_is_better",
           "derived": true,
           "method": "1000 / prog_ns_per_packet per sample",
+          "resolution": null,
           "status": "available",
           "reason": null,
           "warmup_values": [
@@ -324,6 +326,7 @@
           "direction": "informational",
           "derived": false,
           "method": "retval mapped to the XDP action name",
+          "resolution": null,
           "status": "available",
           "reason": null,
           "warmup_values": [
@@ -359,6 +362,7 @@
           "direction": "lower_is_better",
           "derived": false,
           "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
+          "resolution": 1.0,
           "status": "error",
           "reason": "bpftool prog run exited 1: Error: failed to run program",
           "warmup_values": [],
@@ -371,6 +375,7 @@
           "direction": "higher_is_better",
           "derived": true,
           "method": "1000 / prog_ns_per_packet per sample",
+          "resolution": null,
           "status": "error",
           "reason": "bpftool prog run exited 1: Error: failed to run program",
           "warmup_values": [],
@@ -383,6 +388,7 @@
           "direction": "informational",
           "derived": false,
           "method": "retval mapped to the XDP action name",
+          "resolution": null,
           "status": "error",
           "reason": "bpftool prog run exited 1: Error: failed to run program",
           "warmup_values": [],
@@ -412,6 +418,7 @@
           "direction": "lower_is_better",
           "derived": false,
           "method": "bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run",
+          "resolution": 1.0,
           "status": "available",
           "reason": null,
           "warmup_values": [
@@ -447,6 +454,7 @@
           "direction": "higher_is_better",
           "derived": true,
           "method": "1000 / prog_ns_per_packet per sample",
+          "resolution": null,
           "status": "available",
           "reason": null,
           "warmup_values": [
@@ -482,6 +490,7 @@
           "direction": "informational",
           "derived": false,
           "method": "retval mapped to the XDP action name",
+          "resolution": null,
           "status": "available",
           "reason": null,
           "warmup_values": [

@@ -86,7 +86,7 @@ netbench-ci/
 │   ├── xdp_pass.bpf.c
 │   ├── xdp_drop.bpf.c
 │   ├── xdp_parse_drop.bpf.c      # parses eth/ip/udp, drops UDP to a port
-│   └── xdp_parse_drop_slow.bpf.c # same + deliberate extra work (regression fixture)
+│   └── xdp_parse_drop_slow.bpf.c # same name + deliberate extra work (regression fixture)
 ├── scenarios/                    # built-in scenarios, packaged as netbench_ci/_builtin/scenarios/
 │   ├── micro-xdp-pass.yaml
 │   ├── micro-xdp-drop.yaml

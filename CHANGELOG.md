@@ -56,7 +56,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   `bpftool prog run`, and removes the pin dir afterwards, also on failure. A failed load reports the verifier's
   reason and keeps its whole log.
 - `--workdir DIR`: the root for runtime data (default `./.netbench`), before or after the command.
-- Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`),
+- Sample XDP programs in `bpf/` (`xdp_pass`, `xdp_drop`, `xdp_parse_drop`, `xdp_parse_drop_slow`; the slow one's
+  program is also named `xdp_parse_drop`, so `netbench ab` and `compare` treat it as a slower build of it),
   built with `make -C bpf`, dual-licensed `GPL-2.0-only OR BSD-2-Clause`.
 - `netbench validate SCENARIO [--json]`: checks a scenario file without running anything,
   lists every error with its field path and a hint (exit 2), or prints a summary and both hashes.

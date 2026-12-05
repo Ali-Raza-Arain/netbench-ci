@@ -174,7 +174,8 @@ for the owner.
   `.github/workflows/bpf.yml`
 - **Do:** add `xdp_pass`, `xdp_drop`, `xdp_parse_drop` (Ethernet → IPv4/IPv6 → UDP; drop when
   dst port = 9, else pass; bounds-checked) and `xdp_parse_drop_slow` (same plus deliberate,
-  bounded extra work, e.g. a 64-iteration header checksum loop). Use `SEC("xdp")`,
+  bounded extra work, e.g. a 64-iteration header checksum loop; its function is also named
+  `xdp_parse_drop`, owner 2026-12-04, so it compares as a slower build of that program). Use `SEC("xdp")`,
   `SEC("license") = "Dual BSD/GPL"`, SPDX `(GPL-2.0-only OR BSD-2-Clause)` headers (ADR-0008),
   a `bpf/LICENSE` note plus a README line explaining the license split, and
   `clang -O2 -g -target bpf -I/usr/include/$(uname -m)-linux-gnu`.

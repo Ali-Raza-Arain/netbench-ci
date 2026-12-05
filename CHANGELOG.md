@@ -34,10 +34,15 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   `--output`, `--samples`, `--warmup`, `--repeat`, `--cpu` (recorded in the result), `--label KEY=VALUE`,
   `--record-hostname`, `--allow-live-interface`, `--allow-sysctl`, `--yes`. Exit 0, 2, 3, 4, 6, 70 or 130. Under
   `sudo`, what the run wrote in that user's own directories goes back to them.
+- The wheel ships the built-in scenarios and the sample BPF objects under `netbench_ci/_builtin/`, so after
+  `pip install`, `netbench validate builtin:micro-xdp-pass` works. The build fails if an object is missing or older
+  than its source; the sdist carries the objects, so installing from it needs no clang. In a source checkout,
+  `builtin:` reads the checkout. License metadata is now `Apache-2.0 AND (GPL-2.0-only OR BSD-2-Clause)` with all
+  three license files. `make wheel-check` checks an installed wheel. A release workflow publishes a pushed `v*` tag to
+  PyPI with Trusted Publishing after approval (not used yet).
 - Built-in scenarios in `scenarios/`: `micro-xdp-pass`, `micro-xdp-drop` and `micro-xdp-parse-drop`. In a source
   checkout, run them as files after `make -C bpf`. `validate` and `run` also take `builtin:<name>`, which checks the
-  name before touching the filesystem and lists the available names when it is wrong (exit 2). The package does not
-  ship the built-in data yet, so for now `builtin:` exits 3 with a hint to use the file.
+  name before touching the filesystem and lists the available names when it is wrong (exit 2).
 - `netbench ab SCENARIO --a OBJ_A --b OBJ_B`: runs one scenario with two program objects in one session, samples in
   ABBA order so drift affects both alike, saves both results and compares B with A. `--pairs N` sets the samples per
   object; `--warmup`, `--repeat`, `--cpu`, labels, grants, `--dry-run`, `--json` and the comparison options work as in

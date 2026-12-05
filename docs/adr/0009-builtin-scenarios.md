@@ -40,3 +40,7 @@ Option 2 may be added later as a Could feature if users ask for editable copies.
   workflow.
 - An editable install may not contain `_builtin/`. In a source checkout, users run
   `scenarios/<name>.yaml` directly. T4.7 confirms how the build backend handles this.
+  *Outcome (T4.7, owner 2026-12-04):* an editable install has no usable `_builtin/`, so a package
+  running from a source checkout uses the checkout's root, which has the same layout
+  (SCENARIO_SPEC § 6). The wheel build hook (`hatch_build.py`) enforces the objects; the sdist
+  carries them.

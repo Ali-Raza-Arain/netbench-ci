@@ -381,6 +381,9 @@ for the owner.
 - **Acceptance:** in a clean venv with only the built wheel installed,
   `netbench validate builtin:micro-xdp-pass` exits 0 without root. The wheel's `METADATA` shows the
   ADR-0008 license expression and all three license files are in it.
+- **State (2026-12-04):** packaging part done and the acceptance met locally (`make wheel-check`); `release.yml`
+  written (tag `v*`, Trusted Publishing, `pypi` environment). Open: CI green on GitHub, the rest of
+  RELEASE_CHECKLIST (milestones, version bump, secret scan), and the owner's publish.
 
 ---
 

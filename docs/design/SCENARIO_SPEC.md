@@ -246,7 +246,10 @@ sudo netbench run builtin:micro-xdp-pass
    | `scenarios/<name>.yaml` | `netbench_ci/_builtin/scenarios/<name>.yaml` |
    | `bpf/build/<prog>.bpf.o` | `netbench_ci/_builtin/bpf/build/<prog>.bpf.o` |
 
-   Built-in files are ordinary v1 scenarios. There is no special syntax inside them.
+   Built-in files are ordinary v1 scenarios. There is no special syntax inside them. The build
+   adds them to every wheel and fails if an object is missing, not ELF, or older than its sources
+   (`hatch_build.py`). The sdist carries the objects too, so a wheel built from it, or an install
+   from it, needs no clang.
 2. **Names.** The part after `builtin:` must match `^[a-z0-9][a-z0-9-]{0,63}$`. Check the pattern
    before building any path, so a name like `../x` never reaches the filesystem. A malformed or
    unknown name → exit 2, and the message lists the available names. It is an invalid scenario
@@ -254,10 +257,12 @@ sudo netbench run builtin:micro-xdp-pass
    the data directory (item 3), the byte order (item 4), then whether the name exists. A
    malformed name is exit 2 even where built-ins cannot be used.
 3. **Location.** Resolve the directory with `importlib.resources.files("netbench_ci") / "_builtin"`.
-   If that is not a real directory on disk (for example an editable install without the packaged
-   data) → exit 3 with the hint: in a source checkout, run `make -C bpf` and use
-   `scenarios/<name>.yaml`. The resolver takes a `root` parameter so tests can point it at a
-   fixture tree.
+   A package that runs from a source checkout (`src/netbench_ci` next to `pyproject.toml` and
+   `scenarios/`) has none: an editable install imports from `src/`, and the copy hatchling makes
+   in `site-packages` is never used (T4.7). There the checkout's root is used instead, since it has
+   the same layout; run `make -C bpf` first. If neither is a real directory on disk → exit 3 with
+   the hint: in a source checkout, run `make -C bpf` and use `scenarios/<name>.yaml`. The resolver
+   takes a `root` parameter so tests can point it at a fixture tree.
 4. **Byte order.** The packaged objects are little-endian (`bpfel`, ADR-0008). On a big-endian host
    (`sys.byteorder == "big"`) → exit 3 with a hint to build the samples from source.
 5. **Recording.** In the result, `scenario.file` is `builtin:<name>` and `program.object_path` is
@@ -270,5 +275,5 @@ sudo netbench run builtin:micro-xdp-pass
    host. Pass `--cpu N` for stable numbers ([METHODOLOGY § 2](../engineering/BENCHMARK_METHODOLOGY.md#2-sources-of-noise-and-how-netbench-handles-them)).
 
 The built-in scenarios are `micro-xdp-pass`, `micro-xdp-drop` and `micro-xdp-parse-drop` (the
-§ 1 example without `run.cpu`). In a source checkout, run them as files after `make -C bpf`:
-`netbench validate scenarios/micro-xdp-pass.yaml`.
+§ 1 example without `run.cpu`). In a source checkout, `builtin:<name>` works after `make -C bpf`,
+as do the files themselves: `netbench validate scenarios/micro-xdp-pass.yaml`.

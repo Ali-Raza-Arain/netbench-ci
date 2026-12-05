@@ -25,7 +25,9 @@ Agents prepare them, the human approves and executes.
       `bpf/GPL-2.0-only.txt` are in the wheel. BPF sources have SPDX headers.
 - [ ] No secrets, tokens, private hostnames, IPs or lab details in the repo or its history
       (`gitleaks detect` or `trufflehog git file://.`).
-- [ ] `python -m build && python -m twine check dist/*` passes. Inspect the wheel contents
+- [ ] `make wheel-check` passes: it builds the BPF objects, the sdist and the wheel, runs
+      `twine check`, installs only the wheel in a fresh venv, checks the license metadata and
+      files, and runs `netbench validate builtin:micro-xdp-pass` there. Inspect the wheel contents
       (`unzip -l dist/*.whl`): no tests, no `.netbench/`, built-in scenarios and prebuilt BPF
       objects under `netbench_ci/_builtin/` (ADR-0008, ADR-0009).
 

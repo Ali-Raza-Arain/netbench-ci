@@ -2,7 +2,7 @@
 
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
-`validate` (T1.6), `schema` (T1.7), `run` (T2.9), `builtin:` scenarios (T2.10; packaged in T4.7), `baseline` (T3.2), `compare` (T3.5),
+`validate` (T1.6), `schema` (T1.7), `run` (T2.9), `builtin:` scenarios (T2.10; in the wheel since T4.7), `baseline` (T3.2), `compare` (T3.5),
 `report` (T4.1, T4.2), `cleanup --stale` (T4.6) and `ab` (T4.3; not yet run on a real kernel). Everything else is planned.
 
 ## 1. Conventions

@@ -25,6 +25,7 @@ from netbench_ci.scenario import (
     LoadedScenario,
     ScenarioError,
     builtin_names,
+    builtin_root_for,
     is_builtin,
     load_scenario,
     packaged_builtin_root,
@@ -214,11 +215,59 @@ def test_a_malformed_name_is_an_input_error_even_without_the_data(tmp_path: Path
 
 
 def test_by_default_it_looks_in_the_package(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert packaged_builtin_root() == Path(netbench_ci.__file__).parent / "_builtin"
+    package = Path(netbench_ci.__file__).parent
+    assert packaged_builtin_root() == builtin_root_for(package)
 
     monkeypatch.setattr(scenario, "packaged_builtin_root", lambda: root)
 
     assert resolve_builtin("builtin:micro-xdp-pass").root == root
+
+
+def checkout(tmp_path: Path, *, pyproject: bool = True, scenarios: bool = True) -> Path:
+    package = tmp_path / "src" / "netbench_ci"
+    package.mkdir(parents=True)
+    if pyproject:
+        (tmp_path / "pyproject.toml").write_text("")
+    if scenarios:
+        (tmp_path / "scenarios").mkdir()
+    return package
+
+
+def test_a_wheel_install_uses_its_builtin_directory(tmp_path: Path) -> None:
+    package = checkout(tmp_path)
+    (package / "_builtin").mkdir()
+
+    assert builtin_root_for(package) == package / "_builtin"
+
+
+def test_a_source_checkout_uses_its_own_root(tmp_path: Path) -> None:
+    # An editable install runs from src/ and has no _builtin (T4.7).
+    assert builtin_root_for(checkout(tmp_path)) == tmp_path
+
+
+@pytest.mark.parametrize("missing", ["pyproject", "scenarios"])
+def test_something_that_is_not_a_checkout_keeps_the_missing_builtin_directory(
+    tmp_path: Path, missing: str
+) -> None:
+    package = checkout(tmp_path, **{missing: False})
+
+    assert builtin_root_for(package) == package / "_builtin"
+
+
+def test_a_package_outside_src_is_never_taken_for_a_checkout(tmp_path: Path) -> None:
+    package = tmp_path / "lib" / "netbench_ci"
+    package.mkdir(parents=True)
+    (tmp_path / "pyproject.toml").write_text("")
+    (tmp_path / "scenarios").mkdir()
+
+    assert builtin_root_for(package) == package / "_builtin"
+
+
+def test_this_checkout_resolves_its_own_builtin_scenarios() -> None:
+    found = resolve_builtin("builtin:micro-xdp-pass")
+
+    assert found.root == Path(netbench_ci.__file__).parents[2]
+    assert found.path == found.root / "scenarios" / "micro-xdp-pass.yaml"
 
 
 @pytest.mark.parametrize("name", ["micro-xdp-pass", "micro-xdp-nope"])

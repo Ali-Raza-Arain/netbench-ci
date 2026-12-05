@@ -1,4 +1,4 @@
-# Covers: NFR-MNT-005 (test tooling), TESTING_STRATEGY § 7 (privileged/lab opt-in)
+# Covers: NFR-SEC-009, NFR-MNT-005 (test tooling), TESTING_STRATEGY § 7
 """The ``privileged`` and ``lab`` markers are registered, deselected by default and root-gated."""
 
 from pathlib import Path

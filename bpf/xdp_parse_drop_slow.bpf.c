@@ -2,11 +2,15 @@
 /*
  * Same actions as xdp_parse_drop, plus deliberate extra work: the known-regression fixture that
  * proves "compare" detects a slower program.
+ *
+ * The function has the same name as in xdp_parse_drop.bpf.c on purpose. The program name is part
+ * of what makes two results comparable, so this object is a slower build of that program, as a
+ * pull request would make it: run it with "netbench ab ... --b build/xdp_parse_drop_slow.bpf.o".
  */
 #include "xdp_parse.h"
 
 SEC("xdp")
-int xdp_parse_drop_slow(struct xdp_md *ctx)
+int xdp_parse_drop(struct xdp_md *ctx)
 {
 	void *data = (void *)(long)ctx->data;
 	void *data_end = (void *)(long)ctx->data_end;

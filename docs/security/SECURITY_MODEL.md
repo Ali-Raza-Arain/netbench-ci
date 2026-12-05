@@ -48,8 +48,12 @@ defines what we protect, from whom, and how.
 ## 4. Privilege guidance for users
 
 - Run `doctor`, `validate`, `compare`, `report` and `schema` **without** root.
-- Run only `run` (and later `ab` and `cleanup --stale`) with root. Prefer `sudo` per command over
-  a root shell.
+- Run only `run`, `ab` and `cleanup --stale --yes` with root. Prefer `sudo` per command over a root shell.
+- **Treat `sudo netbench` as root** (owner, 2026-12-04). A sudoers rule that allows only `netbench` is not a
+  security boundary: as root, NetBench writes wherever `--output`, `--workdir` and `--log-file` point, and
+  `run` and `ab` load into the kernel whatever BPF object they are given. Whoever may run `sudo netbench` can act
+  as root, so give that right only to someone you would give root. The same holds for the Python environment it
+  runs from: a virtualenv that another user can write to is code that runs as root.
 - Capabilities instead of root (advanced): CAP_BPF + CAP_NET_ADMIN + CAP_PERFMON, as captured. A non-root user also needs write
   access to bpffs, mode 700 by default, and no such setup has been tested. Document any before claiming it.
 

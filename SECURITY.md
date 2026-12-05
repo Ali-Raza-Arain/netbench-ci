@@ -29,4 +29,6 @@ CI. In particular:
 - **Never run benchmarks for untrusted pull requests on a persistent self-hosted runner.**
   A BPF object from a pull request runs in your kernel.
 - Prefer disposable VMs for privileged runs.
+- Treat `sudo netbench` as root. A sudoers rule that allows only `netbench` is not a security boundary: as root
+  it writes where its options point and loads the BPF object it is given. That is by design, not a vulnerability.
 - Result files may contain environment metadata. Review them before publishing.

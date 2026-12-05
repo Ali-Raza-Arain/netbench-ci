@@ -41,5 +41,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      # The wheel ships the BPF objects (ADR-0009), so the build needs clang and libbpf-dev.
+      - run: sudo apt-get update && sudo apt-get install -y clang llvm libbpf-dev
       - run: python -m pip install -U pip build twine
-      - run: make build
+      # Builds the objects, the sdist and the wheel, then installs only the wheel and checks it.
+      - run: make wheel-check

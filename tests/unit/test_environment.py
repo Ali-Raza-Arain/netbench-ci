@@ -255,6 +255,21 @@ def test_frequency_change_above_10_percent_warns(tmp_path: Path, end_khz: str, w
     assert codes == (["cpu_freq_changed"] if warns else [])
 
 
+def test_a_value_unreadable_at_the_end_gives_a_reason_not_a_warning(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+    start = collect(fake_sources(root), pinned_cpu=1)
+    for cpufreq in (root / "sys/devices/system/cpu").glob("cpu[0-9]*/cpufreq"):
+        shutil.rmtree(cpufreq)
+
+    env = finish(start, fake_sources(root), pinned_cpu=1)
+
+    assert env.end is not None
+    assert env.end.governors is None
+    assert env.end.freq_mhz is None
+    assert {"end.cpu.governors", "end.cpu.freq_mhz"} <= set(env.collection_errors)
+    assert volatile_changes(env) == []
+
+
 @pytest.mark.parametrize(("end_load", "warns"), [(1.0, False), (1.2, True)])
 def test_load_rise_of_one_or_more_warns(end_load: float, warns: bool) -> None:
     root = FS / "ubuntu2404-root"

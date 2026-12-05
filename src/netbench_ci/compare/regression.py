@@ -178,6 +178,11 @@ class _Row:
             reasons=reasons,
         )
 
+    def _resolution(self) -> float:
+        """The coarser resolution of the two sides, or 0 when neither records one."""
+        steps = [m.resolution for m in (self.old, self.new) if m is not None and m.resolution]
+        return max(steps, default=0.0)
+
     def _failed_run(self) -> str | None:
         """Rule 0: FR-RUN-009. A failed functional check leaves the metrics available."""
         for side, result in (("current", self.current), ("baseline", self.baseline)):
@@ -230,17 +235,21 @@ class _Row:
                     "inconclusive",
                     f"too few samples: {side} has {numbers.summary.n}, needs {minimum}",
                 )
-        # Rule 4.
+        # Rule 4. A spread within one step of the source's resolution is not noise it can show.
         limit = self.policy.noise.max_cv_pct
+        step = self._resolution()
         for side, numbers in (("baseline", first), ("current", second)):
             cv = numbers.summary.cv_pct
             if cv is None and numbers.summary.stdev != 0:
                 return "inconclusive", f"noise cannot be judged: {side} values average to 0"
-            if cv is not None and cv > limit:
-                return (
-                    "inconclusive",
-                    f"too noisy: {side} CV {_short(cv)}% is over {_short(limit)}%",
-                )
+            if cv is not None and cv > limit and numbers.summary.stdev > step:
+                reason = f"too noisy: {side} CV {_short(cv)}% is over {_short(limit)}%"
+                if step:
+                    reason += (
+                        f" and its stdev {_short(numbers.summary.stdev)} {spec.unit} is over the"
+                        f" resolution {_short(step)} {spec.unit}"
+                    )
+                return "inconclusive", reason
         # Rule 5.
         if first.summary.median == 0:
             return "inconclusive", _BASELINE_ZERO

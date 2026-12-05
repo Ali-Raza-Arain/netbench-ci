@@ -957,6 +957,7 @@ def _metric_of(
         direction=spec.direction.value,
         derived=spec.derived,
         method=spec.method,
+        resolution=spec.resolution,
         status=status,
         reason=reason,
         warmup_values=warmup,

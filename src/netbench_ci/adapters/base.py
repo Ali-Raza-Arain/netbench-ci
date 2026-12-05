@@ -41,6 +41,10 @@ class MetricSpec:
     method: str
     derive_from: str | None = None
     derive: Callable[[float], float] | None = None
+    resolution: float | None = None
+    """The smallest step the source can report, in ``unit``; None if it is fine enough to ignore.
+
+    A spread below one step is not noise anyone can see (BENCHMARK_METHODOLOGY § 4.2 rule 4)."""
 
 
 @dataclass(frozen=True, slots=True)

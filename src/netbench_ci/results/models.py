@@ -504,6 +504,8 @@ class Metric(_Section):
     direction: Direction
     derived: bool
     method: str
+    resolution: float | None = Field(None, gt=0)
+    """Smallest step the source reports, in ``unit``, or null. Rule 4 ignores a smaller spread."""
     status: Literal["available", "unsupported", "unavailable", "invalid", "error"]
     reason: str | None
     # The limits of run.warmup_samples and run.samples: a huge file must not mean a huge bootstrap.

@@ -151,6 +151,7 @@ class BpfTestRunAdapter(Adapter):
                 derived=False,
                 method="bpf_prog_test_run duration (kernel average over repeat), via bpftool "
                 "prog run",
+                resolution=1.0,  # the kernel reports the average in whole nanoseconds
             ),
             MetricSpec(
                 "prog_mpps_single_core",

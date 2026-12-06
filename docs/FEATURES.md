@@ -43,7 +43,7 @@ that lands the feature.
 |---|---|---|---|---|
 | F-30 | Interleaved A/B mode (`netbench ab`) | M4 | Implemented (T4.3: fake backend, and a real kernel 2026-12-05) | Alternates baseline and candidate programs in one session to cancel drift. Best noise control for pull-request gating |
 | F-31 | CSV export | M4 | Implemented (T4.2) | Never replaces canonical JSON |
-| F-32 | `chown` outputs to `SUDO_UID`/`SUDO_GID` under sudo | M2 | Implemented for `run` (T2.9; its privileged test waits for a VM) | Avoids root-owned files in the user's tree |
+| F-32 | `chown` outputs to `SUDO_UID`/`SUDO_GID` under sudo | M2 | Implemented for `run` and `ab` (T2.9, verified in a VM 2026-12-05); for `--log-file`, `compare`/`ab`/`report --output` and the crash log (2026-12-05; privileged test not run yet) | Avoids root-owned files in the user's tree |
 | F-33 | Lab mode: netns/veth topology manager | M5 | Planned | Owned, prefixed resources |
 | F-34 | System counter collectors (CPU, softirq, IRQ, interface stats) | M5 | Planned | Delta-based. Per-CPU |
 | F-35 | Lab traffic adapter (xdp-trafficgen / pktgen) + per-program bpf stats | M5 | Planned | Enabling bpf stats changes global state → opt-in + restore |

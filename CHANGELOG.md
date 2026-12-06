@@ -90,6 +90,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   replaced a device such as `/dev/null`. This also protects `run`.
 - What happens to stdout or stderr no longer changes an exit code: a closed pipe, a locale that cannot show a
   character, or a full disk. `--json` is always UTF-8.
+- Under sudo, a new `--log-file`, the file of `compare --output`, `ab --output` and `report --output`, and the exit-70
+  crash log go to the user who ran sudo, with the same rules as `run`'s files: only in that user's own tree (the crash
+  log excepted), only what NetBench made, never through a link. A failure is a warning naming the `sudo chown`.
+- A template packet without `size` gets 64 bytes, or the template's header length when that is larger: an `ipv6_tcp`
+  packet now gets 74 instead of failing validation. Other templates still get 64, so no existing hash changes.
 - New requirement NFR-SEC-009: tests that touch the real kernel are opt-in and root-gated. The gate already existed;
   it now has an ID that its test cites.
 - NFR-PERF-002 now states what was measured: `compare` takes under 2 s for one gating metric at 1,000 samples per

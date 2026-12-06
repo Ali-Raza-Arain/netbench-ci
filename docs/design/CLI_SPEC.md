@@ -15,6 +15,8 @@ bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor`
 - stdout carries results. stderr carries logs, progress and warnings.
 - With `--json`, stdout is exactly one JSON document in UTF-8, whatever the locale, with no colors and no progress.
   A command that fails before it has a document prints nothing there; the error is on stderr.
+  `ab --dry-run --json` is still one JSON value: an array of its two `netbench.plan` documents, A then B (§ 3.8;
+  owner, 2026-12-04).
 - What happens to stdout or stderr does not change a verdict's exit code. A reader that went away (`| head`) is
   ignored, as is a stderr that cannot be written. Characters a text stream's encoding cannot show are escaped. Any
   other failure to write stdout is exit 3, or the verdict's code if that goes first (§ Exit codes).
@@ -204,6 +206,9 @@ directory on the way to them that did not exist before the run. Children go befo
 - Through file descriptors, opened one level at a time without following links. A directory replaced
   during the run is left alone and reported.
 - A failure is a warning that names the `sudo chown` command; the exit code stays (F-32, SECURITY_MODEL T9).
+- The same rules give back what other commands write under sudo: a new `--log-file` (right after it is
+  opened), `compare --output`, `ab --output` and `report --output`, with the directories made for them
+  (owner, 2026-12-04). The exit-70 crash log is the one exception to "only in the user's tree" (§ Exit codes).
 
 Text output (example; the object path is shown resolved):
 ```
@@ -466,7 +471,6 @@ says so and the exit code is still 70. A bug inside a run is shown after the run
 **Under sudo** (as in § 3.3), the crash log is given to `SUDO_UID`/`SUDO_GID` with `fchown` on the descriptor
 `mkstemp` returned, so the user can attach it to a bug report without root. This is the one file outside the
 user's tree that is given back: NetBench has just made it, and no path is opened again (owner, 2026-12-05).
-*Planned: the crash log is not given back yet.*
 
 **Decision (owner, 2026-10-30):** `compare` returns 5 on inconclusive by default, because CI should not
 silently pass when it cannot tell. `--allow-inconclusive` maps 5 → 0 with a warning.

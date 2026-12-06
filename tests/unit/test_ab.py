@@ -1,7 +1,8 @@
-# Covers: FR-AB-001, FR-RUN-010, FR-SAFE-005, FR-CMP-011, FR-CLI-006
+# Covers: FR-AB-001, FR-RUN-010, FR-SAFE-005, FR-CMP-011, FR-CLI-006, F-32
 """``netbench ab`` with a fake backend: ABBA order, one session, both results, the comparison."""
 
 import json
+import os
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
@@ -22,6 +23,7 @@ from netbench_ci.results.models import Comparison, PlanReport, Result
 from netbench_ci.runner import Host, RunOptions, execute_ab, prepare_ab
 from netbench_ci.safety import Grants
 from netbench_ci.scenario import LoadedScenario, Overrides, ScenarioError, load_scenario
+from netbench_ci.workspace import Owner
 
 ID_A = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
 ID_B = "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f"
@@ -493,6 +495,19 @@ def test_a_slower_b_is_a_regression_and_the_comparison_is_written(
     assert isinstance(result, Result)
     assert result.run.overrides.samples == 10  # --pairs is the samples override
     assert result.run.argv_redacted[:2] == ["netbench", "ab"]
+
+
+def test_under_sudo_the_comparison_file_goes_to_the_user(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The runs' own files are given back by the run engine; --output is written after it.
+    given: list[int] = []
+    monkeypatch.setattr(cli, "sudo_owner", lambda **_: Owner(os.getuid(), os.getgid()))
+    monkeypatch.setattr(os, "fchown", lambda fd, uid, gid: given.append(os.fstat(fd).st_ino))
+
+    ab("--output", "cmp.json")
+
+    assert given == [Path("cmp.json").stat().st_ino]
 
 
 def test_json_puts_only_the_comparison_on_stdout(

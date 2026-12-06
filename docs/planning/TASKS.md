@@ -286,10 +286,12 @@ for the owner.
 - **Done 2026-12-05** in VM `nb` (kernel 6.8): every privileged test passes, 5 runs in a row; numbers in
   `tests/integration/README.md`.
 
-### [ ] T2.11 Docs for the slice
+### [x] T2.11 Docs for the slice
 - **Depends:** T2.10
 - **Do:** add a README quickstart (only what works). Update FEATURES statuses and CHANGELOG.
   Mark CLI_SPEC sections as Implemented.
+- Done 2026-12-05: README quickstart from a checkout (0.2.0 not released; owner chose this), CLI_SPEC status line,
+  FEATURES F-13/F-21, docs index. The `sudo` lines are re-run on a fresh VM before release (release list E).
 
 ---
 

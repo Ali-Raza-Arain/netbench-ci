@@ -7,6 +7,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 ## [Unreleased]
 
 ### Added
+- README quickstart: install from a checkout, validate, dry-run, run, baseline, compare, `ab` and report; a scenario for
+  your own program; exit codes; how to read a verdict and why few-ns programs in a VM are often inconclusive.
 - Project documentation pack: PRD, architecture, requirements, specs, roadmap, task backlog,
   ADRs.
 - v0.1.0 source restored to the repository to match the published sdist.

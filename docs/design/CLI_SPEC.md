@@ -3,7 +3,9 @@
 Status: Draft v1. Implemented: `--version` (from package metadata), `python -m netbench_ci`,
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
 `validate` (T1.6), `schema` (T1.7), `run` (T2.9), `builtin:` scenarios (T2.10; in the wheel since T4.7), `baseline` (T3.2), `compare` (T3.5),
-`report` (T4.1, T4.2), `cleanup --stale` (T4.6) and `ab` (T4.3; not yet run on a real kernel). Everything else is planned.
+`report` (T4.1, T4.2), `cleanup --stale` (T4.6) and `ab` (T4.3). `run` and `ab` ran on a real kernel in a VM
+(T2.10, T4.3, 2026-12-05). Every command and option here is implemented. `--allow-live-interface` and
+`--allow-sysctl` are accepted and checked, but no backend plans such an action until lab mode (M5).
 
 ## 1. Conventions
 
@@ -33,7 +35,7 @@ bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor`
 |---|---|---|
 | `--version` | Print `netbench-ci <version>` and exit 0 | Implemented (T0.3) |
 | `-h, --help` | Help, with at least one example per command | Implemented (T0.3) |
-| `--json` | Machine-readable output (where supported), given after the command | Planned (`doctor` in T1.1) |
+| `--json` | Machine-readable output, given after the command: `doctor`, `validate`, `run`, `ab`, `baseline list`/`show`, `compare` | Implemented (T1.1 onwards) |
 | `-v, --verbose` | More logging on stderr: `-v` = info, `-vv` = debug | Implemented (T0.7) |
 | `--log-level LEVEL` | `error` · `warning` (default) · `info` · `debug`. With `-v` too, the more verbose wins | Implemented (T0.7) |
 | `--log-file PATH` | Also append a debug log to PATH, whatever the console level (ISO UTC time and logger name per line). If PATH cannot be opened: exit 2 | Implemented (T0.7) |
@@ -372,7 +374,7 @@ because every field is always written. For `scenario` (what you write), only `sc
 and `backend` are required. The schema describes the shape; rules that span fields are enforced when
 NetBench loads a file (RESULT_SCHEMA § 6).
 
-### 3.8 `netbench ab` *(Should, M4)*
+### 3.8 `netbench ab` *(Should, M4; implemented, T4.3)*
 ```
 netbench ab SCENARIO --a OBJ_A --b OBJ_B [--pairs N] [--warmup N] [--repeat N] [--cpu N]
             [--dry-run] [--json] [--output PATH] [--label KEY=VALUE]... [--record-hostname]
@@ -408,7 +410,7 @@ Runs one scenario with two program objects in one session, samples in ABBA order
 Exit: as `compare` (0, 1, 5) when both runs succeed. Otherwise the most severe run code (2, 3, 4, 6, 70, 130). The
 precedence in § Exit codes decides between them; writing `--output` can add 3.
 
-### 3.9 `netbench cleanup --stale` *(Should)*
+### 3.9 `netbench cleanup --stale` *(Should; implemented, T4.6)*
 ```
 netbench cleanup --stale [--yes]
 ```

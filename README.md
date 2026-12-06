@@ -2,61 +2,161 @@
 
 **Reproducible XDP/eBPF performance regression testing for Linux.**
 
-NetBench CI is an early-stage open-source project. It aims to make Linux networking benchmarks
-repeatable and to catch performance regressions in XDP/eBPF code before they ship.
+NetBench CI runs repeatable benchmarks of XDP programs, records how and where each run happened,
+compares a result with a baseline using explicit thresholds and noise checks, and returns
+CI-friendly output: canonical JSON and documented exit codes. It is an orchestrator: it measures
+through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) and has no packet generator of its own.
 
-## Current status
+## Status
 
-Under active development. **v0.1.0** provides only:
+Early, pre-release. The repository has the first complete workflow: `run`, `baseline`, `compare`,
+`ab` and `report`, measured with the kernel's `BPF_PROG_TEST_RUN`. It will ship as **0.2.0**, which
+is **not released yet**: `pip install netbench-ci` still installs v0.1.0, which has only
+`netbench --version` and a basic `netbench doctor`. Until 0.2.0, install from a checkout (below).
 
-- `netbench --version`
-- `netbench doctor`, a basic environment check (platform, Python, `clang`, `ip`, `bpftool`)
-
-Benchmark execution, baseline comparison and CI reporting are **planned and not implemented
-yet**. See the [roadmap](docs/ROADMAP.md).
+Where it has run: a Ubuntu 24.04 VM, kernel 6.8, bpftool 7.4 (2026-12-05). Other setups are untested,
+and the method validation on a quiet host (A/A and sensitivity runs) is still to do.
+Lab mode (veth pairs and network namespaces) is planned, not built.
 
 ## Requirements
 
-- Python 3.11 or newer
-- Linux (XDP/eBPF is Linux-only)
-- For the planned benchmark features: `bpftool`, `clang`/LLVM, `libbpf` headers, iproute2
+- Linux on x86_64, Python 3.11 or newer
+- `bpftool`, and bpffs mounted at `/sys/fs/bpf` (the usual default)
+- Root for `run` and `ab` (they load a BPF program). Everything else runs as a normal user
+- To build the sample programs: `clang` and the libbpf headers (`sudo apt install clang libbpf-dev`)
 
-## Installation
+`netbench doctor --backend bpf_test_run` checks all of this and says how to fix what is missing.
+It is read-only, never needs root, and exits 3 when a required check fails (without root, the
+privileges check fails: that is expected).
 
-```bash
-python -m pip install netbench-ci
-```
-
-## Usage
-
-```bash
-netbench --version
-netbench doctor
-```
-
-## Planned features
-
-- Micro-benchmarks of XDP programs via the kernel's `BPF_PROG_TEST_RUN` (no NIC required)
-- Isolated veth/network-namespace lab benchmarks
-- Repeatable runs with warm-up, repeated samples and environment metadata
-- Versioned JSON results and baseline comparison with configurable thresholds
-- Noise-aware verdicts: pass / regression / improvement / inconclusive
-- CI exit codes and Markdown summaries for GitHub Actions
-
-## Documentation
-
-- [Project docs index](docs/README.md)
-- [Product requirements](docs/PRD.md)
-- [Architecture](docs/architecture/ARCHITECTURE.md)
-- [Contributing](CONTRIBUTING.md)
-
-## Development
+## Install (from a checkout, until 0.2.0)
 
 ```bash
 git clone https://github.com/Ali-Raza-Arain/netbench-ci
 cd netbench-ci
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -e .
+make -C bpf            # builds the sample XDP programs into bpf/build/
+```
+
+`sudo` does not see the virtualenv's `PATH`, so the commands below call `sudo .venv/bin/netbench`.
+Prefer a disposable VM for anything run with `sudo`.
+
+## Quickstart
+
+```bash
+# 1. Check the scenario and see what a run would do. Read-only, no root.
+netbench validate builtin:micro-xdp-parse-drop
+netbench run builtin:micro-xdp-parse-drop --cpu 1 --dry-run
+
+# 2. Measure, and keep the result as the baseline "main".
+sudo .venv/bin/netbench run builtin:micro-xdp-parse-drop --cpu 1 --output base.json
+netbench baseline save base.json --name main
+
+# 3. Later (after a change): measure again and compare. The exit code is the verdict.
+sudo .venv/bin/netbench run builtin:micro-xdp-parse-drop --cpu 1 --output current.json
+netbench compare --baseline main --current current.json
+
+# 4. Or compare two builds of a program in one session (A/B, interleaved A B B A).
+#    The "slow" sample does extra work, so this should report a regression (exit 1).
+sudo .venv/bin/netbench ab builtin:micro-xdp-parse-drop \
+    --a bpf/build/xdp_parse_drop.bpf.o --b bpf/build/xdp_parse_drop_slow.bpf.o \
+    --cpu 1 --pairs 10 --output cmp.json
+
+# 5. Render any result, baseline or comparison: text, Markdown or CSV.
+netbench report cmp.json --format markdown
+```
+
+What a run does to the host, and nothing else: it creates `/sys/fs/bpf/netbench-<id>` (mode 0700),
+loads the object there with `bpftool prog loadall`, runs each packet with `bpftool prog run`, and
+removes the directory again, also on errors, Ctrl-C and SIGTERM. `--dry-run` prints exactly this plan.
+`netbench cleanup --stale` lists what a crashed run left behind; with `--yes` (as root) it removes it.
+
+Under `sudo`, the files NetBench writes in your own directories are given back to you.
+Results go to `.netbench/` unless `--output` says otherwise; `--workdir DIR` moves that directory.
+
+Built-in scenarios: `micro-xdp-pass`, `micro-xdp-drop`, `micro-xdp-parse-drop`. They do not pin
+a CPU, so pass `--cpu N` yourself.
+
+## Benchmark your own program
+
+A scenario is a small YAML file ([format](docs/design/SCENARIO_SPEC.md)). Paths are relative to it.
+
+```yaml
+schema_version: 1
+name: my-filter
+backend: bpf_test_run
+program:
+  object: build/my_filter.bpf.o
+  name: my_filter            # the XDP function (program) name in the object
+packets:
+  - name: udp-64
+    template: ipv4_udp       # also ipv6_udp, ipv4_tcp, ipv6_tcp, or file: raw-frame.bin
+    size: 64
+    fields: { dst_port: 9 }
+    expect_action: XDP_DROP  # optional: a different return code fails the run (exit 4)
+```
+
+```bash
+netbench validate my-filter.yaml
+sudo .venv/bin/netbench run my-filter.yaml --cpu 1
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---:|---|
+| 0 | Success. `compare`/`ab`: pass or improvement |
+| 1 | Regression in at least one gating metric |
+| 2 | Invalid input: arguments, scenario or result file |
+| 3 | Environment: missing tool, privilege, opt-in, or a failed `doctor` check |
+| 4 | Backend failure, or a functional check (`expect_action`) failed |
+| 5 | Inconclusive: too noisy, too few samples, or an incompatible baseline |
+| 6 | Cleanup failed: resources may remain (the hint says which) |
+| 70 | Bug in NetBench: a crash log path is printed, please report it |
+| 130 | Interrupted (Ctrl-C or SIGTERM); cleanup still ran |
+
+`compare --allow-inconclusive` turns 5 into 0 with a warning. Full details: [CLI spec](docs/design/CLI_SPEC.md).
+
+## Reading the verdict
+
+A metric is a **regression** only when its median got worse by at least the threshold (default 5 %)
+and the 95 % bootstrap confidence interval of the change lies entirely on the worse side. A change
+above the threshold that the interval cannot separate from noise is **inconclusive**, and so is a
+side that is too noisy: CV above 5 %, unless its standard deviation is within the metric's resolution
+(1 ns for `prog_ns_per_packet`). NetBench never guesses.
+
+Programs that take only a few nanoseconds per packet are hard to measure in a VM: values are whole
+nanoseconds and the VM adds spikes, so two runs of the same program are often inconclusive. To get
+firm verdicts: pin with `--cpu N`, prefer `ab` (both builds measured in one session), and use a
+quiet, dedicated host. How verdicts are decided: [benchmark methodology](docs/engineering/BENCHMARK_METHODOLOGY.md).
+
+## Safety
+
+- Read-only commands (`doctor`, `validate`, `run --dry-run`, `compare`, `report`, `schema`) never
+  change the host. NetBench never calls `sudo` itself.
+- Treat `sudo netbench` as root: it writes where its options point and loads the program it is given.
+- Never benchmark BPF code from untrusted pull requests on a persistent self-hosted runner.
+  See [SECURITY.md](SECURITY.md) and the [security model](docs/security/SECURITY_MODEL.md).
+
+## Not yet
+
+- Lab mode: veth pairs, network namespaces and traffic generators (planned, M5).
+- A tested CI recipe: [CI integration](docs/engineering/CI_INTEGRATION.md) is a draft that has not
+  been run on a real runner yet.
+- Support claims beyond the one tested setup above ([compatibility](docs/engineering/COMPATIBILITY.md)).
+
+## Documentation
+
+- [Project docs index](docs/README.md) · [Features and status](docs/FEATURES.md) · [Roadmap](docs/ROADMAP.md)
+- [CLI](docs/design/CLI_SPEC.md) · [Scenario format](docs/design/SCENARIO_SPEC.md) · [Result format](docs/design/RESULT_SCHEMA.md)
+- [Contributing](CONTRIBUTING.md)
+
+## Development
+
+```bash
+python -m pip install -e '.[dev]'
+make lint type test build     # what CI runs; tests need no root
 ```
 
 ## License

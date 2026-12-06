@@ -1,7 +1,9 @@
 # NetBench CI — Documentation Index
 
-> **Implementation status:** v0.1.0 has `--version` and a basic `doctor` only. Everything else
-> in these documents is a specification for planned work unless marked *Implemented*.
+> **Implementation status:** the published v0.1.0 has `--version` and a basic `doctor` only. The
+> repository implements the 0.2.0 workflow (`doctor`, `validate`, `run`, `baseline`, `compare`, `ab`,
+> `report`, `schema`, `cleanup --stale`); see [FEATURES.md](FEATURES.md). Anything not marked
+> *Implemented* is planned.
 
 ## Start here
 

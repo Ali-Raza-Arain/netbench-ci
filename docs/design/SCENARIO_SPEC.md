@@ -104,7 +104,7 @@ Exactly one of `template` or `file`.
 |---|---|---|---|---|
 | `name` | str | yes | — | `^[a-z0-9][a-z0-9._-]{0,31}$`, unique |
 | `template` | enum | one of | — | `ipv4_udp`, `ipv6_udp`, `ipv4_tcp`, `ipv6_tcp` |
-| `size` | int | no | `64` | Frame size without FCS. Must be ≥ template header length (42 / 62 / 54 / 74) and ≤ 1514 in v1 |
+| `size` | int | no | `64`, or the header length if larger | Frame size without FCS. Must be ≥ template header length (42 / 62 / 54 / 74) and ≤ 1514 in v1 |
 | `fields` | map | no | see below | Only allowed keys |
 | `file` | path | one of | — | Raw frame bytes, 14–1514 bytes |
 | `expect_action` | enum | no | none | `XDP_ABORTED`, `XDP_DROP`, `XDP_PASS`, `XDP_TX`, `XDP_REDIRECT` |
@@ -120,8 +120,9 @@ TCP seq 0, ack 0, no options, window 65535, urgent pointer 0; `tcp_flags` is a s
 letters `F S R P A U E C` (for example `SA`). A UDP checksum that computes to 0 is sent as
 `0xFFFF` (RFC 768). The payload is `size` minus the headers, filled with `payload_byte`.
 
-The default `size` of 64 is below the minimum of `ipv6_tcp` (74), so IPv6/TCP packets must set
-`size`; the error message says so. Quote MAC addresses in YAML: an unquoted value made only of
+The default `size` is 64 bytes, or the template's header length when that is larger: 64 for
+`ipv4_udp`, `ipv6_udp` and `ipv4_tcp`, 74 for `ipv6_tcp` (owner, 2026-12-04). So every template works
+without `size`; the normalized scenario records the size used. Quote MAC addresses in YAML: an unquoted value made only of
 digits and colons (`10:20:30:40:50:59`) is read by YAML 1.1 as a number.
 
 ### `run`

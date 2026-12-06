@@ -12,6 +12,7 @@ from netbench_ci.packets import (
     MAX_FRAME,
     PacketError,
     build,
+    default_size,
     defaults,
     internet_checksum,
     read_frame,
@@ -133,6 +134,18 @@ def test_other_bad_inputs() -> None:
 def test_unknown_template() -> None:
     with pytest.raises(PacketError, match="not one of ipv4_udp, ipv6_udp, ipv4_tcp, ipv6_tcp"):
         build("ipv4-udp", 64)
+    with pytest.raises(PacketError, match="not one of"):
+        default_size("ipv4-udp")
+
+
+@pytest.mark.parametrize(
+    ("template", "size"),
+    [("ipv4_udp", 64), ("ipv6_udp", 64), ("ipv4_tcp", 64), ("ipv6_tcp", 74)],
+)
+def test_default_size_is_64_or_the_headers_if_longer(template: str, size: int) -> None:
+    # Owner decision 2026-12-04: max(64, template minimum), so every template works without size.
+    assert default_size(template) == size == max(64, HEADER_LENGTH[template])
+    assert len(build(template)) == size
 
 
 def test_read_frame_accepts_14_to_1514_bytes(tmp_path: Path) -> None:

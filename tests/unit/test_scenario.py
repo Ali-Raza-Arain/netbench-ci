@@ -121,6 +121,17 @@ def test_samples_below_min_samples_is_a_warning_not_an_error(tmp_path: Path) -> 
     )
 
 
+def test_ipv6_tcp_without_size_gets_its_header_length(tmp_path: Path) -> None:
+    root = copy_fixtures(tmp_path)
+    path = root / "valid/minimal.yaml"
+    rewrite(path, "template: ipv4_udp", "template: ipv6_tcp")
+
+    loaded = load_scenario(path, backends=BACKENDS)
+
+    assert loaded.normalized.packets[0].size == 74  # max(64, 74 bytes of headers)
+    assert loaded.packet_bytes[loaded.normalized.packets[0].name] == build("ipv6_tcp", 74)
+
+
 # --- overrides (FR-CFG-009) --------------------------------------------------------------------
 
 

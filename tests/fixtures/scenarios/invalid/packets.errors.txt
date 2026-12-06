@@ -1,4 +1,4 @@
-<fixtures>/invalid/packets.yaml: 15 errors
+<fixtures>/invalid/packets.yaml: 14 errors
   packets[0].fields.dst_mac: 8041827059 is not a MAC address (aa:bb:cc:dd:ee:ff)
       hint: quote MAC addresses in YAML ("aa:bb:cc:dd:ee:ff"); unquoted digits and colons are read as a number
   packets[0].fields.dst_port: 70000 is not a port number (0-65535)
@@ -15,5 +15,3 @@
   packets[4].fields.tcp_flags: 'SX' must be letters from FSRPAUEC, e.g. 'SA'
   packets[4].name: 'Bad_Name' is not a valid name
       hint: lowercase letters, digits, '.', '_' and '-', starting with a letter or digit, at most 32
-  packets[4].size: the default size 64 is smaller than the ipv6_tcp headers (74 bytes)
-      hint: set size to at least 74

@@ -8,6 +8,7 @@ same bytes (SCENARIO_SPEC § 2 ``packets[]``):
 - UDP: checksum over the pseudo-header (a computed 0 is sent as 0xFFFF, RFC 768).
 - TCP: seq 0, ack 0, no options, window 65535, urgent 0, flags from ``tcp_flags``.
 - Payload: ``size`` minus the headers, filled with ``payload_byte``.
+- Default ``size``: 64, or the template's header length when that is larger (``default_size``).
 """
 
 import ipaddress
@@ -20,6 +21,7 @@ TEMPLATES = ("ipv4_udp", "ipv6_udp", "ipv4_tcp", "ipv6_tcp")
 HEADER_LENGTH = {"ipv4_udp": 42, "ipv6_udp": 62, "ipv4_tcp": 54, "ipv6_tcp": 74}
 MIN_FRAME = 14
 MAX_FRAME = 1514
+MIN_DEFAULT_SIZE = 64
 FIELDS = (
     "src_mac",
     "dst_mac",
@@ -88,18 +90,33 @@ def defaults(template: str) -> dict[str, object]:
     return values
 
 
+def default_size(template: str) -> int:
+    """The frame size used when a scenario gives none: 64, or the headers if they are longer.
+
+    Raises:
+        PacketError: the template is unknown.
+    """
+    _check_template(template)
+    return max(MIN_DEFAULT_SIZE, HEADER_LENGTH[template])
+
+
 def _is_int_in(value: object, low: int, high: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
 
 
 def validate(
-    template: str, size: object = 64, fields: Mapping[str, object] | None = None
+    template: str, size: object = None, fields: Mapping[str, object] | None = None
 ) -> list[PacketError]:
-    """Every problem with a template, size and fields, in a stable order (empty when valid)."""
+    """Every problem with a template, size and fields, in a stable order (empty when valid).
+
+    ``size`` None means ``default_size(template)``.
+    """
     if template not in TEMPLATES:
         return [PacketError("template", f"{template!r} is not one of {', '.join(TEMPLATES)}")]
     errors = []
     minimum = HEADER_LENGTH[template]
+    if size is None:
+        size = default_size(template)
     if not _is_int_in(size, 0, 2**31):
         errors.append(PacketError("size", f"{size!r} is not a frame size in bytes"))
     elif isinstance(size, int) and size < minimum:
@@ -155,8 +172,10 @@ def internet_checksum(data: bytes) -> int:
     return ~total & 0xFFFF
 
 
-def build(template: str, size: int = 64, fields: Mapping[str, object] | None = None) -> bytes:
-    """Build one Ethernet frame (no FCS) of exactly ``size`` bytes.
+def build(
+    template: str, size: int | None = None, fields: Mapping[str, object] | None = None
+) -> bytes:
+    """Build one Ethernet frame (no FCS) of exactly ``size`` bytes (None: ``default_size``).
 
     Raises:
         PacketError: the first problem ``validate`` finds.
@@ -164,6 +183,8 @@ def build(template: str, size: int = 64, fields: Mapping[str, object] | None = N
     errors = validate(template, size, fields)
     if errors:
         raise errors[0]
+    if size is None:
+        size = default_size(template)
     f = {**defaults(template), **(fields or {})}
     version, tcp = _version(template), _is_tcp(template)
     protocol = 6 if tcp else 17

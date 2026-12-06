@@ -693,24 +693,19 @@ def _frame_file_issues(prefix: str, written: str, base_dir: Path) -> list[Issue]
 
 
 def _template_issues(prefix: str, packet: Mapping[str, Any]) -> list[Issue]:
-    size = packet.get("size", 64)
+    size = packet.get("size")
     fields = packet.get("fields", {})
     if not isinstance(fields, dict):
         fields = {}  # pydantic reports the type
     size_is_int = _is_int(size)
     issues = []
     template = packet["template"]
-    for error in packets.validate(template, size if size_is_int else 64, fields):
+    # A size that is not an int is pydantic's to report; check the rest with the default.
+    for error in packets.validate(template, size if size_is_int else None, fields):
         if error.field == "size" and not size_is_int:
             continue
         hint = None
         problem = error.problem
-        if error.field == "size" and "size" not in packet:
-            minimum = packets.HEADER_LENGTH[template]
-            problem = (
-                f"the default size 64 is smaller than the {template} headers ({minimum} bytes)"
-            )
-            hint = f"set size to at least {minimum}"
         name = error.field.removeprefix("fields.")
         if name in ("src_mac", "dst_mac") and _is_int(fields.get(name)):
             hint = (
@@ -778,7 +773,7 @@ def _normalize(
     packet_bytes = {}
     for packet in scenario.packets or []:
         if packet.template is not None:
-            size = 64 if packet.size is None else packet.size
+            size = packets.default_size(packet.template) if packet.size is None else packet.size
             fields = {**packets.defaults(packet.template), **packet.fields}
             data = packets.build(packet.template, size, fields)
         else:

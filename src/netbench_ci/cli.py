@@ -18,7 +18,14 @@ from netbench_ci import __version__
 from netbench_ci.errors import HostEnvironmentError, InputError, NetbenchError
 from netbench_ci.exit_codes import ExitCode, most_severe
 from netbench_ci.logsetup import LEVELS, configure_logging, use_color
-from netbench_ci.workspace import DEFAULT_WORKDIR
+from netbench_ci.workspace import (
+    DEFAULT_WORKDIR,
+    Destination,
+    Owner,
+    destination,
+    give_back,
+    sudo_owner,
+)
 
 if TYPE_CHECKING:
     from netbench_ci.report.content import Reportable
@@ -535,6 +542,7 @@ def _main(argv: list[str] | None) -> int:
     # For the result: how it was started, never where from (an interpreter path can name a home).
     args.arguments = list(sys.argv[1:] if argv is None else argv)
 
+    log_place = _before_write(args.log_file)
     try:
         with configure_logging(
             verbose=args.verbose,
@@ -542,6 +550,8 @@ def _main(argv: list[str] | None) -> int:
             log_file=args.log_file,
             no_color=args.no_color,
         ):
+            if args.log_file is not None:
+                _give_written(args.log_file, log_place)  # now, so a crash later changes nothing
             return _dispatch(args)
     except NetbenchError as err:  # the log file could not be opened
         _print_error(err.message, err.hint)
@@ -636,6 +646,10 @@ def _write_crash_log(err: BaseException) -> Path | None:
     """Write the traceback to a new private temp file (mode 0600, random name) and return it."""
     try:
         fd, name = tempfile.mkstemp(prefix="netbench-crash-", suffix=".log")
+        owner = sudo_owner(euid=os.geteuid(), environ=os.environ)
+        if owner is not None:  # the user attaches it to a report: no root needed to read it
+            with contextlib.suppress(OSError):
+                os.fchown(fd, owner.uid, owner.gid)  # the file mkstemp made, whatever its name
         with os.fdopen(fd, "w", encoding="utf-8") as log:
             log.write(f"netbench-ci {__version__} on Python {platform.python_version()}\n")
             log.write("".join(traceback.format_exception(err)))
@@ -1027,7 +1041,12 @@ def _compare_ab(args: argparse.Namespace, outcomes: "tuple[RunOutcome, RunOutcom
 
     codes = [ExitCode(comparison.exit_code), _code_of_step(show)]
     if args.output is not None:
-        codes.append(_code_of_step(lambda: save_document(comparison, args.output)))
+        output = args.output
+        codes.append(
+            _code_of_step(
+                lambda: _write_for_user(output, lambda: save_document(comparison, output))
+            )
+        )
     return most_severe(codes)
 
 
@@ -1089,6 +1108,51 @@ def _is_one_of(path: Path, *others: Path) -> bool:
         return False
 
 
+def _before_write(path: Path | None) -> tuple[Owner, Destination] | None:
+    """Under sudo, the user and how ``path``'s directory looks before NetBench writes there.
+
+    None when the file needs no new owner. Only reads (CLI_SPEC § 3.3, F-32).
+    """
+    owner = sudo_owner(euid=os.geteuid(), environ=os.environ)
+    if path is None or owner is None:
+        return None
+    return owner, destination(path.parent)
+
+
+def _give_written(path: Path, before: tuple[Owner, Destination] | None) -> None:
+    """Give the file NetBench wrote at ``path`` to the user behind sudo. Never raises.
+
+    The rules of ``workspace.give_back``: only in the user's own tree, only what this process
+    made, never through a link. What stays root's is a warning; the exit code does not change.
+    """
+    if before is None:
+        return
+    from netbench_ci.issues import printable  # light: imports only errors
+
+    owner, place = before
+    try:
+        problems = give_back([(place, [path.name])], owner, os.fchown)
+    except Exception as err:  # a bug: the file is written, and that must not be lost now
+        logger.debug("giving %s back failed", path, exc_info=True)
+        problems = [f"{type(err).__name__}: {err}"]
+    if problems:
+        logger.warning(
+            "%s stays owned by root: %s; fix it with: sudo chown %d:%d %s",
+            printable(str(path)),
+            printable("; ".join(problems)),
+            owner.uid,
+            owner.gid,
+            printable(str(path)),
+        )
+
+
+def _write_for_user(path: Path, write: Callable[[], None]) -> None:
+    """Run ``write``, which makes the file at ``path``, then give that file to the sudo user."""
+    before = _before_write(path)
+    write()
+    _give_written(path, before)
+
+
 def _code_of_step(step: Callable[[], None]) -> ExitCode:
     """Run a step after the verdict. If it fails, it must not hide the verdict or the next step."""
     try:
@@ -1140,7 +1204,12 @@ def _compare(args: argparse.Namespace) -> int:
 
     codes = [ExitCode(comparison.exit_code), _code_of_step(show)]
     if args.output is not None:
-        codes.append(_code_of_step(lambda: save_document(comparison, args.output)))
+        output = args.output
+        codes.append(
+            _code_of_step(
+                lambda: _write_for_user(output, lambda: save_document(comparison, output))
+            )
+        )
     return most_severe(codes)
 
 
@@ -1190,7 +1259,11 @@ def _report(args: argparse.Namespace) -> int:
         show = _print_out
     codes = [_code_of_step(lambda: show(rendered))]
     if args.output is not None:
-        codes.append(_code_of_step(lambda: write_atomic(args.output, rendered.encode("utf-8"))))
+        output = args.output
+        data = rendered.encode("utf-8")
+        codes.append(
+            _code_of_step(lambda: _write_for_user(output, lambda: write_atomic(output, data)))
+        )
     if summary is not None:
         summarized = f"\n\n{markdown.render(document, verbose=verbose)}"
         codes.append(_code_of_step(lambda: append_text(summary, summarized)))

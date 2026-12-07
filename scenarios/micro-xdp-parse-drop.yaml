@@ -45,10 +45,10 @@ metrics:
 thresholds:
   default:
     regression_pct: 5.0
-    regression_abs: 1.0
+    regression_abs: 1.5   # above one 1 ns step (SCENARIO_SPEC § 2 thresholds, T3.7)
   prog_ns_per_packet:
     regression_pct: 5.0
-    regression_abs: 1.0
+    regression_abs: 1.5   # above one 1 ns step (SCENARIO_SPEC § 2 thresholds, T3.7)
     improvement_pct: 5.0
 
 noise:

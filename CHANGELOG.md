@@ -69,6 +69,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   YAML aliases (`*name`) are refused. A hostile file gets exit 2, not a crash, a hang or a flood of output.
 - Project CI workflow (`.github/workflows/ci.yml`): lint, types and tests on Python 3.11–3.13,
   plus build and `twine check`. `make lint` also fails on `shell=True` or `os.system(` in `src/`.
+- Privileged smoke workflow (`.github/workflows/privileged-smoke.yml`): on a GitHub-hosted VM, every privileged test
+  as root, a real `netbench run`, and a check that nothing is left in `/sys/fs/bpf`. Functional only, never a
+  performance gate.
 - Documented exit codes (`ExitCode`) and error types. Errors print `error:` and `hint:` lines to
   stderr; Ctrl-C returns 130; an unexpected error returns 70 and prints the path of a private
   crash log instead of a traceback.

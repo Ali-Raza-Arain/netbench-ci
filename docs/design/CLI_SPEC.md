@@ -432,6 +432,7 @@ Stale resources: 3
   veth          nb1a2b3ca
 Nothing was removed. To remove them: sudo netbench cleanup --stale --yes
 ```
+With nothing found it prints `No stale resources found.` (or `… found in what could be read.` when a place was unreadable).
 Exit: 0 nothing left, or all removed · 2 no `--stale` · 3 not root with `--yes`, a run in progress with `--yes`, or a place
 that could not be read · 6 a removal failed, with the command to do it by hand; the others are still attempted.
 

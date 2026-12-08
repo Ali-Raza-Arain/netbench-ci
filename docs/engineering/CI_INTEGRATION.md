@@ -31,15 +31,24 @@ The file is [`.github/workflows/bpf.yml`](../../.github/workflows/bpf.yml) (T2.1
 The rules of § A.1 apply: read-only token, no persisted credentials, pinned actions.
 
 ### A.3 `privileged-smoke.yml` (functional only, no performance gating)
+The file is [`.github/workflows/privileged-smoke.yml`](../../.github/workflows/privileged-smoke.yml) (T4.4).
 GitHub-hosted Ubuntu runners are VMs with passwordless sudo, so they can usually load BPF
 programs. Use them to check that the pipeline works end to end. **Never** use them to judge
-performance, because neighbors make them noisy. Confirm this in T4.4.
+performance, because neighbors make them noisy. The job, on `ubuntu-24.04`:
 
-```yaml
-      - run: sudo apt-get install -y linux-tools-common linux-tools-$(uname -r) || sudo apt-get install -y bpftool
-      - run: sudo -E env NETBENCH_PRIVILEGED_TESTS=1 .venv/bin/pytest -m privileged
-      - run: sudo .venv/bin/netbench run scenarios/micro-xdp-pass.yaml --samples 3 --warmup 1
-```
+1. Installs `clang llvm libbpf-dev` and `linux-tools-$(uname -r)` (Ubuntu's `bpftool` comes from the
+   running kernel's linux-tools package), builds `bpf/`, and installs NetBench in `.venv`.
+2. Prints `sudo netbench doctor --backend bpf_test_run`, for the log.
+3. Runs every privileged test as root: `sudo -E env NETBENCH_PRIVILEGED_TESTS=1 .venv/bin/pytest -m privileged tests/integration`.
+4. CLI smoke: `sudo netbench run builtin:micro-xdp-pass --samples 3 --warmup 1 --cpu 0`, then `netbench report` on it
+   as the normal user (the result was given back).
+5. Always, even after a failed step: no `netbench-*` left in `/sys/fs/bpf`, and `sudo netbench cleanup --stale`
+   reports `No stale resources found.`
+
+Some privileged tests assert verdicts (`ab`: the slow sample is a regression, A/A is not). They compare a
+program with a ~12× slower one, or with itself under the CI rule, so a noisy runner should not flip them; if one
+ever does, that is a finding, not a reason to loosen the test. If GitHub-hosted runners stop loading BPF
+(RISKS R-09), this job is optional: run the same steps in a local VM.
 
 ### A.4 Release (`release.yml`, M4)
 On a `v*` tag: build, `twine check`, then publish with PyPI **Trusted Publishing** (OIDC,

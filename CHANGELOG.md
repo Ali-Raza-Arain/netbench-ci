@@ -7,6 +7,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 ## [Unreleased]
 
 ### Added
+- `scripts/method_validation.py`: the BENCHMARK_METHODOLOGY § 10 validation (A/A and sensitivity, 20 each, with
+  `netbench ab`) plus a two-run noise check. First result in COMPATIBILITY.md: a Ubuntu 24.04 VM, 0 of 20 A/A false
+  positives, 20 of 20 regressions found.
 - README quickstart: install from a checkout, validate, dry-run, run, baseline, compare, `ab` and report; a scenario for
   your own program; exit codes; how to read a verdict and why few-ns programs in a VM are often inconclusive.
 - Project documentation pack: PRD, architecture, requirements, specs, roadmap, task backlog,
@@ -95,6 +98,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Under sudo, a new `--log-file`, the file of `compare --output`, `ab --output` and `report --output`, and the exit-70
   crash log go to the user who ran sudo, with the same rules as `run`'s files: only in that user's own tree (the crash
   log excepted), only what NetBench made, never through a link. A failure is a warning naming the `sudo chown`.
+- Built-in scenarios use `regression_abs: 1.5` instead of 1.0, so a single 1 ns step is never a regression (their
+  `config_sha256` changes; `comparability_sha256` does not).
 - A template packet without `size` gets 64 bytes, or the template's header length when that is larger: an `ipv6_tcp`
   packet now gets 74 instead of failing validation. Other templates still get 64, so no existing hash changes.
 - New requirement NFR-SEC-009: tests that touch the real kernel are opt-in and root-gated. The gate already existed;

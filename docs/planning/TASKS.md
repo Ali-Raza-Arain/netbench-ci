@@ -334,12 +334,15 @@ for the owner.
   with golden comparison JSON and text.
 - **Acceptance:** byte-identical outputs. `--update-golden` option works.
 
-### [ ] T3.7 🔒 Method validation (A/A + sensitivity)
+### [x] T3.7 🔒 Method validation (A/A + sensitivity)
 - **Depends:** T3.5, T2.10
 - **Do:** add a script or test running METHODOLOGY § 10 on the reference VM.
 - **Acceptance (M3 exit):** A/A gives 0 regressions in 20. Sensitivity detects ≥ 19 in 20.
   Results recorded in COMPATIBILITY.md. Also the two-run noise check from T2.10 (CV ≤ 5% or stdev ≤ resolution),
   on the reference host (owner, 2026-12-05).
+- Done 2026-12-05 in VM `nb` with `scripts/method_validation.py`: A/A 0 of 20, sensitivity 20 of 20, noise check all
+  quiet. The VM is the reference host for 0.2.0 (owner); a quiet bare-metal run is optional (T6.2). Built-in
+  `regression_abs` raised to 1.5 after the run (a single 1 ns step crossed 1.0).
 
 ### [x] T3.8 Packet mix polish (F-36)
 - **Depends:** T3.5
@@ -415,3 +418,5 @@ for the owner.
 - [ ] **T6.2** Tested matrix: Ubuntu 22.04 and 24.04, at least two kernels, bare metal plus VM.
 - [ ] **T6.3** Verify NetBench overhead and performance NFRs.
 - [ ] **T6.4** Community files: issue templates, CODE_OF_CONDUCT, discussion guidelines.
+- [ ] **T6.5** Finer sensitivity check: a sample a few percent slower than `xdp_parse_drop`, added to
+  METHODOLOGY § 10, to show the smallest change found (T3.7's slow sample is ~12× slower; owner, 2026-12-05).

@@ -264,3 +264,9 @@ mismatch with severity and allowed state, and the reason for each verdict.
    Expect `regression` in ≥ 19 of 20 comparisons.
 3. Record both outcomes, plus kernel, CPU and VM type, in
    [COMPATIBILITY.md](COMPATIBILITY.md#tested-matrix). Re-run after any change to `stats` or `compare`.
+
+`scripts/method_validation.py` runs 1 and 2 with `netbench ab` (the two tests alternate in ABBA blocks), plus a
+two-run noise check of each built-in scenario, and writes a summary with the COMPATIBILITY.md row. Run it as root
+in a VM or on a dedicated host: `sudo .venv/bin/python scripts/method_validation.py --cpu N --out DIR`.
+Limit: the slow sample costs about ten times the fast one, so test 2 shows that a large regression is found,
+not how small a change can be (T6.5).

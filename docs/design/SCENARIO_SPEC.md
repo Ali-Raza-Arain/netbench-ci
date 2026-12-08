@@ -58,10 +58,10 @@ metrics:
 thresholds:
   default:
     regression_pct: 5.0
-    regression_abs: 1.0
+    regression_abs: 1.5          # above one step of a whole-ns metric
   prog_ns_per_packet:
     regression_pct: 5.0
-    regression_abs: 1.0
+    regression_abs: 1.5
     improvement_pct: 5.0
 
 noise:

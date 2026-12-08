@@ -1,0 +1,47 @@
+# Privileged smoke (CI_INTEGRATION § A.3, T4.4): does the pipeline work end to end on a real kernel?
+# GitHub-hosted runners are throwaway VMs with passwordless sudo, so they can load BPF programs.
+# Functional only: a shared VM is too noisy to judge performance, so nothing here gates on numbers.
+# If these runners ever stop loading BPF (RISKS R-09), this job is optional: run the same steps in
+# a local VM. Actions are pinned to release commit hashes.
+name: privileged-smoke
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # -e and -o pipefail, so a failure inside a pipe fails the step
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # bpftool on Ubuntu comes from the linux-tools package of the running kernel.
+      - run: sudo apt-get update && sudo apt-get install -y clang llvm libbpf-dev linux-tools-common "linux-tools-$(uname -r)"
+      - run: make -C bpf
+      - run: python -m venv .venv
+      - run: make install PYTHON=.venv/bin/python
+      - name: doctor (as root, for the log)
+        run: sudo .venv/bin/netbench doctor --backend bpf_test_run
+      - name: privileged tests
+        run: sudo -E env NETBENCH_PRIVILEGED_TESTS=1 PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest -m privileged -p no:cacheprovider tests/integration
+      - name: CLI smoke
+        run: |
+          sudo .venv/bin/netbench run builtin:micro-xdp-pass --samples 3 --warmup 1 --cpu 0 --output smoke.json
+          .venv/bin/netbench report smoke.json
+      - name: nothing left behind (also after a failed step)
+        if: always()
+        run: |
+          left="$(sudo find /sys/fs/bpf -maxdepth 1 -name 'netbench-*')"
+          if [ -n "$left" ]; then echo "left in bpffs: $left"; exit 1; fi
+          sudo .venv/bin/netbench cleanup --stale | tee stale.txt
+          grep -qx 'No stale resources found.' stale.txt

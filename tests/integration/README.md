@@ -23,10 +23,10 @@ Afterwards check that nothing is left: `sudo ls -A /sys/fs/bpf` shows no `netben
 | `test_run_command_privileged.py` | Under `sudo`, `netbench run` gives the files it wrote back to the user and changes no other owner | 2026-12-05 |
 | `test_stale_privileged.py` | `cleanup --stale` lists stale pins and removes them with `--yes` | 2026-12-05 |
 | `test_ab_privileged.py` | `netbench ab`: an A/A run is not a regression; the slow sample is a regression | 2026-12-05 |
-| `test_sudo_outputs_privileged.py` | Under `sudo`, `--log-file`, `compare`/`report --output` and the crash log go to the user; outside the user's tree they stay root's | not run yet |
+| `test_sudo_outputs_privileged.py` | Under `sudo`, `--log-file`, `compare`/`report --output` and the crash log go to the user; outside the user's tree they stay root's | 2026-12-05 |
 
 Host of the last run: a Multipass VM, Ubuntu 24.04, kernel 6.8.0, bpftool 7.4.0, 2 vCPU, 4 GB. All 13 tests passed,
-5 runs in a row, 8–9 s each. Nothing was left in `/sys/fs/bpf` afterwards.
+5 runs in a row, 8–9 s each. Again 2026-12-05 with the 3 new give-back tests: 16 passed, 8.7 s. Nothing was left in `/sys/fs/bpf` afterwards.
 
 ## Two-run noise check (T2.10)
 

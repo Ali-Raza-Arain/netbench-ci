@@ -1,0 +1,135 @@
+# Covers: BENCHMARK_METHODOLOGY § 10 (T3.7), FR-CMP-005
+"""The pure parts of ``scripts/method_validation.py``: order, tallies, noise rows, acceptance."""
+
+import copy
+import importlib.util
+import json
+from collections import Counter
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+from helpers.result_fixtures import RESULTS
+
+SCRIPT = Path(__file__).parents[2] / "scripts" / "method_validation.py"
+if not SCRIPT.exists():
+    pytest.skip("scripts/ is not shipped in the sdist", allow_module_level=True)
+
+
+def _load() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("method_validation", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+mv = _load()
+
+
+def document(path: Path) -> dict[str, Any]:
+    loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return loaded
+
+
+REGRESSION = document(RESULTS / "comparison-v1.json")
+PASS = document(RESULTS / "pairs" / "pass" / "expected-comparison.json")
+RESULT = document(RESULTS / "result-v1-success.json")
+
+
+def test_the_two_tests_alternate_in_abba_blocks() -> None:
+    order = mv.schedule(4)
+    assert order == ["aa", "sens", "sens", "aa", "aa", "sens", "sens", "aa"]
+    assert Counter(mv.schedule(20)) == {"aa": 20, "sens": 20}
+    assert Counter(mv.schedule(3)) == {"aa": 3, "sens": 3}
+
+
+def test_tally_counts_verdicts_and_missing_runs() -> None:
+    assert mv.tally([REGRESSION, PASS, None, PASS]) == Counter(
+        {"pass": 2, "regression": 1, "missing": 1}
+    )
+
+
+def test_cv_values_take_both_sides_of_gating_rows_only() -> None:
+    values = mv.cv_values([REGRESSION, None])
+    gating = [row for row in REGRESSION["metrics"] if row["gating"]]
+    assert len(values) == 2 * len(gating)
+    assert values[:2] == [gating[0]["baseline"]["cv_pct"], gating[0]["current"]["cv_pct"]]
+
+
+def test_distribution() -> None:
+    assert mv.distribution([1.0, 2.0, 9.0, 4.0]) == {
+        "n": 4,
+        "min": 1.0,
+        "median": 3.0,
+        "max": 9.0,
+        "over_5_pct": 25.0,
+    }
+    assert mv.distribution([])["median"] is None
+
+
+def test_a_quiet_case_is_low_cv_or_spread_within_the_resolution() -> None:
+    result = copy.deepcopy(RESULT)
+    summary = result["cases"][0]["metrics"][0]["summary"]
+    rows = mv.noise_rows(result, 5.0)
+    assert [row["metric"] for row in rows] == ["prog_ns_per_packet"] * len(result["cases"])
+    assert rows[0]["quiet"]  # CV 2.46 %
+
+    summary["cv_pct"], summary["stdev"] = 20.0, 0.9  # noisy by CV, but within 1 ns
+    assert mv.noise_rows(result, 5.0)[0]["quiet"]
+
+    summary["stdev"] = 1.5
+    assert not mv.noise_rows(result, 5.0)[0]["quiet"]
+
+    result["cases"][0]["metrics"][0]["status"] = "error"
+    assert not mv.noise_rows(result, 5.0)[0]["quiet"]
+
+
+@pytest.mark.parametrize(
+    ("aa", "sens", "met"),
+    [
+        ({"pass": 15, "inconclusive": 5}, {"regression": 19, "inconclusive": 1}, (True, True)),
+        ({"pass": 19, "regression": 1}, {"regression": 20}, (False, True)),
+        ({"pass": 20}, {"regression": 18, "inconclusive": 2}, (True, False)),
+        ({"pass": 19, "missing": 1}, {"regression": 19, "missing": 1}, (False, False)),
+    ],
+)
+def test_acceptance(aa: dict[str, int], sens: dict[str, int], met: tuple[bool, bool]) -> None:
+    quiet = [{"quiet": True}]
+    result = mv.acceptance(Counter(aa), Counter(sens), 20, quiet)
+    assert (result["aa_no_regression"], result["sensitivity_detects"]) == met
+    assert result["noise_two_runs_quiet"]
+    assert not mv.acceptance(Counter(aa), Counter(sens), 20, [])["noise_two_runs_quiet"]
+
+
+def test_matrix_row_has_the_compatibility_columns() -> None:
+    row = mv.matrix_row(RESULT["environment"], Counter(), Counter({"regression": 20}), 20)
+    cells = [cell.strip() for cell in row.strip("|").split("|")]
+    assert len(cells) == 10
+    assert cells[1:3] == ["ubuntu 24.04", RESULT["environment"]["kernel"]["release"]]
+    assert cells[7:] == ["0 of 20", "20 of 20", ""]
+
+
+def test_render_lists_every_noise_row() -> None:
+    summary = {
+        "date": "2026-12-05",
+        "settings": {"n": 20},
+        "aa": {"verdicts": {"pass": 20}},
+        "sensitivity": {"verdicts": {"regression": 20}},
+        "aa_cv_pct": {},
+        "sensitivity_cv_pct": {},
+        "acceptance": {},
+        "noise": [{"scenario": "s", "run": 1, "quiet": False}],
+        "matrix_row": "| x |",
+    }
+    text = mv.render(summary)
+    assert "| s | 1 | None |" in text
+    assert text.rstrip().endswith("| x |")
+
+
+def test_refuses_to_start_without_root(capsys: pytest.CaptureFixture[str]) -> None:
+    if mv.os.geteuid() == 0:
+        pytest.skip("runs as root")
+    assert mv.main(["--cpu", "0", "--out", "unused"]) == 2
+    assert "run as root" in capsys.readouterr().err

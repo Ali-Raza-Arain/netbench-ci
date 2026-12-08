@@ -88,6 +88,37 @@ def distribution(values: Sequence[float]) -> dict[str, float | int | None]:
     }
 
 
+def shift(comparison: Document | None) -> float | None:
+    """How much worse B is than A, in %, averaged over the gating cases (negative: better).
+
+    In an A/A comparison this should scatter around 0. Always positive means the side measured
+    as B (the second object loaded) is slower; a random sign with a steady size means each load
+    of a program has its own offset (T4.4 finding).
+    """
+    worse = []
+    for row in gating_rows(comparison or {}):
+        delta = row.get("rel_delta_pct")
+        if not isinstance(delta, int | float):
+            continue
+        worse.append(-delta if row.get("direction") == "higher_is_better" else delta)
+    return round(statistics.fmean(worse), 2) if worse else None
+
+
+def shift_signs(shifts: Iterable[float | None]) -> dict[str, int]:
+    """How often B came out worse, better or equal; ``unknown``: nothing to compare."""
+    counts = {"b_worse": 0, "b_better": 0, "equal": 0, "unknown": 0}
+    for value in shifts:
+        if value is None:
+            counts["unknown"] += 1
+        elif value > 0:
+            counts["b_worse"] += 1
+        elif value < 0:
+            counts["b_better"] += 1
+        else:
+            counts["equal"] += 1
+    return counts
+
+
 def noise_rows(result: Document, max_cv: float) -> list[dict[str, Any]]:
     """Each gating case of a result: its CV, stdev, resolution, and whether it is quiet enough.
 
@@ -223,6 +254,7 @@ def run_all(args: argparse.Namespace) -> int:
 
     aa, sens = tally(found["aa"]), tally(found["sens"])
     met = acceptance(aa, sens, args.n, noise)
+    shifts = [shift(doc) for doc in found["aa"]]
     summary = {
         "date": datetime.date.today().isoformat(),
         "settings": {
@@ -235,6 +267,8 @@ def run_all(args: argparse.Namespace) -> int:
         },
         "aa": {"verdicts": dict(aa), "exit_codes": codes["aa"]},
         "sensitivity": {"verdicts": dict(sens), "exit_codes": codes["sens"]},
+        "aa_shift_pct": shifts,
+        "aa_shift_signs": shift_signs(shifts),
         "aa_cv_pct": distribution(cv_values(found["aa"])),
         "sensitivity_cv_pct": distribution(cv_values(found["sens"])),
         "noise": noise,
@@ -259,6 +293,8 @@ def render(summary: Mapping[str, Any]) -> str:
         "",
         f"- A/A verdicts (n={n}): {summary['aa']['verdicts']}",
         f"- Sensitivity verdicts (n={n}): {summary['sensitivity']['verdicts']}",
+        f"- A/A shift of B vs A, % worse (per comparison): {summary['aa_shift_pct']}",
+        f"- A/A shift signs: {summary['aa_shift_signs']}",
         f"- A/A CV % (both sides, every case): {summary['aa_cv_pct']}",
         f"- Sensitivity CV %: {summary['sensitivity_cv_pct']}",
         f"- Acceptance: {summary['acceptance']}",

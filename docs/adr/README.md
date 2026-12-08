@@ -19,5 +19,6 @@ Agents may build against a Proposed ADR but must not change its decision without
 | [0008](0008-bpf-sample-programs-packaging-license.md) | BPF sample programs: packaging and license | Accepted |
 | [0009](0009-builtin-scenarios.md) | Built-in scenarios: `builtin:` names and wheel layout | Accepted |
 | [0010](0010-when-a-run-asks-for-confirmation.md) | When a run asks for confirmation, and how a plan is written | Accepted |
+| [0011](0011-repeated-loads.md) | Repeated loads: per-load variation in the run and in the confidence interval | Accepted |
 
 New ADR: copy [0000-template.md](0000-template.md) to `NNNN-short-title.md` and add a row here.

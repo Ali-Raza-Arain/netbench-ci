@@ -344,6 +344,15 @@ for the owner.
   quiet. The VM is the reference host for 0.2.0 (owner); a quiet bare-metal run is optional (T6.2). Built-in
   `regression_abs` raised to 1.5 after the run (a single 1 ns step crossed 1.0).
 
+### [ ] T3.9 Repeated loads and a load-level CI (ADR-0011)
+- **Depends:** T3.7, T4.4 (finding) · **Covers:** FR-CMP-010, FR-RUN-*
+- **Do:** in reviewable steps: (1) `run.loads` and `--loads` (scenario, overrides, hashes), `samples[].load` in the
+  result; (2) the run engine loads, measures and cleans up once per load, `ab` per block; (3) the two-stage
+  bootstrap and the one-load warning; (4) specs, schema goldens, fixtures; (5) re-run § 10 in the VM and on GitHub.
+- **Acceptance:** single-load inputs give the same pinned CI as before; a fake adapter with a per-load offset gives
+  a CI that covers it (A/A not a regression); privileged tests pass in the VM; GitHub A/A: no regression and no
+  false improvement in 20; sensitivity ≥ 19 of 20.
+
 ### [x] T3.8 Packet mix polish (F-36)
 - **Depends:** T3.5
 - **Acceptance:** multi-case scenarios compare per case. The report groups by case.

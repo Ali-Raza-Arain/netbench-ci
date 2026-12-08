@@ -269,4 +269,6 @@ mismatch with severity and allowed state, and the reason for each verdict.
 two-run noise check of each built-in scenario, and writes a summary with the COMPATIBILITY.md row. Run it as root
 in a VM or on a dedicated host: `sudo .venv/bin/python scripts/method_validation.py --cpu N --out DIR`.
 Limit: the slow sample costs about ten times the fast one, so test 2 shows that a large regression is found,
-not how small a change can be (T6.5).
+not how small a change can be (T6.5). The summary also gives each A/A comparison's shift (how much worse B is,
+in %) and how often B came out worse: always worse points to load order, a random sign with a steady size to an
+offset per loaded program (T4.4 finding).

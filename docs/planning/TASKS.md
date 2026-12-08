@@ -377,10 +377,12 @@ for the owner.
 - **Done 2026-12-05:** FakeAdapter part (`tests/unit/test_ab.py`); 🔒 part in VM `nb`
   (`tests/integration/test_ab_privileged.py`, pinned, 10 pairs), after the resolution floor (ADR-0007 amendment).
 
-### [ ] T4.4 Project CI: BPF build and privileged smoke
+### [x] T4.4 Project CI: BPF build and privileged smoke
 - **Depends:** T2.10 · **Files:** `.github/workflows/{bpf,privileged-smoke}.yml`
 - **Acceptance:** green on GitHub-hosted runners, or a documented fallback if they cannot load
   BPF (RISKS R-09).
+- Done 2026-12-05: all six checks green on GitHub, `privileged-smoke` included (BPF loads there, R-09 not needed).
+  The A/A verdict is an expected failure on GitHub runners until T3.9 (ADR-0011) lands.
 
 ### [ ] T4.5 User CI guide validated
 - **Depends:** T4.1 (T4.3 optional) · **Covers:** FR-CI-004

@@ -58,6 +58,26 @@ def test_cv_values_take_both_sides_of_gating_rows_only() -> None:
     assert values[:2] == [gating[0]["baseline"]["cv_pct"], gating[0]["current"]["cv_pct"]]
 
 
+def test_shift_is_the_mean_worsening_of_b_over_the_gating_cases() -> None:
+    gating = [row["rel_delta_pct"] for row in REGRESSION["metrics"] if row["gating"]]
+    assert mv.shift(REGRESSION) == round(sum(gating) / len(gating), 2)
+    assert mv.shift(None) is None
+
+    flipped = copy.deepcopy(REGRESSION)
+    for row in flipped["metrics"]:
+        row["direction"] = "higher_is_better"  # a positive delta is now B being better
+    assert mv.shift(flipped) == -mv.shift(REGRESSION)
+
+
+def test_shift_signs_tell_order_bias_from_scatter() -> None:
+    assert mv.shift_signs([6.5, 0.0, -1.2, None, 3.0]) == {
+        "b_worse": 2,
+        "b_better": 1,
+        "equal": 1,
+        "unknown": 1,
+    }
+
+
 def test_distribution() -> None:
     assert mv.distribution([1.0, 2.0, 9.0, 4.0]) == {
         "n": 4,
@@ -117,6 +137,8 @@ def test_render_lists_every_noise_row() -> None:
         "settings": {"n": 20},
         "aa": {"verdicts": {"pass": 20}},
         "sensitivity": {"verdicts": {"regression": 20}},
+        "aa_shift_pct": [6.5],
+        "aa_shift_signs": {"b_worse": 1},
         "aa_cv_pct": {},
         "sensitivity_cv_pct": {},
         "acceptance": {},

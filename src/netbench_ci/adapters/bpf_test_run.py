@@ -203,16 +203,23 @@ class BpfTestRunAdapter(Adapter):
         name, object_path = self._program(scenario)
         run = scenario.normalized.run
         pin_dir = _pin_dir(run_id)
-        samples = (run.warmup_samples + run.samples) * len(scenario.normalized.packets)
+        # Each load is fresh, so it warms up again (ADR-0011).
+        samples = (run.warmup_samples * run.loads + run.samples) * len(scenario.normalized.packets)
         return RunPlan(
             actions=(
                 PlannedAction("create", "packet files in the run directory"),
-                PlannedAction("create", f"bpffs dir {pin_dir} (mode 0700)", changes_host=True),
+                PlannedAction(
+                    "create",
+                    f"bpffs dir {pin_dir} (mode 0700), once per load",
+                    changes_host=True,
+                    times=run.loads,
+                ),
                 PlannedAction(
                     "exec",
                     "load the program",
                     argv=("bpftool", "prog", "loadall", str(object_path), pin_dir, "type", "xdp"),
                     changes_host=True,
+                    times=run.loads,
                 ),
                 PlannedAction(
                     "exec",
@@ -223,7 +230,12 @@ class BpfTestRunAdapter(Adapter):
                     ),
                     times=samples,
                 ),
-                PlannedAction("cleanup", f"remove {pin_dir} and the pins in it", changes_host=True),
+                PlannedAction(
+                    "cleanup",
+                    f"remove {pin_dir} and the pins in it, after each load",
+                    changes_host=True,
+                    times=run.loads,
+                ),
             ),
             required_capabilities=self.info.required_capabilities,
         )

@@ -7,11 +7,23 @@ repeats per sample, so it is also shortened: a long name must not multiply into 
 
 import csv
 import io
+from typing import Literal
 
 from netbench_ci.issues import short_and_printable
 from netbench_ci.results.models import BaselineEnvelope, Metric, Result
 
-COLUMNS = ("run_id", "case", "metric", "unit", "phase", "index", "value", "status", "reason")
+COLUMNS = (
+    "run_id",
+    "case",
+    "metric",
+    "unit",
+    "phase",
+    "index",
+    "load",
+    "value",
+    "status",
+    "reason",
+)
 _MAX_CELL = 300
 _FORMULA_START = ("=", "+", "-", "@", "\uff1d", "\uff0b", "\uff0d", "\uff20")  # also full-width
 
@@ -21,13 +33,29 @@ def _text(value: str) -> str:
     return f"'{cell}" if cell.lstrip().startswith(_FORMULA_START) else cell
 
 
-def _sample_rows(metric: Metric) -> list[tuple[str, str, str]]:
-    """``(phase, index, value)``. A number is exact, and by its type it can stay negative."""
-    return [
-        (phase, str(index), _text(value) if isinstance(value, str) else repr(float(value)))
-        for phase, values in (("warmup", metric.warmup_values), ("measure", metric.values))
-        for index, value in enumerate(values)
-    ]
+def _sample_rows(result: Result, case: str, metric: Metric) -> list[tuple[str, str, str, str]]:
+    """``(phase, index, load, value)``. A number is exact, and by its type it can stay negative.
+
+    ``load`` is empty when the result cannot tell it: its samples were left out.
+    """
+    rows: list[tuple[str, str, str, str]] = []
+    phases: tuple[tuple[Literal["warmup", "measure"], list[float | str]], ...] = (
+        ("warmup", metric.warmup_values),
+        ("measure", metric.values),
+    )
+    for phase, values in phases:
+        loads = result.sample_loads(case, phase)
+        known = len(loads) == len(values)
+        rows += [
+            (
+                phase,
+                str(index),
+                str(loads[index]) if known else "",
+                _text(value) if isinstance(value, str) else repr(float(value)),
+            )
+            for index, value in enumerate(values)
+        ]
+    return rows
 
 
 def render(document: Result | BaselineEnvelope) -> str:
@@ -40,6 +68,6 @@ def render(document: Result | BaselineEnvelope) -> str:
         for metric in case.metrics:
             start = (result.run.id, _text(case.name), _text(metric.name), _text(metric.unit))
             end = (metric.status, "" if metric.reason is None else _text(metric.reason))
-            samples = _sample_rows(metric) or [("", "", "")]
+            samples = _sample_rows(result, case.name, metric) or [("", "", "", "")]
             writer.writerows((*start, *sample, *end) for sample in samples)
     return out.getvalue()

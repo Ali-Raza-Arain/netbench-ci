@@ -710,35 +710,53 @@ def _stopped_by(name: str, cause: _Stop) -> _Stop:
     )
 
 
-def _drive(measurements: Sequence["_Measurement"]) -> None:
-    """Set up, sample and tear down every run. Nothing an adapter throws leaves this.
+def load_shares(samples: int, loads: int) -> list[int]:
+    """Measured samples per case of each load: they differ by at most one, earlier loads first."""
+    base, extra = divmod(samples, loads)
+    return [base + (1 if load < extra else 0) for load in range(loads)]
 
-    One run, or the two runs of an A/B session, sample by sample in ABBA order. The first failure
-    stops them all: a comparison needs both, so more samples would only cost time.
+
+def _drive(measurements: Sequence["_Measurement"]) -> None:
+    """Load, sample, tear down and clean up every run, ``run.loads`` times (ADR-0011).
+
+    One run, or the two runs of an A/B session (a block loads both), sample by sample in ABBA order.
+    Each load takes its warm-up samples, then its share of the measured ones. The first failure
+    stops them all: a comparison needs both, so more samples would only cost time. Nothing an
+    adapter throws leaves this. The last load is cleaned up by the caller, with the rest of the run.
     """
 
     def stopped() -> bool:
         return any(measurement.stop is not None for measurement in measurements)
 
+    run = measurements[0].scenario.normalized.run
+    cases = list(measurements[0].taken)
     started: list[_Measurement] = []
-    for measurement in measurements:
-        started.append(measurement)
-        measurement.attempt(measurement.setup)
-        if measurement.stop is not None:
+    first_index = 0  # sample indexes count on across loads, so every sample has its own
+    for load, share in enumerate(load_shares(run.samples, run.loads)):
+        if load:
+            _unload(started)
+            started = []
+            if stopped():
+                break
+        for measurement in measurements:
+            started.append(measurement)
+            measurement.attempt(partial(measurement.setup, load))
+            if measurement.stop is not None:
+                break
+        if stopped():
             break
-    if not stopped():
-        run = measurements[0].scenario.normalized.run
-        order = _sample_order(
-            list(measurements[0].taken), run.warmup_samples, run.samples, run.order
-        )
-        for index, phase, case in order:
-            for side in _turns(len(measurements), index, run.warmup_samples):
+        for position, phase, case in _sample_order(cases, run.warmup_samples, share, run.order):
+            for side in _turns(len(measurements), position, run.warmup_samples):
                 measurement = measurements[side]
+                index = first_index + position
                 measurement.attempt(partial(measurement.sample, index, phase, case))
                 if measurement.stop is not None:
                     break
             if stopped():
                 break
+        if stopped():
+            break
+        first_index += run.warmup_samples + share
     for measurement in reversed(started):  # never the teardown of a run that was not set up
         measurement.attempt_teardown()
     for measurement in measurements:
@@ -749,6 +767,14 @@ def _drive(measurements: Sequence["_Measurement"]) -> None:
         for measurement in measurements:
             if measurement.stop is None:
                 measurement.stop = _stopped_by(name, cause)
+
+
+def _unload(started: Sequence["_Measurement"]) -> None:
+    """End one load: tear down, then clean up what it registered, last set up first."""
+    for measurement in reversed(started):
+        measurement.attempt_teardown()
+    for measurement in reversed(started):
+        measurement.clean_load()
 
 
 def _wanted(spec: MetricSpec, selected: Sequence[str]) -> bool:
@@ -780,6 +806,7 @@ class _Measurement:
         self.samples: list[Sample] = []
         self.taken: dict[str, list[_Taken]] = {packet.name: [] for packet in normalized.packets}
         self.stop: _Stop | None = None
+        self._load = 0
 
     @property
     def scenario(self) -> LoadedScenario:
@@ -797,11 +824,30 @@ class _Measurement:
                 logger.debug("%s stopped the run", type(err).__name__, exc_info=True)
                 self.stop = _merged(self.stop, _from_exception(err))
 
-    def setup(self) -> None:
-        """Create the run's resources."""
+    def setup(self, load: int) -> None:
+        """Create the run's resources for one fresh load of the program."""
+        self._phase = "setup"
+        self._load = load
         with self._signals.stoppable():
             self._raise_if_interrupted()
             self._prepared.adapter.setup(self.scenario, self._context)
+
+    def clean_load(self) -> None:
+        """Clean up what this load registered. A failure stops the run: a resource may remain."""
+        self._phase = "cleanup between loads"
+        with run_id_context(self._context.run_id):
+            failed = [o for o in self._context.tracker.cleanup_load() if o.status == "failed"]
+        error = cleanup_error(failed)
+        if error is not None and self.stop is None:
+            self.stop = _Stop(
+                "failed",
+                ExitCode.CLEANUP_FAILED,
+                RunError(
+                    type="CleanupError",
+                    message=f"after load {self._load}: {error.message}",
+                    hint=error.hint,
+                ),
+            )
 
     def sample(self, index: int, phase: str, case: str) -> None:
         """Take one sample of one case.
@@ -862,6 +908,7 @@ class _Measurement:
                 index=index,
                 phase=cast(Literal["warmup", "measure"], phase),
                 case=case,
+                load=self._load,
                 started_at=started_at,
                 elapsed_s=outcome.elapsed_s,
                 status="error" if problem else "ok",

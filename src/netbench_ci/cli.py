@@ -236,7 +236,8 @@ def _add_run_command(
 def _add_session_options(parser: argparse.ArgumentParser, *, result: str) -> None:
     """The options ``run`` and ``ab`` share: overrides, labels and grants (CLI_SPEC § 3.3)."""
     for flag, dest, what in (
-        ("--warmup", "warmup_samples", "run.warmup_samples: warm-up samples per case"),
+        ("--loads", "loads", "run.loads: fresh loads of the program the samples come from"),
+        ("--warmup", "warmup_samples", "run.warmup_samples: warm-up samples per case and load"),
         ("--repeat", "repeat", "run.repeat: packets per sample"),
         ("--cpu", "cpu", "run.cpu: the CPU to pin the run to"),
     ):
@@ -766,7 +767,8 @@ def _validation_text(loaded: "LoadedScenario") -> str:
     lines.append(f"  packets:   {packets}")
     cpu = f", cpu {n.run.cpu}" if n.run.cpu is not None else ""
     lines.append(
-        f"  run:       {n.run.warmup_samples} warm-up + {n.run.samples} samples, "
+        f"  run:       {n.run.warmup_samples} warm-up + {n.run.samples} samples "
+        f"over {n.run.loads} load{'' if n.run.loads == 1 else 's'}, "
         f"repeat {n.run.repeat}, order {n.run.order}{cpu}"
     )
     lines.append(f"  metrics:   {', '.join(n.metrics)}")
@@ -820,7 +822,11 @@ def _run(args: argparse.Namespace) -> int:
     labels = _parse_labels(args.label)
     runner.check_labels(labels)
     overrides = Overrides(
-        samples=args.samples, warmup_samples=args.warmup_samples, repeat=args.repeat, cpu=args.cpu
+        samples=args.samples,
+        loads=args.loads,
+        warmup_samples=args.warmup_samples,
+        repeat=args.repeat,
+        cpu=args.cpu,
     )
     loaded = _load_scenario(args.scenario, overrides)
     if args.output is not None and _is_one_of(args.output, *_inputs_of(loaded)):
@@ -878,7 +884,7 @@ def _after_run(
     summary = render_summary(
         result,
         primary=loaded.normalized.metrics,
-        planned_warmup=run.warmup_samples * cases,
+        planned_warmup=run.warmup_samples * run.loads * cases,
         planned_samples=run.samples * cases,
         result_path=None if outcome.result_path is None else str(outcome.result_path),
     )
@@ -923,7 +929,11 @@ def _ab(args: argparse.Namespace) -> int:
                 hint="build both objects first, for example with make -C bpf",
             )
     overrides = Overrides(
-        samples=args.samples, warmup_samples=args.warmup_samples, repeat=args.repeat, cpu=args.cpu
+        samples=args.samples,
+        loads=args.loads,
+        warmup_samples=args.warmup_samples,
+        repeat=args.repeat,
+        cpu=args.cpu,
     )
     sides = (
         _load_scenario(args.scenario, overrides, program_object=args.a),

@@ -390,6 +390,7 @@ class RunOverrides(_Section):
     warmup_samples: int | None
     repeat: int | None
     cpu: int | None
+    loads: int | None = None  # ADR-0011; absent in a result written before it
 
 
 class RunInfo(_Section):
@@ -509,7 +510,7 @@ class Metric(_Section):
     status: Literal["available", "unsupported", "unavailable", "invalid", "error"]
     reason: str | None
     # The limits of run.warmup_samples and run.samples: a huge file must not mean a huge bootstrap.
-    warmup_values: list[MetricValue] = Field(max_length=100)
+    warmup_values: list[MetricValue] = Field(max_length=10_000)  # warm-up runs per load
     values: list[MetricValue] = Field(max_length=1000)
     summary: MetricSummary | None
 
@@ -579,6 +580,7 @@ class Sample(_Section):
     index: int = Field(ge=0)
     phase: Literal["warmup", "measure"]
     case: str
+    load: int = Field(0, ge=0)  # which fresh load of the program (ADR-0011); 0 in older results
     started_at: Timestamp
     elapsed_s: float = Field(ge=0)
     status: Literal["ok", "error"]
@@ -660,6 +662,15 @@ class Result(_Section):
                 if name not in held:
                     raise ValueError(f"case {case.name} lacks the selected metric {name}")
         return self
+
+    def sample_loads(self, case: str, phase: Literal["warmup", "measure"]) -> list[int]:
+        """The load of each sample of ``case`` in ``phase``, in running order (ADR-0011).
+
+        A metric's values come from these samples in the same order, so when the lengths match,
+        ``sample_loads(...)[i]`` is the load of ``values[i]``. A result whose samples were left
+        out gives an empty list.
+        """
+        return [s.load for s in self.samples if s.case == case and s.phase == phase]
 
 
 class BaselineEnvelope(_Section):

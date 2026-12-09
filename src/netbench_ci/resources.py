@@ -125,6 +125,20 @@ class ResourceTracker:
     def cleanup_all(self) -> list[CleanupOutcome]:
         """Clean up everything not attempted yet and return every outcome so far. Never raises."""
         self._cleanup_started = True
+        self._clean_pending()
+        return list(self._outcomes)
+
+    def cleanup_load(self) -> list[CleanupOutcome]:
+        """Clean up what one load of the program registered, between loads (ADR-0011). Never raises.
+
+        Unlike ``cleanup_all`` the run goes on afterwards, so a first signal still stops it, and
+        resources may be registered again. Returns the outcomes of this call only.
+        """
+        done = len(self._outcomes)
+        self._clean_pending()
+        return self._outcomes[done:]
+
+    def _clean_pending(self) -> None:
         while self._pending:
             resource = self._pending.pop()
             try:
@@ -136,7 +150,6 @@ class ResourceTracker:
             except BaseException as err:  # "never raises" also covers what _clean itself may hit
                 outcome = self._failed(resource, _describe(err))
             self._outcomes.append(outcome)
-        return list(self._outcomes)
 
     def _clean(self, resource: Resource) -> CleanupOutcome:
         try:

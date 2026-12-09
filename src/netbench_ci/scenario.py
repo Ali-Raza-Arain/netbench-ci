@@ -42,6 +42,8 @@ ELF_MAGIC = b"\x7fELF"
 REQUIRED_SECTIONS = {"bpf_test_run": ("program", "packets")}
 """Sections a backend needs (SCENARIO_SPEC § 2: "backend-dependent")."""
 PLANNED_KEYS = {"lab", "traffic"}
+DEFAULT_LOADS = 5
+"""``run.loads`` when neither the scenario nor ``--loads`` sets it, capped at ``run.samples``."""
 
 Template = Literal["ipv4_udp", "ipv6_udp", "ipv4_tcp", "ipv6_tcp"]
 XdpAction = Literal["XDP_ABORTED", "XDP_DROP", "XDP_PASS", "XDP_TX", "XDP_REDIRECT"]
@@ -97,6 +99,7 @@ class Run(_Strict):
 
     warmup_samples: int = Field(3, ge=0, le=100)
     samples: int = Field(10, ge=1, le=1000)
+    loads: int = Field(DEFAULT_LOADS, ge=1, le=100)
     repeat: int = Field(1_000_000, ge=1, le=4_294_967_295)
     sample_timeout_s: float = Field(30.0, ge=1, le=3600)
     cpu: int | None = Field(None, ge=0)
@@ -173,9 +176,10 @@ class NormalizedScenario(_Strict):
 
 @dataclass(frozen=True, slots=True)
 class Overrides:
-    """CLI overrides of ``run`` (``--samples``, ``--warmup``, ``--repeat``, ``--cpu``)."""
+    """CLI overrides of ``run``: --samples, --loads, --warmup, --repeat and --cpu."""
 
     samples: int | None = None
+    loads: int | None = None
     warmup_samples: int | None = None
     repeat: int | None = None
     cpu: int | None = None
@@ -579,6 +583,18 @@ def _semantic_issues(
     if isinstance(packet_list, list):
         issues += _packet_issues(packet_list, base_dir)
 
+    run = doc.get("run")
+    if isinstance(run, dict) and _is_int(run.get("loads")):
+        samples = run.get("samples", Run.model_fields["samples"].default)
+        if _is_int(samples) and run["loads"] > samples:
+            issues.append(
+                Issue(
+                    "run.loads",
+                    f"{run['loads']} is more than run.samples ({samples})",
+                    "each load takes at least one measured sample (ADR-0011)",
+                )
+            )
+
     if info is not None:
         known = [m.name for m in info.metrics]
         selected = _primary_metrics(info)
@@ -752,6 +768,13 @@ def compute_hashes(normalized: NormalizedScenario) -> tuple[str, str]:
     return _sha256(canonical_json(config)), _sha256(canonical_json(comparable))
 
 
+def _with_loads(run: Run) -> Run:
+    """``run`` with the loads it will use: a default never exceeds ``samples`` (ADR-0011 § 1)."""
+    if "loads" in run.model_fields_set:
+        return run
+    return run.model_copy(update={"loads": min(DEFAULT_LOADS, run.samples)})
+
+
 def _normalize(
     scenario: Scenario,
     path: Path,
@@ -794,7 +817,7 @@ def _normalize(
         backend=scenario.backend,
         program=program,
         packets=normalized_packets,
-        run=scenario.run,
+        run=_with_loads(scenario.run),
         metrics=scenario.metrics or _primary_metrics(info),
         thresholds=thresholds,
         noise=scenario.noise,

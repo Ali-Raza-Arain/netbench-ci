@@ -129,8 +129,9 @@ digits and colons (`10:20:30:40:50:59`) is read by YAML 1.1 as a number.
 
 | Field | Type | Default | Rules |
 |---|---|---|---|
-| `warmup_samples` | int | `3` | 0–100 |
+| `warmup_samples` | int | `3` | 0–100. Taken per case at the start of every load: a fresh load is cold again |
 | `samples` | int | `10` | 1–1000. Warning if below `noise.min_samples` |
+| `loads` | int | `5`, at most `samples` | 1–100. The measured samples come from this many fresh loads of the program, in shares that differ by at most one (earlier loads take the extra). Each load: setup, warm-up, its share, teardown and cleanup. A value that is set may not exceed `samples`; when unset, it is `min(5, samples)`. In `netbench ab` each block loads both objects. Why: each load has its own steady speed ([ADR-0011](../adr/0011-repeated-loads.md)) |
 | `repeat` | int | `1000000` | 1–4294967295 (u32). `bpf_test_run` only |
 | `sample_timeout_s` | float | `30` | 1–3600 |
 | `cpu` | int \| null | `null` | Must be an online CPU at run time. Affinity is set for the measurement process |
@@ -183,6 +184,7 @@ Details of the normalized scenario:
   (`bpf_test_run`: `prog_ns_per_packet`).
 - `thresholds` always has a `default` entry; a missing one is filled with the defaults.
 - If `run.samples` is below `noise.min_samples`, loading succeeds with a warning.
+- `run.loads`, when not set by the scenario or `--loads`, becomes `min(5, run.samples)` (ADR-0011).
 
 ## 4. Validation errors
 

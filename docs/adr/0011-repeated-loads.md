@@ -36,7 +36,9 @@ hits `ab` and also `run` + `compare`, where baseline and current are always diff
 ## Decision
 1. **`run.loads`** (int, 1–100, default **5**): the measured samples of a run are taken from this many fresh
    loads of the program. Override: `--loads N` on `run` and `ab`. It is part of `config_sha256`, not of
-   `comparability_sha256` (like `samples`). It may not exceed `run.samples`.
+   `comparability_sha256` (like `samples`). It may not exceed `run.samples`. When neither the scenario nor
+   `--loads` sets it, it is `min(5, run.samples)`, and that number is recorded (owner, 2026-12-05, during T3.9:
+   `--samples 3` must keep working).
 2. **One load** = the adapter's `setup`, then `run.warmup_samples` warm-up samples per case (a fresh instance
    is cold again), then its share of the measured samples, round-robin over the cases as today, then the
    adapter's `teardown` and the cleanup of everything that load registered, before the next load starts. The

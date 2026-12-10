@@ -7,6 +7,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 ## [Unreleased]
 
 ### Added
+- Repeated loads (ADR-0011): a run takes its measured samples from `run.loads` fresh loads of the program (default 5,
+  never more than `run.samples` unless set), each warmed up again and cleaned up before the next. `--loads N` on `run`
+  and `ab`; in `ab` each block loads both objects. Every sample records its `load`; the CSV report has a `load`
+  column. The plan shows the load, pin directory and cleanup once per load. A failed cleanup between loads stops the
+  run with exit 6. (The comparison does not use the loads yet.)
 - `scripts/method_validation.py`: the BENCHMARK_METHODOLOGY § 10 validation (A/A and sensitivity, 20 each, with
   `netbench ab`) plus a two-run noise check. First result in COMPATIBILITY.md: a Ubuntu 24.04 VM, 0 of 20 A/A false
   positives, 20 of 20 regressions found.

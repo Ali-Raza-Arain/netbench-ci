@@ -162,7 +162,7 @@ lists them all.
 ```
 netbench run SCENARIO
     [--dry-run] [--output PATH] [--json]
-    [--samples N] [--warmup N] [--repeat N] [--cpu N]
+    [--samples N] [--loads N] [--warmup N] [--repeat N] [--cpu N]
     [--label KEY=VALUE]... [--record-hostname]
     [--allow-live-interface] [--allow-sysctl] [--yes]
 ```
@@ -184,7 +184,7 @@ netbench run SCENARIO
 | `--dry-run` | Print plan only. No side effects. With `--json`, stdout holds one `netbench.plan` document ([RESULT_SCHEMA § Plan](RESULT_SCHEMA.md#plan)) |
 | `--output PATH` | Result path (default: `<workdir>/results/<scenario>-<ts>-<id8>.json`). Exit 2 if it is the scenario, the object or a packet file |
 | `--json` | Without `--dry-run`: stdout holds the `netbench.result`, the same document as the file, also for a run that failed or was interrupted. The plan and the summary go to stderr, so the plan is still shown before anything happens. A run refused before it has a result (exit 2 or 3) prints nothing on stdout |
-| `--samples/--warmup/--repeat/--cpu` | Override scenario `run.*` (recorded in result) |
+| `--samples/--loads/--warmup/--repeat/--cpu` | Override scenario `run.*` (recorded in result). `--loads N`: the measured samples come from N fresh loads of the program, each warmed up again (SCENARIO_SPEC `run.loads`, [ADR-0011](../adr/0011-repeated-loads.md)); more loads than samples is exit 2 |
 | `--label KEY=VALUE` | Attach metadata, e.g. `git_sha=abc123`, `branch=main`, `pr=42`. Split at the first `=`. No `=`, a key given twice, or a label that looks like a credential is exit 2, also with `--dry-run` |
 | `--record-hostname` | Include hostname in environment |
 | `--allow-live-interface` | Required (with the scenario flag) to attach to a pre-existing interface |
@@ -355,9 +355,11 @@ command to fix it. A baseline starts with where it came from. `-v` works as in `
   does not see stderr. A value from a file gets every ASCII punctuation mark except the hyphen backslash-escaped, so
   it renders as written: no image, link, autolink, mention, HTML, math or broken table.
 - `--format csv`: one row per sample per case per metric, in UTF-8, for analysis. It never replaces the JSON.
-  Header: `run_id,case,metric,unit,phase,index,value,status,reason`. `phase` is `warmup` or `measure`, and `index` counts
-  within a phase, from 0, in stored order. Numbers are exact. A metric with no samples has one row, with `phase`, `index`
-  and `value` empty, and its `status` and `reason`. A comparison holds no samples: exit 2. A text cell starting with `=`, `+`,
+  Header: `run_id,case,metric,unit,phase,index,load,value,status,reason`. `phase` is `warmup` or `measure`, and `index`
+  counts within a phase, from 0, in stored order. `load` is the fresh load of the program the value came from
+  (`samples[].load`, ADR-0011); it is empty when the result cannot tell, for example when its samples were left out.
+  Numbers are exact. A metric with no samples has one row, with `phase`, `index`, `load` and `value` empty, and its
+  `status` and `reason`. A comparison holds no samples: exit 2. A text cell starting with `=`, `+`,
   `-` or `@` gets a leading `'`, so it cannot run as a formula in a spreadsheet. Long text is cut at 300 characters.
 - `--github-summary`: appends Markdown to the file named by `$GITHUB_STEP_SUMMARY`, whatever `--format` says, after a
   blank line. It is checked first: unset or empty is exit 3. stdout still follows `--format`.
@@ -376,7 +378,7 @@ NetBench loads a file (RESULT_SCHEMA § 6).
 
 ### 3.8 `netbench ab` *(Should, M4; implemented, T4.3)*
 ```
-netbench ab SCENARIO --a OBJ_A --b OBJ_B [--pairs N] [--warmup N] [--repeat N] [--cpu N]
+netbench ab SCENARIO --a OBJ_A --b OBJ_B [--pairs N] [--loads N] [--warmup N] [--repeat N] [--cpu N]
             [--dry-run] [--json] [--output PATH] [--label KEY=VALUE]... [--record-hostname]
             [--allow-live-interface] [--allow-sysctl] [--yes]
             [--allow-mismatch FIELD]... [--threshold METRIC=PCT[:ABS]]... [--allow-inconclusive]
@@ -387,11 +389,13 @@ Runs one scenario with two program objects in one session, samples in ABBA order
 - **Objects.** `--a` and `--b` replace the scenario's `program.object`, which is not read. They are relative to the
   working directory, and the result's `scenario.normalized.program.object` holds them as given. The scenario must have
   a `program` section. A missing file is exit 2, naming the flag. `--a` and `--b` may be the same file: an A/A run.
-- **Order.** Setup A, setup B. Then, for each sample of each case (in `run.order`), both objects: A B for the first,
-  B A for the second, and so on, so each case gets A B B A blocks. Warm-up and measurement each start with A B.
-  Teardown and cleanup run B, then A.
+- **Order.** The session runs `run.loads` blocks (ADR-0011). A block sets up A, then B (both loaded fresh), takes its
+  warm-up and its share of the pairs, then tears down and cleans up B, then A. Inside a block, for each sample of each
+  case (in `run.order`), both objects: A B for the first, B A for the second, and so on, so each case gets A B B A
+  blocks. Warm-up and measurement each start with A B, in every block.
 - **`--pairs N`**: measured samples per case for each object. It is the `--samples` override, recorded as
-  `run.overrides.samples` in both results. Default: `run.samples`. `--warmup`, `--repeat` and `--cpu` as in `run`.
+  `run.overrides.samples` in both results. Default: `run.samples`. `--loads`, `--warmup`, `--repeat` and `--cpu` as
+  in `run`.
 - **One session.** One plan check and one confirmation for both plans, one CPU pin, one environment snapshot shared
   by both results.
 - **Files.** Two ordinary results, A's and B's, at the default result paths (`--output` is not theirs). The

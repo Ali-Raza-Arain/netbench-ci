@@ -30,7 +30,7 @@ Fixtures for every document kind live in `tests/fixtures/results/`.
     "status": "success",
     "exit_code": 0,
     "error": null,
-    "overrides": { "samples": null, "warmup_samples": null, "repeat": null, "cpu": null },
+    "overrides": { "samples": null, "warmup_samples": null, "repeat": null, "cpu": null, "loads": null },
     "argv_redacted": ["netbench", "run", "scenarios/micro-xdp-parse-drop.yaml"]
   },
   "labels": { "git_sha": "abc1234", "branch": "main" },
@@ -97,7 +97,7 @@ Fixtures for every document kind live in `tests/fixtures/results/`.
   ],
   "samples": [
     {
-      "index": 0, "phase": "warmup", "case": "udp-64",
+      "index": 0, "phase": "warmup", "case": "udp-64", "load": 0,
       "started_at": "2026-11-15T10:15:01.000Z", "elapsed_s": 0.031,
       "status": "ok",
       "error": null,
@@ -157,8 +157,12 @@ Field notes:
 - `metrics[]` after a failed sample: the status and reason of the first bad sample and no numbers, since a
   summary of the rest would hide it (NFR-REL-003). A run that was interrupted keeps what it measured until then.
 - `samples[].status`: `ok` | `error`. An `error` sample has the reason in `error`; an `ok` one has `null`.
-- `samples[].index` counts warm-up and measured samples together, per case. A run stops at its first failed
-  sample (FR-RUN-007), so a failed result can hold fewer samples than the scenario asked for.
+- `samples[].index` counts warm-up and measured samples together, per case, across all loads. A run stops at its
+  first failed sample (FR-RUN-007), so a failed result can hold fewer samples than the scenario asked for.
+- `samples[].load`: which fresh load of the program took the sample, from 0 (ADR-0011). Every load has its own
+  warm-up samples. The samples of one case and phase are stored in running order, the same order as the metric's
+  `values` (or `warmup_values`), so the n-th measured sample of a case gave the n-th value. A result written before
+  ADR-0011 has no `load`: it reads as 0, one load. `run.overrides.loads` is likewise optional.
 - `warnings[].code`: from the environment (`cpu_governor_changed`, `cpu_freq_changed`, `load_avg_increased`),
   from statistics (`cv_undefined`), `scenario` for a scenario warning, or the id of a backend check that warned.
 - `cleanup.status`: `ok` | `failed` | `not_needed`. `resources[].status`: `removed` | `restored` |

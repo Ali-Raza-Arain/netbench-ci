@@ -32,18 +32,25 @@ in `stats.py` and `compare/` must implement exactly this. Change this document f
 
 1. Validate the scenario and build the plan (no side effects).
 2. Snapshot the environment (start).
-3. Set up the backend (load program, write packets).
-4. **Warm-up:** `run.warmup_samples` iterations of the full sample loop. Values are recorded
-   separately and never aggregated.
-5. **Measure:** `run.samples` samples. With `order: round_robin`, every sample runs each case once
-   (A B C, A B C, …) so slow drift spreads evenly across cases.
+3. For each of `run.loads` loads ([ADR-0011](../adr/0011-repeated-loads.md)): set up the backend
+   (load the program fresh, write packets), warm up, measure this load's share of the samples, tear
+   down and clean up what the load created. The shares differ by at most one sample.
+4. **Warm-up:** `run.warmup_samples` iterations of the full sample loop, in every load (a fresh load
+   is cold again). Values are recorded separately and never aggregated.
+5. **Measure:** the load's share of `run.samples`. With `order: round_robin`, every sample runs each
+   case once (A B C, A B C, …) so slow drift spreads evenly across cases. Each sample records its
+   load.
 6. Functional checks (`expect_action`) on every sample, warm-up included.
-7. Tear down. Snapshot volatile environment fields (end). Warn on changes (for example, governor
-   or frequency changed during the run; thresholds in RESULT_SCHEMA § 2.1).
+7. Snapshot volatile environment fields (end). Warn on changes (for example, governor or frequency
+   changed during the run; thresholds in RESULT_SCHEMA § 2.1).
 8. Compute per-metric summaries (§ 4.1). Write the result.
 
-Defaults: 3 warm-up, 10 samples, repeat 1,000,000 for micro mode. With fewer than 5 samples,
-NetBench still produces a result, but `compare` returns `inconclusive`.
+Defaults: 3 warm-up per load, 10 samples over 5 loads, repeat 1,000,000 for micro mode. With fewer
+than 5 samples, NetBench still produces a result, but `compare` returns `inconclusive`.
+
+Why several loads: each loaded instance of a program has its own steady speed (seen as ±6 % on a
+GitHub-hosted runner, with a CV of about 1 % inside one load). Samples from one load cannot show that
+spread, so summaries (median, CV) run over the samples of all loads.
 
 ## 4. Statistics and the regression rule
 
@@ -191,10 +198,11 @@ Status: any non-allowed `strict` or any `blocking` mismatch → `incompatible`. 
 Comparing against a stored baseline mixes the code change with everything else that drifted
 (thermal state, background load, kernel updates). Interleaving removes most of that:
 
-- Load both programs (A = base commit build, B = head commit build) in one session.
+- Load both programs (A = base commit build, B = head commit build) in one session, freshly in each
+  of `run.loads` blocks, so load offsets spread over both sides (ADR-0011).
 - Run samples in ABBA blocks (A B B A, A B B A, …) so linear drift affects both equally. The
-  blocks are per sample of each case; warm-up and measurement each start a new block, so an even
-  number of measured samples gives whole blocks.
+  blocks are per sample of each case; warm-up and measurement each start a new block, in every load
+  block, so an even share of measured samples gives whole blocks.
 - Compare with the same rule (§ 4.2). Compatibility is trivially satisfied (same session, one
   environment snapshot).
 

@@ -25,7 +25,7 @@ that lands the feature.
 | F-10 | Resource tracker + signal-safe cleanup | M2 | Implemented (T2.4; `run` uses it from T2.8) | FR-SAFE-004..006 | LIFO, idempotent, runs on SIGINT/SIGTERM, reports failures |
 | F-11 | Adapter interface + registry | M2 | Implemented (T1.4) | FR-EXT-* | Core never parses tool output |
 | F-12 | `bpf_test_run` adapter | M2 | Implemented (T1.4, T2.6; run for real in a VM; `netbench run` uses it since T2.9) | FR-RUN-* | Loads the object into a run-owned bpffs dir, runs samples, parses JSON, cleans up |
-| F-13 | `run` with dry-run, warm-up, samples, CPU pinning, timeouts | M2 | Implemented (T2.5, T2.8, T2.9; run with the real backend in a VM, T2.10, 2026-12-05) | FR-RUN-*, FR-SAFE-001 | Dry-run lists every host-changing action. Warm-up excluded |
+| F-13 | `run` with dry-run, warm-up, samples, repeated loads, CPU pinning, timeouts | M2 | Implemented (T2.5, T2.8, T2.9; run with the real backend in a VM, T2.10, 2026-12-05; repeated loads, T3.9 steps 1–2, not yet run in a VM) | FR-RUN-*, FR-SAFE-001 | Dry-run lists every host-changing action. Warm-up excluded |
 | F-14 | Functional expectations (expected XDP return code) | M2 | Implemented (T2.8, T2.9) | FR-RUN-009 | Mismatch → run `failed`, exit 4. Numbers are not compared |
 | F-15 | Statistics (median, IQR, CV, MAD, seeded bootstrap CI) | M3 | Implemented (T2.7, T3.1; verdicts use it from T3.4) | FR-CMP-005, FR-CMP-010 | Deterministic. Stdlib only |
 | F-16 | Baseline save/list/show | M3 | Implemented (T3.2) | FR-BASE-* | Baseline envelope JSON in `.netbench/baselines/` |
@@ -33,7 +33,7 @@ that lands the feature.
 | F-18 | Regression evaluation (thresholds, noise gating, min samples) | M3 | Implemented (T3.4, T3.5; every verdict pinned in T3.6) | FR-CMP-004..009 | Fixtures produce every verdict deterministically |
 | F-19 | `compare` command + comparison JSON | M3 | Implemented (T3.5) | FR-CMP-*, FR-CI-* | Exit 0/1/5 per policy |
 | F-20 | `report` text + Markdown (GitHub step summary) | M4 | Implemented (T4.1) | FR-RPT-001..002 | Renders only from canonical JSON |
-| F-21 | Project CI (lint, types, tests, build, BPF build, privileged smoke) | M0/M4 | Partial (`ci.yml` and `bpf.yml` green on GitHub, T0.4, T2.1; `privileged-smoke.yml` written, T4.4, not run on GitHub yet) | NFR-MNT-005 | Green on every push |
+| F-21 | Project CI (lint, types, tests, build, BPF build, privileged smoke) | M0/M4 | Implemented (`ci.yml`, `bpf.yml`, `privileged-smoke.yml` green on GitHub, T0.4, T2.1, T4.4, 2026-12-05; A/A verdict xfail there until T3.9) | NFR-MNT-005 | Green on every push |
 | F-22 | User CI guide + example workflows | M4 | Planned | FR-CI-004 | Self-hosted runner example with trust guidance |
 | F-23 | Built-in scenarios by name (`builtin:<name>`) | M2/M4 | Implemented (T2.10: scenarios and resolver, run on a real kernel 2026-12-05; T4.7: in the wheel, checked) | FR-CFG-010 | After `pip install`, `netbench validate builtin:micro-xdp-pass` passes without root |
 

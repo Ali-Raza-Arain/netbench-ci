@@ -39,6 +39,7 @@ packets:
 run:
   warmup_samples: 2
   samples: 5
+  loads: 1  # these tests pin one load; the repeated-loads tests set their own
 metrics: [fake_ns]
 """
 PIN = "/sys/fs/bpf/netbench-1a2b3c4d"
@@ -262,25 +263,36 @@ def test_overrides_are_applied_before_validation_and_recorded(
     pinned: list[set[int]] = []
     bench.use(FakeAdapter(), set_affinity=pinned.append)
 
-    assert run("--samples", "6", "--warmup", "1", "--repeat", "7", "--cpu", "2") == 0
+    argv = ("--samples", "6", "--loads", "3", "--warmup", "1", "--repeat", "7", "--cpu", "2")
+    assert run(*argv) == 0
 
     result = bench.result()
     assert result.run.overrides.model_dump() == {
         "samples": 6,
+        "loads": 3,
         "warmup_samples": 1,
         "repeat": 7,
         "cpu": 2,
     }
     assert result.scenario.normalized["run"]["samples"] == 6
+    assert result.scenario.normalized["run"]["loads"] == 3
     assert result.scenario.normalized["run"]["repeat"] == 7
     assert len(result.cases[0].metrics[0].values) == 6
     assert pinned[0] == {2}
-    assert "Warm-up 2/2 · Measure 12/12" in capsys.readouterr().out
+    # One warm-up sample per case and load: 2 cases, 3 loads.
+    assert "Warm-up 6/6 · Measure 12/12" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     "argv",
-    [["--samples", "0"], ["--warmup", "-1"], ["--repeat", "0"], ["--cpu", "-1"]],
+    [
+        ["--samples", "0"],
+        ["--loads", "0"],
+        ["--loads", "6"],  # more loads than samples
+        ["--warmup", "-1"],
+        ["--repeat", "0"],
+        ["--cpu", "-1"],
+    ],
 )
 def test_an_override_the_scenario_would_refuse_is_exit_2(
     bench: Bench, capsys: pytest.CaptureFixture[str], argv: list[str]

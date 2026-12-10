@@ -48,6 +48,7 @@ packets:
 run:
   warmup_samples: 2
   samples: 5
+  loads: 1  # these tests pin one load; the repeated-loads tests set their own
 """
 
 
@@ -2123,3 +2124,106 @@ def test_a_bug_while_building_the_cases_still_gives_a_result(
     assert isinstance(outcome.unexpected, RuntimeError)
     assert outcome.result_path is not None
     assert io.load_document(outcome.result_path) == outcome.result
+
+
+# --- repeated loads (ADR-0011) -------------------------------------------------------------------
+# Covers: FR-RUN-003, FR-RUN-013, FR-SAFE-005, FR-SAFE-006
+
+TWO_LOADS = SCENARIO.replace("loads: 1", "loads: 2")
+
+
+@pytest.mark.parametrize(
+    ("samples", "loads", "shares"),
+    [(10, 5, [2] * 5), (5, 2, [3, 2]), (7, 3, [3, 2, 2]), (5, 5, [1] * 5), (10, 1, [10])],
+)
+def test_load_shares_differ_by_at_most_one_earlier_loads_first(
+    samples: int, loads: int, shares: list[int]
+) -> None:
+    assert runner.load_shares(samples, loads) == shares
+
+
+def logged(adapter_class: type[FakeAdapter], status: str = "removed") -> Any:
+    """``registering``, with each cleanup also in ``calls``, so the order of everything shows."""
+
+    class Logged(registering(adapter_class, status=status)):  # type: ignore[misc]
+        def _clean(self, outcome: str) -> Any:
+            self.calls.append("cleanup")
+            return super()._clean(outcome)
+
+    return Logged
+
+
+def lifecycle(calls: list[str]) -> list[str]:
+    return [call for call in calls if not call.startswith("sample:")]
+
+
+def test_each_load_is_set_up_warmed_up_measured_torn_down_and_cleaned_up(tmp_path: Path) -> None:
+    adapter = logged(Recording)()
+
+    outcome = run(scenario_from(tmp_path, TWO_LOADS), tmp_path, adapter)
+    result = outcome.result
+
+    assert outcome.exit_code == ExitCode.OK, result.run.error
+    assert lifecycle(adapter.calls) == ["setup", "teardown", "cleanup"] * 2
+    # 5 samples over 2 loads: 3 then 2, each load warmed up again; indexes count on.
+    assert adapter.taken == [
+        (0, "warmup", "a"), (0, "warmup", "b"), (1, "warmup", "a"), (1, "warmup", "b"),
+        (2, "measure", "a"), (2, "measure", "b"), (3, "measure", "a"), (3, "measure", "b"),
+        (4, "measure", "a"), (4, "measure", "b"),
+        (5, "warmup", "a"), (5, "warmup", "b"), (6, "warmup", "a"), (6, "warmup", "b"),
+        (7, "measure", "a"), (7, "measure", "b"), (8, "measure", "a"), (8, "measure", "b"),
+    ]  # fmt: skip
+    case_a = [sample for sample in result.samples if sample.case == "a"]
+    assert [(s.index, s.load) for s in case_a] == [(i, 0) for i in range(5)] + [
+        (i, 1) for i in range(5, 9)
+    ]
+    assert result.sample_loads("a", "measure") == [0, 0, 0, 1, 1]
+    metric = result.cases[0].metrics[0]
+    assert metric.summary is not None
+    assert (len(metric.warmup_values), len(metric.values), metric.summary.n) == (4, 5, 5)
+    assert result.scenario.normalized["run"]["loads"] == 2
+    assert [r.status for r in result.cleanup.resources] == ["removed", "removed"]
+
+
+def test_a_cleanup_failure_between_loads_stops_the_run_with_exit_6(tmp_path: Path) -> None:
+    adapter = logged(FakeAdapter, status="fail")()
+
+    outcome = run(scenario_from(tmp_path, TWO_LOADS), tmp_path, adapter)
+
+    assert_failed(outcome, ExitCode.CLEANUP_FAILED, "after load 0: cleanup failed: 1 resource")
+    result = outcome.result
+    assert result.run.error is not None and result.run.error.type == "CleanupError"
+    assert f"sudo rm -rf {PIN}-a" in str(result.run.error.hint)
+    assert lifecycle(adapter.calls) == ["setup", "teardown", "cleanup"]  # no second load
+    assert result.cleanup.status == "failed"
+    assert outcome.cleanup_error is not None
+    assert len(result.cases[0].metrics[0].values) == 3  # what the first load measured stays
+
+
+def test_a_setup_failure_in_a_later_load_is_exit_4_and_both_loads_are_cleaned_up(
+    tmp_path: Path,
+) -> None:
+    class SecondLoadFails(logged(FakeAdapter)):  # type: ignore[misc]
+        def setup(self, scenario: object, ctx: Any) -> None:
+            super().setup(scenario, ctx)
+            if self.calls.count("setup") == 2:
+                raise BackendError("the second load failed")
+
+    adapter = SecondLoadFails()
+
+    outcome = run(scenario_from(tmp_path, TWO_LOADS), tmp_path, adapter)
+
+    assert_failed(outcome, ExitCode.BACKEND_FAILURE, "the second load failed")
+    assert lifecycle(adapter.calls) == ["setup", "teardown", "cleanup"] * 2
+    assert outcome.result.cleanup.status == "ok"
+
+
+def test_a_signal_in_a_later_load_stops_the_run_and_cleans_up(tmp_path: Path) -> None:
+    adapter = logged(FakeAdapter)(interrupt_at="sample:5")  # the first sample of the second load
+
+    outcome = run(scenario_from(tmp_path, TWO_LOADS), tmp_path, adapter)
+
+    assert outcome.exit_code == ExitCode.INTERRUPTED
+    assert outcome.result.run.status == "interrupted"
+    assert lifecycle(adapter.calls) == ["setup", "teardown", "cleanup"] * 2
+    assert {s.load for s in outcome.result.samples} == {0}  # stopped before its first sample

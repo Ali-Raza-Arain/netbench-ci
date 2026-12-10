@@ -84,7 +84,7 @@
         "median": 18.0,
         "cv_pct": 2.45,
         "iqr": 0.0,
-        "warmup_count": 1,
+        "warmup_count": 2,
         "outlier_count": 0
       },
       "current": {
@@ -92,7 +92,7 @@
         "median": 20.0,
         "cv_pct": 2.1,
         "iqr": 0.0,
-        "warmup_count": 1,
+        "warmup_count": 2,
         "outlier_count": 0
       },
       "abs_delta": 2.0,
@@ -123,7 +123,7 @@
         "median": 55.56,
         "cv_pct": 2.4,
         "iqr": 0.0,
-        "warmup_count": 1,
+        "warmup_count": 2,
         "outlier_count": 0
       },
       "current": {
@@ -131,7 +131,7 @@
         "median": 50.0,
         "cv_pct": 2.1,
         "iqr": 0.0,
-        "warmup_count": 1,
+        "warmup_count": 2,
         "outlier_count": 0
       },
       "abs_delta": -5.56,

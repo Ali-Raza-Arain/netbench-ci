@@ -12,15 +12,15 @@ Checks         1 fail, 1 skip, 1 pass
                udp-1500 expect_action: skip, expected XDP_DROP, observed nothing
 Cleanup        ok
 case            metric                 status     n  warm-up  median        IQR     CV    outliers
-udp-64          prog_ns_per_packet     available  5  1        18 ns         0 ns    2.5%  1
-udp-64          prog_mpps_single_core  available  5  1        55.5556 Mpps  0 Mpps  2.4%  1
-udp-64          xdp_action             available  5  1        XDP_PASS      -       -     -
+udp-64          prog_ns_per_packet     available  5  2        18 ns         0 ns    2.5%  1
+udp-64          prog_mpps_single_core  available  5  2        55.5556 Mpps  0 Mpps  2.4%  1
+udp-64          xdp_action             available  5  2        XDP_PASS      -       -     -
 udp-1500        prog_ns_per_packet     error      -  -        -             -       -     -
 udp-1500        prog_mpps_single_core  error      -  -        -             -       -     -
 udp-1500        xdp_action             error      -  -        -             -       -     -
-udp-other-port  prog_ns_per_packet     available  5  1        17 ns         0 ns    2.6%  1
-udp-other-port  prog_mpps_single_core  available  5  1        58.8235 Mpps  0 Mpps  2.5%  1
-udp-other-port  xdp_action             available  5  1        XDP_PASS      -       -     -
+udp-other-port  prog_ns_per_packet     available  5  2        17 ns         0 ns    2.6%  1
+udp-other-port  prog_mpps_single_core  available  5  2        58.8235 Mpps  0 Mpps  2.5%  1
+udp-other-port  xdp_action             available  5  2        XDP_PASS      -       -     -
 Why
   udp-1500 prog_ns_per_packet: error: bpftool prog run exited 1: Error: failed to run program
   udp-1500 prog_mpps_single_core: error: bpftool prog run exited 1: Error: failed to run program

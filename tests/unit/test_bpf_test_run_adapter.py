@@ -132,10 +132,11 @@ def test_the_plan_lists_every_command(loaded: LoadedScenario) -> None:
     actions = plan.actions
 
     assert [action.kind for action in actions] == ["create", "create", "exec", "exec", "cleanup"]
-    assert actions[1].description == f"bpffs dir {PIN_DIR} (mode 0700)"
+    assert actions[1].description == f"bpffs dir {PIN_DIR} (mode 0700), once per load"
     assert actions[2].argv == (*LOADALL, str(loaded.object_path), PIN_DIR, "type", "xdp")
     assert actions[3].argv == (*PROG_RUN, "pinned", PIN, "data_in", "<pkt>", "repeat", "1000000")
-    assert actions[3].times == (1 + 2) * 3
+    # ADR-0011: 2 samples give 2 loads (the default, capped), and each load warms up again.
+    assert [action.times for action in actions] == [1, 2, 2, (1 * 2 + 2) * 3, 2]
     assert PIN_DIR in actions[4].description
     assert plan.required_capabilities == BpfTestRunAdapter.info.required_capabilities
 
@@ -170,7 +171,7 @@ def test_the_plan_follows_the_scenario(tmp_path: Path) -> None:
     assert actions[3].argv is not None
     assert actions[3].argv[-1] == "500"
     assert "/sys/fs/bpf/netbench-ffffffff/xdp_parse_drop" in actions[3].argv
-    assert actions[3].times == (3 + 10) * 3
+    assert actions[3].times == (3 * 5 + 10) * 3  # 5 loads, 3 warm-up samples each
 
 
 # --- setup -------------------------------------------------------------------------------------
@@ -706,14 +707,23 @@ def test_a_whole_run_gives_a_result_and_leaves_nothing(
         ns, action = expected[case.name]
         metrics = {metric.name: metric for metric in case.metrics}
         assert metrics["prog_ns_per_packet"].values == [float(ns)] * 2
-        assert metrics["prog_ns_per_packet"].warmup_values == [float(ns)]
+        assert metrics["prog_ns_per_packet"].warmup_values == [float(ns)] * 2  # one per load
         assert metrics["prog_mpps_single_core"].values == [1000 / ns] * 2
         assert metrics["xdp_action"].values == [action] * 2
         assert case.checks[0].status == "pass"
     assert result.backend.tools == {"bpftool": "7.4.0", "libbpf": "1.4"}
+    # Two loads (ADR-0011): the pin dir is made, loaded and removed twice, with the same name.
+    assert [(r.id, r.status) for r in result.cleanup.resources] == [(PIN_DIR, "removed")] * 2
     assert result.cleanup.status == "ok"
     assert list((host_root / "sys/fs/bpf").iterdir()) == []
-    assert len([call for call in procs.calls if call.args[:4] == PROG_RUN]) == 3 * 3
+    assert len([call for call in procs.calls if call.args[:3] == LOADALL]) == 2
+    assert len([call for call in procs.calls if call.args[:4] == PROG_RUN]) == 4 * 3
+    assert [(s.load, s.phase) for s in result.samples if s.case == "udp-64"] == [
+        (0, "warmup"),
+        (0, "measure"),
+        (1, "warmup"),
+        (1, "measure"),
+    ]
 
 
 def test_a_whole_run_whose_check_fails_is_exit_4(

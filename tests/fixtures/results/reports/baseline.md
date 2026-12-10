@@ -13,15 +13,15 @@
 
 | case | metric | status | n | warm-up | median | IQR | CV | outliers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| udp-64 | prog\_ns\_per\_packet | available | 5 | 1 | 18 ns | 0 ns | 2.5% | 1 |
-| udp-64 | prog\_mpps\_single\_core | available | 5 | 1 | 55.5556 Mpps | 0 Mpps | 2.4% | 1 |
-| udp-64 | xdp\_action | available | 5 | 1 | XDP\_DROP | - | - | - |
-| udp-1500 | prog\_ns\_per\_packet | available | 5 | 1 | 18 ns | 1 ns | 3.0% | 0 |
-| udp-1500 | prog\_mpps\_single\_core | available | 5 | 1 | 55.5556 Mpps | 2.92398 Mpps | 2.9% | 0 |
-| udp-1500 | xdp\_action | available | 5 | 1 | XDP\_DROP | - | - | - |
-| udp-other-port | prog\_ns\_per\_packet | available | 5 | 1 | 17 ns | 0 ns | 2.6% | 1 |
-| udp-other-port | prog\_mpps\_single\_core | available | 5 | 1 | 58.8235 Mpps | 0 Mpps | 2.5% | 1 |
-| udp-other-port | xdp\_action | available | 5 | 1 | XDP\_PASS | - | - | - |
+| udp-64 | prog\_ns\_per\_packet | available | 5 | 2 | 18 ns | 0 ns | 2.5% | 1 |
+| udp-64 | prog\_mpps\_single\_core | available | 5 | 2 | 55.5556 Mpps | 0 Mpps | 2.4% | 1 |
+| udp-64 | xdp\_action | available | 5 | 2 | XDP\_DROP | - | - | - |
+| udp-1500 | prog\_ns\_per\_packet | available | 5 | 2 | 18 ns | 1 ns | 3.0% | 0 |
+| udp-1500 | prog\_mpps\_single\_core | available | 5 | 2 | 55.5556 Mpps | 2.92398 Mpps | 2.9% | 0 |
+| udp-1500 | xdp\_action | available | 5 | 2 | XDP\_DROP | - | - | - |
+| udp-other-port | prog\_ns\_per\_packet | available | 5 | 2 | 17 ns | 0 ns | 2.6% | 1 |
+| udp-other-port | prog\_mpps\_single\_core | available | 5 | 2 | 58.8235 Mpps | 0 Mpps | 2.5% | 1 |
+| udp-other-port | xdp\_action | available | 5 | 2 | XDP\_PASS | - | - | - |
 
 ### Method
 

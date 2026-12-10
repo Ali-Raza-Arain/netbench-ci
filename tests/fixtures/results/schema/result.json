@@ -562,7 +562,7 @@
               }
             ]
           },
-          "maxItems": 100,
+          "maxItems": 10000,
           "title": "Warmup Values",
           "type": "array"
         },
@@ -1148,13 +1148,26 @@
             }
           ],
           "title": "Cpu"
+        },
+        "loads": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Loads"
         }
       },
       "required": [
         "samples",
         "warmup_samples",
         "repeat",
-        "cpu"
+        "cpu",
+        "loads"
       ],
       "title": "RunOverrides",
       "type": "object"
@@ -1179,6 +1192,12 @@
         "case": {
           "title": "Case",
           "type": "string"
+        },
+        "load": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Load",
+          "type": "integer"
         },
         "started_at": {
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
@@ -1217,6 +1236,7 @@
         "index",
         "phase",
         "case",
+        "load",
         "started_at",
         "elapsed_s",
         "status",

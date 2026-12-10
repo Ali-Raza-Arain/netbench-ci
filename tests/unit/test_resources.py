@@ -143,6 +143,37 @@ def test_a_resource_registered_after_cleanup_is_still_cleaned() -> None:
     assert [o.id.rsplit("-", 1)[1] for o in outcomes] == ["a", "late"]
 
 
+def test_cleanup_between_loads_cleans_what_is_pending_and_the_run_goes_on() -> None:
+    # ADR-0011: each load is cleaned up before the next; the final cleanup reports them all.
+    calls: list[str] = []
+    tracker = tracker_with("a", "b", calls=calls)
+
+    first = tracker.cleanup_load()
+
+    assert calls == ["b", "a"]
+    assert [o.status for o in first] == ["removed", "removed"]
+    assert not tracker.cleanup_started  # so a first signal still stops the run
+    tracker.register(pin_dir("a", calls))  # the next load, with the same name
+    assert tracker.cleanup_load() == [first[1]]  # only this call's outcomes
+    assert tracker.cleanup_all() == [*first, first[1]]
+    assert calls == ["b", "a", "a"]
+    assert tracker.cleanup_started
+
+
+def test_a_failure_between_loads_counts_as_a_cleanup_failure() -> None:
+    def busy() -> None:
+        raise OSError("busy")
+
+    tracker = ResourceTracker(RUN_ID)
+    tracker.register(pin_dir("a", action=busy))
+
+    (outcome,) = tracker.cleanup_load()
+
+    assert outcome.status == "failed"
+    assert outcome.manual_hint == f"sudo rm -rf {PIN_DIR}-a"
+    assert tracker.failures == [outcome]
+
+
 @pytest.mark.parametrize("status", ["removed", "restored", "already_gone"])
 def test_the_status_comes_from_the_cleanup_callable(status: str) -> None:
     tracker = ResourceTracker(RUN_ID)

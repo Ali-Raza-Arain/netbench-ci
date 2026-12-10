@@ -91,12 +91,13 @@ def unavailable_metrics(status: str, reason: str) -> list[Doc]:
     ]
 
 
-def sample(index: int, phase: str, case: str, error: str | None = None) -> Doc:
+def sample(index: int, phase: str, case: str, load: int = 0, error: str | None = None) -> Doc:
     name = f"runs/{RUN_ID}/samples/{index:04d}-{phase}-{case}"
     return {
         "index": index,
         "phase": phase,
         "case": case,
+        "load": load,
         "started_at": f"2026-11-15T10:15:{index + 1:02d}.000Z",
         "elapsed_s": 0.031,
         "status": "error" if error else "ok",
@@ -106,7 +107,8 @@ def sample(index: int, phase: str, case: str, error: str | None = None) -> Doc:
 
 
 def success_result() -> Doc:
-    overrides = Overrides(samples=5, warmup_samples=1)
+    # Two loads (ADR-0011): 3 + 2 measured samples, each load warmed up by one sample.
+    overrides = Overrides(samples=5, loads=2, warmup_samples=1)
     loaded = load_scenario(
         FIXTURES / "scenarios/valid/micro-parse-drop.yaml",
         backends={"bpf_test_run": BpfTestRunAdapter.info},
@@ -122,9 +124,9 @@ def success_result() -> Doc:
         "load_avg": [1.22, 0.6, 0.3],
     }
     measured = {
-        "udp-64": ([18.0, 18.0, 19.0, 18.0, 18.0], [19.0]),
-        "udp-1500": ([18.0, 19.0, 18.0, 18.0, 19.0], [20.0]),
-        "udp-other-port": ([17.0, 17.0, 18.0, 17.0, 17.0], [18.0]),
+        "udp-64": ([18.0, 18.0, 19.0, 18.0, 18.0], [19.0, 19.0]),
+        "udp-1500": ([18.0, 19.0, 18.0, 18.0, 19.0], [20.0, 19.0]),
+        "udp-other-port": ([17.0, 17.0, 18.0, 17.0, 17.0], [18.0, 18.0]),
     }
     cases = []
     samples = []
@@ -147,8 +149,9 @@ def success_result() -> Doc:
                 "metrics": available_metrics(ns, warmup, action),
             }
         )
-        samples.append(sample(0, "warmup", packet.name))
-        samples += [sample(i, "measure", packet.name) for i in range(1, 6)]
+        for load, measured_indexes in enumerate((range(1, 4), range(5, 7))):
+            samples.append(sample(measured_indexes[0] - 1, "warmup", packet.name, load))
+            samples += [sample(i, "measure", packet.name, load) for i in measured_indexes]
     return {
         "kind": "netbench.result",
         "schema_version": "1.0",
@@ -160,13 +163,21 @@ def success_result() -> Doc:
             "status": "success",
             "exit_code": 0,
             "error": None,
-            "overrides": {"samples": 5, "warmup_samples": 1, "repeat": None, "cpu": None},
+            "overrides": {
+                "samples": 5,
+                "warmup_samples": 1,
+                "repeat": None,
+                "cpu": None,
+                "loads": 2,
+            },
             "argv_redacted": [
                 "netbench",
                 "run",
                 "scenarios/micro-xdp-parse-drop.yaml",
                 "--samples",
                 "5",
+                "--loads",
+                "2",
                 "--warmup",
                 "1",
             ],
@@ -202,7 +213,7 @@ def success_result() -> Doc:
         ],
         "cleanup": {
             "status": "ok",
-            "resources": [
+            "resources": [  # the pin dir of each load (ADR-0011)
                 {
                     "kind": "bpffs_pin_dir",
                     "id": "/sys/fs/bpf/netbench-1a2b3c4d",
@@ -210,7 +221,8 @@ def success_result() -> Doc:
                     "error": None,
                     "manual_hint": None,
                 }
-            ],
+            ]
+            * 2,
         },
     }
 
@@ -283,7 +295,7 @@ def baseline(success: Doc) -> Doc:
 def comparison(success: Doc) -> Doc:
     threshold = {"regression_pct": 5.0, "regression_abs": 1.0, "improvement_pct": None}
     sha = success["program"]["object_sha256"]
-    side = {"n": 5, "iqr": 0.0, "warmup_count": 1, "outlier_count": 0}
+    side = {"n": 5, "iqr": 0.0, "warmup_count": 2, "outlier_count": 0}
     return {
         "kind": "netbench.comparison",
         "schema_version": "1.0",

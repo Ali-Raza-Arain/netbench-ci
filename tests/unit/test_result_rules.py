@@ -106,6 +106,11 @@ def limit_of(field: str) -> int:
     raise AssertionError(field)
 
 
+def limit(field: str) -> int:
+    """The most values a scenario can ask for: warm-up runs once per load (ADR-0011)."""
+    return limit_of(field) * (limit_of("loads") if field == "warmup_samples" else 1)
+
+
 @pytest.mark.parametrize(
     ("key", "field"), [("values", "samples"), ("warmup_values", "warmup_samples")]
 )
@@ -113,16 +118,16 @@ def test_no_more_values_than_a_scenario_can_ask_for(key: str, field: str) -> Non
     # A 64 MiB file could otherwise hold millions, each resampled 2000 times.
     document = copy.deepcopy(SUCCESS)
     metric = document["cases"][0]["metrics"][0]
-    metric[key] = [18.0] * (limit_of(field) + 1)
+    metric[key] = [18.0] * (limit(field) + 1)
     if key == "values":
         metric["summary"]["n"] = len(metric[key])  # so that only the limit can refuse it
 
-    refused(document, f"more than {limit_of(field)} entries")
+    refused(document, f"more than {limit(field)} entries")
 
 
 def test_the_limits_allow_the_most_a_scenario_can_ask_for() -> None:
     document = copy.deepcopy(SUCCESS)
-    document["cases"][0]["metrics"][0]["warmup_values"] = [18.0] * limit_of("warmup_samples")
+    document["cases"][0]["metrics"][0]["warmup_values"] = [18.0] * limit("warmup_samples")
 
     assert isinstance(parse_document(json.dumps(document).encode(), source="r"), Result)
 

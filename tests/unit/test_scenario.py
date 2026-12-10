@@ -72,6 +72,7 @@ def test_defaults_are_filled() -> None:
     assert n.run.model_dump() == {
         "warmup_samples": 3,
         "samples": 10,
+        "loads": 5,
         "repeat": 1_000_000,
         "sample_timeout_s": 30.0,
         "cpu": None,
@@ -142,6 +143,51 @@ def test_overrides_are_applied_and_recorded() -> None:
     run = loaded.normalized.run
     assert (run.samples, run.warmup_samples, run.repeat, run.cpu) == (20, 0, 500, 1)
     assert loaded.overrides == overrides
+
+
+# --- loads (ADR-0011) ---------------------------------------------------------------------------
+# Covers: FR-RUN-003, FR-CFG-009
+
+
+@pytest.mark.parametrize(
+    ("run", "loads"),
+    [
+        ("", 5),  # the default
+        ("run:\n  samples: 3\n", 3),  # a default never exceeds the samples
+        ("run:\n  samples: 3\n  loads: 2\n", 2),
+        ("run:\n  samples: 3\n  loads: 3\n", 3),
+    ],
+)
+def test_loads_default_to_five_but_never_more_than_the_samples(
+    tmp_path: Path, run: str, loads: int
+) -> None:
+    path = copy_fixtures(tmp_path) / "valid/minimal.yaml"
+    path.write_text(path.read_text() + run)
+
+    assert load_scenario(path, backends=BACKENDS).normalized.run.loads == loads
+
+
+def test_loads_set_above_the_samples_is_an_error(tmp_path: Path) -> None:
+    path = copy_fixtures(tmp_path) / "valid/minimal.yaml"
+    path.write_text(path.read_text() + "run:\n  samples: 3\n  loads: 4\n")
+    with pytest.raises(ScenarioError) as exc:
+        load_scenario(path, backends=BACKENDS)
+    assert [(issue.path, issue.problem) for issue in exc.value.issues] == [
+        ("run.loads", "4 is more than run.samples (3)")
+    ]
+
+    with pytest.raises(ScenarioError) as exc:  # the default samples are 10
+        load_scenario(
+            FIXTURES / "valid/minimal.yaml", backends=BACKENDS, overrides=Overrides(loads=11)
+        )
+    assert [issue.path for issue in exc.value.issues] == ["run.loads"]
+
+
+def test_loads_from_the_command_line_are_applied_and_recorded() -> None:
+    overrides = Overrides(samples=4, loads=2)
+    loaded = load_scenario(FIXTURES / "valid/minimal.yaml", backends=BACKENDS, overrides=overrides)
+    assert (loaded.normalized.run.samples, loaded.normalized.run.loads) == (4, 2)
+    assert loaded.overrides.loads == 2
 
 
 def test_overrides_are_validated_like_the_file() -> None:
@@ -247,7 +293,9 @@ def test_both_hashes_change_with_packets_or_repeat(tmp_path: Path, old: str, new
     assert after[1] != before[1]
 
 
-@pytest.mark.parametrize("change", ["thresholds", "object_path", "object_content", "samples"])
+@pytest.mark.parametrize(
+    "change", ["thresholds", "object_path", "object_content", "samples", "loads"]
+)
 def test_comparability_hash_ignores_thresholds_object_and_sample_counts(
     tmp_path: Path, change: str
 ) -> None:
@@ -261,8 +309,10 @@ def test_comparability_hash_ignores_thresholds_object_and_sample_counts(
         rewrite(path, "xdp_dummy.bpf.o", "other.bpf.o")
     elif change == "object_content":
         (root / "objects/xdp_dummy.bpf.o").write_bytes(b"\x7fELF" + b"changed")
-    else:
+    elif change == "samples":
         rewrite(path, "samples: 10", "samples: 12")
+    else:
+        rewrite(path, "samples: 10", "samples: 10\n  loads: 2")  # ADR-0011: like samples
     after = hashes_of(path)
 
     assert after[0] != before[0]  # the exact configuration changed

@@ -8,15 +8,15 @@ Repeat         1000000 per sample
 Checks         all pass (3)
 Cleanup        ok
 case            metric                 status     n  warm-up  median        IQR           CV    outliers
-udp-64          prog_ns_per_packet     available  5  1        18 ns         0 ns          2.5%  1
-udp-64          prog_mpps_single_core  available  5  1        55.5556 Mpps  0 Mpps        2.4%  1
-udp-64          xdp_action             available  5  1        XDP_DROP      -             -     -
-udp-1500        prog_ns_per_packet     available  5  1        18 ns         1 ns          3.0%  0
-udp-1500        prog_mpps_single_core  available  5  1        55.5556 Mpps  2.92398 Mpps  2.9%  0
-udp-1500        xdp_action             available  5  1        XDP_DROP      -             -     -
-udp-other-port  prog_ns_per_packet     available  5  1        17 ns         0 ns          2.6%  1
-udp-other-port  prog_mpps_single_core  available  5  1        58.8235 Mpps  0 Mpps        2.5%  1
-udp-other-port  xdp_action             available  5  1        XDP_PASS      -             -     -
+udp-64          prog_ns_per_packet     available  5  2        18 ns         0 ns          2.5%  1
+udp-64          prog_mpps_single_core  available  5  2        55.5556 Mpps  0 Mpps        2.4%  1
+udp-64          xdp_action             available  5  2        XDP_DROP      -             -     -
+udp-1500        prog_ns_per_packet     available  5  2        18 ns         1 ns          3.0%  0
+udp-1500        prog_mpps_single_core  available  5  2        55.5556 Mpps  2.92398 Mpps  2.9%  0
+udp-1500        xdp_action             available  5  2        XDP_DROP      -             -     -
+udp-other-port  prog_ns_per_packet     available  5  2        17 ns         0 ns          2.6%  1
+udp-other-port  prog_mpps_single_core  available  5  2        58.8235 Mpps  0 Mpps        2.5%  1
+udp-other-port  xdp_action             available  5  2        XDP_PASS      -             -     -
 Method
   prog_ns_per_packet: bpf_prog_test_run duration (kernel average over repeat), via bpftool prog run
   prog_mpps_single_core: 1000 / prog_ns_per_packet per sample

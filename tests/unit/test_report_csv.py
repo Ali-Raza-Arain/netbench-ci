@@ -25,7 +25,9 @@ REPORTS = RESULTS / "reports"
 SUCCESS_FILE = RESULTS / "result-v1-success.json"
 SUCCESS = json.loads(SUCCESS_FILE.read_text(encoding="utf-8"))
 COMPARISON = RESULTS / "pairs" / "regression" / "expected-comparison.json"
-COLUMNS = ["run_id", "case", "metric", "unit", "phase", "index", "value", "status", "reason"]
+COLUMNS = [
+    *("run_id", "case", "metric", "unit", "phase", "index", "load", "value", "status", "reason")
+]
 DANGEROUS = ("=", "+", "-", "@", "\uff1d", "\uff0b", "\uff0d", "\uff20")
 
 

@@ -45,7 +45,10 @@ def test_valid_scenario_prints_a_summary_and_both_hashes(
         "udp-64 (64 B, XDP_DROP), udp-1500 (1500 B, XDP_DROP), udp-other-port (64 B, XDP_PASS)"
     )
     assert f"  packets:   {packets}" in lines
-    assert "  run:       3 warm-up + 10 samples, repeat 1000000, order round_robin, cpu 2" in lines
+    assert (
+        "  run:       3 warm-up + 10 samples over 5 loads, repeat 1000000, order round_robin, cpu 2"
+        in lines
+    )
     assert "  metrics:   prog_ns_per_packet" in lines
     assert f"  config_sha256:        {loaded.config_sha256}" in lines
     assert f"  comparability_sha256: {loaded.comparability_sha256}" in lines

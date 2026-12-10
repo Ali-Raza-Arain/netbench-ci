@@ -149,6 +149,13 @@
           "title": "Samples",
           "type": "integer"
         },
+        "loads": {
+          "default": 5,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Loads",
+          "type": "integer"
+        },
         "repeat": {
           "default": 1000000,
           "maximum": 4294967295,

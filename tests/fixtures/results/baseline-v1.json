@@ -23,7 +23,8 @@
         "samples": 5,
         "warmup_samples": 1,
         "repeat": null,
-        "cpu": null
+        "cpu": null,
+        "loads": 2
       },
       "argv_redacted": [
         "netbench",
@@ -31,6 +32,8 @@
         "scenarios/micro-xdp-parse-drop.yaml",
         "--samples",
         "5",
+        "--loads",
+        "2",
         "--warmup",
         "1"
       ]
@@ -42,7 +45,7 @@
     "scenario": {
       "name": "micro-xdp-parse-drop",
       "file": "scenarios/micro-xdp-parse-drop.yaml",
-      "config_sha256": "23a5eefedf176267ad290fd93501dd44595805adaa91db004294d4ebd6b47b52",
+      "config_sha256": "c439cbc2a9643d77aafcb3b189a1688e6d5ddc61cc043bc8fa1297ada9cf382c",
       "comparability_sha256": "2f04a8e51026f99f30397c027f280865f92033843a597aba20501a0a82f16278",
       "normalized": {
         "schema_version": 1,
@@ -114,6 +117,7 @@
         "run": {
           "warmup_samples": 1,
           "samples": 5,
+          "loads": 2,
           "repeat": 1000000,
           "sample_timeout_s": 30.0,
           "cpu": 2,
@@ -261,6 +265,7 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
+              19.0,
               19.0
             ],
             "values": [
@@ -297,6 +302,7 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
+              52.63157894736842,
               52.63157894736842
             ],
             "values": [
@@ -333,6 +339,7 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
+              "XDP_DROP",
               "XDP_DROP"
             ],
             "values": [
@@ -371,7 +378,8 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
-              20.0
+              20.0,
+              19.0
             ],
             "values": [
               18.0,
@@ -405,7 +413,8 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
-              50.0
+              50.0,
+              52.63157894736842
             ],
             "values": [
               55.55555555555556,
@@ -439,6 +448,7 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
+              "XDP_DROP",
               "XDP_DROP"
             ],
             "values": [
@@ -477,6 +487,7 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
+              18.0,
               18.0
             ],
             "values": [
@@ -513,6 +524,7 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
+              55.55555555555556,
               55.55555555555556
             ],
             "values": [
@@ -549,6 +561,7 @@
             "status": "available",
             "reason": null,
             "warmup_values": [
+              "XDP_PASS",
               "XDP_PASS"
             ],
             "values": [
@@ -568,6 +581,7 @@
         "index": 0,
         "phase": "warmup",
         "case": "udp-64",
+        "load": 0,
         "started_at": "2026-11-15T10:15:01.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -581,6 +595,7 @@
         "index": 1,
         "phase": "measure",
         "case": "udp-64",
+        "load": 0,
         "started_at": "2026-11-15T10:15:02.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -594,6 +609,7 @@
         "index": 2,
         "phase": "measure",
         "case": "udp-64",
+        "load": 0,
         "started_at": "2026-11-15T10:15:03.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -607,6 +623,7 @@
         "index": 3,
         "phase": "measure",
         "case": "udp-64",
+        "load": 0,
         "started_at": "2026-11-15T10:15:04.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -618,21 +635,23 @@
       },
       {
         "index": 4,
-        "phase": "measure",
+        "phase": "warmup",
         "case": "udp-64",
+        "load": 1,
         "started_at": "2026-11-15T10:15:05.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
         "error": null,
         "raw": {
-          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-measure-udp-64.stdout",
-          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-measure-udp-64.stderr"
+          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-warmup-udp-64.stdout",
+          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-warmup-udp-64.stderr"
         }
       },
       {
         "index": 5,
         "phase": "measure",
         "case": "udp-64",
+        "load": 1,
         "started_at": "2026-11-15T10:15:06.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -643,9 +662,24 @@
         }
       },
       {
+        "index": 6,
+        "phase": "measure",
+        "case": "udp-64",
+        "load": 1,
+        "started_at": "2026-11-15T10:15:07.000Z",
+        "elapsed_s": 0.031,
+        "status": "ok",
+        "error": null,
+        "raw": {
+          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0006-measure-udp-64.stdout",
+          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0006-measure-udp-64.stderr"
+        }
+      },
+      {
         "index": 0,
         "phase": "warmup",
         "case": "udp-1500",
+        "load": 0,
         "started_at": "2026-11-15T10:15:01.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -659,6 +693,7 @@
         "index": 1,
         "phase": "measure",
         "case": "udp-1500",
+        "load": 0,
         "started_at": "2026-11-15T10:15:02.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -672,6 +707,7 @@
         "index": 2,
         "phase": "measure",
         "case": "udp-1500",
+        "load": 0,
         "started_at": "2026-11-15T10:15:03.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -685,6 +721,7 @@
         "index": 3,
         "phase": "measure",
         "case": "udp-1500",
+        "load": 0,
         "started_at": "2026-11-15T10:15:04.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -696,21 +733,23 @@
       },
       {
         "index": 4,
-        "phase": "measure",
+        "phase": "warmup",
         "case": "udp-1500",
+        "load": 1,
         "started_at": "2026-11-15T10:15:05.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
         "error": null,
         "raw": {
-          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-measure-udp-1500.stdout",
-          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-measure-udp-1500.stderr"
+          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-warmup-udp-1500.stdout",
+          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-warmup-udp-1500.stderr"
         }
       },
       {
         "index": 5,
         "phase": "measure",
         "case": "udp-1500",
+        "load": 1,
         "started_at": "2026-11-15T10:15:06.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -721,9 +760,24 @@
         }
       },
       {
+        "index": 6,
+        "phase": "measure",
+        "case": "udp-1500",
+        "load": 1,
+        "started_at": "2026-11-15T10:15:07.000Z",
+        "elapsed_s": 0.031,
+        "status": "ok",
+        "error": null,
+        "raw": {
+          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0006-measure-udp-1500.stdout",
+          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0006-measure-udp-1500.stderr"
+        }
+      },
+      {
         "index": 0,
         "phase": "warmup",
         "case": "udp-other-port",
+        "load": 0,
         "started_at": "2026-11-15T10:15:01.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -737,6 +791,7 @@
         "index": 1,
         "phase": "measure",
         "case": "udp-other-port",
+        "load": 0,
         "started_at": "2026-11-15T10:15:02.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -750,6 +805,7 @@
         "index": 2,
         "phase": "measure",
         "case": "udp-other-port",
+        "load": 0,
         "started_at": "2026-11-15T10:15:03.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -763,6 +819,7 @@
         "index": 3,
         "phase": "measure",
         "case": "udp-other-port",
+        "load": 0,
         "started_at": "2026-11-15T10:15:04.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -774,21 +831,23 @@
       },
       {
         "index": 4,
-        "phase": "measure",
+        "phase": "warmup",
         "case": "udp-other-port",
+        "load": 1,
         "started_at": "2026-11-15T10:15:05.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
         "error": null,
         "raw": {
-          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-measure-udp-other-port.stdout",
-          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-measure-udp-other-port.stderr"
+          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-warmup-udp-other-port.stdout",
+          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0004-warmup-udp-other-port.stderr"
         }
       },
       {
         "index": 5,
         "phase": "measure",
         "case": "udp-other-port",
+        "load": 1,
         "started_at": "2026-11-15T10:15:06.000Z",
         "elapsed_s": 0.031,
         "status": "ok",
@@ -796,6 +855,20 @@
         "raw": {
           "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0005-measure-udp-other-port.stdout",
           "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0005-measure-udp-other-port.stderr"
+        }
+      },
+      {
+        "index": 6,
+        "phase": "measure",
+        "case": "udp-other-port",
+        "load": 1,
+        "started_at": "2026-11-15T10:15:07.000Z",
+        "elapsed_s": 0.031,
+        "status": "ok",
+        "error": null,
+        "raw": {
+          "stdout": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0006-measure-udp-other-port.stdout",
+          "stderr": "runs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d/samples/0006-measure-udp-other-port.stderr"
         }
       }
     ],
@@ -808,6 +881,13 @@
     "cleanup": {
       "status": "ok",
       "resources": [
+        {
+          "kind": "bpffs_pin_dir",
+          "id": "/sys/fs/bpf/netbench-1a2b3c4d",
+          "status": "removed",
+          "error": null,
+          "manual_hint": null
+        },
         {
           "kind": "bpffs_pin_dir",
           "id": "/sys/fs/bpf/netbench-1a2b3c4d",

@@ -41,6 +41,7 @@ packets:
 run:
   warmup_samples: 1
   samples: 4
+  loads: 1  # these tests pin one load; the repeated-loads tests set their own
 metrics: [fake_ns]
 noise:
   min_samples: 2
@@ -605,3 +606,32 @@ def test_a_scenario_warning_is_shown_once_not_once_per_object(
 
     below = [r for r in caplog.records if "below noise.min_samples" in r.getMessage()]
     assert len(below) == 1
+
+
+# --- repeated loads: blocks that load both objects (ADR-0011) -------------------------------------
+
+
+def test_each_block_loads_both_objects_and_restarts_abba(tmp_path: Path) -> None:
+    log: list[Step] = []
+
+    a, b = session(tmp_path, log, text=SCENARIO.replace("loads: 1", "loads: 2"))
+
+    assert (a.exit_code, b.exit_code) == (ExitCode.OK, ExitCode.OK)
+    block = [
+        ("a.o", "setup"),
+        ("b.o", "setup"),
+        ("b.o", "teardown"),
+        ("a.o", "teardown"),
+        ("b.o", "cleanup"),
+        ("a.o", "cleanup"),
+    ]
+    assert [step for step in log if len(step) == 2] == block * 2
+    # 4 pairs over 2 blocks: each block warms up (A B), then starts its measurement at A B.
+    order = [(obj[0], int(index)) for obj, index, _ in samples_only(log)]
+    assert order == [
+        ("a", 0), ("b", 0), ("a", 1), ("b", 1), ("b", 2), ("a", 2),
+        ("a", 3), ("b", 3), ("a", 4), ("b", 4), ("b", 5), ("a", 5),
+    ]  # fmt: skip
+    for outcome in (a, b):
+        assert outcome.result.sample_loads("p", "measure") == [0, 0, 1, 1]
+        assert outcome.result.scenario.normalized["run"]["loads"] == 2

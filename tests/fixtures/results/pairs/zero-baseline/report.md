@@ -29,4 +29,9 @@
 
 - prog\_ns\_per\_packet\: bpf\_prog\_test\_run duration \(kernel average over repeat\)\, via bpftool prog run
 
+### Warnings
+
+- baseline\: its values come from one load of the program\, or it does not say which\, so the interval leaves out how loads differ and can be too narrow\. A run with --loads 2 or more measures that
+- current\: its values come from one load of the program\, or it does not say which\, so the interval leaves out how loads differ and can be too narrow\. A run with --loads 2 or more measures that
+
 **Overall inconclusive → exit 5**

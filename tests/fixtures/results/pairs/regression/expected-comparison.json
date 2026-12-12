@@ -335,5 +335,14 @@
   ],
   "verdict": "regression",
   "exit_code": 1,
-  "warnings": []
+  "warnings": [
+    {
+      "code": "one_load",
+      "message": "baseline: its values come from one load of the program, or it does not say which, so the interval leaves out how loads differ and can be too narrow. A run with --loads 2 or more measures that"
+    },
+    {
+      "code": "one_load",
+      "message": "current: its values come from one load of the program, or it does not say which, so the interval leaves out how loads differ and can be too narrow. A run with --loads 2 or more measures that"
+    }
+  ]
 }

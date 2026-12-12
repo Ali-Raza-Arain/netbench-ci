@@ -988,7 +988,8 @@ def test_the_bootstrap_settings_come_from_the_policy(monkeypatch: pytest.MonkeyP
 
     decide(BASE, WORSE[LOWER], using=using)
 
-    assert seen == {"resamples": 77, "seed": 5}
+    assert seen["resamples"] == 77
+    assert seen["seed"] == 5
 
 
 def test_rows_follow_the_current_order_and_a_case_on_one_side_comes_last() -> None:

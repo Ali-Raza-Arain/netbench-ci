@@ -369,3 +369,157 @@ def test_the_largest_supported_input_takes_seconds_not_minutes() -> None:
     relative_delta_interval(baseline, current)
 
     assert time.monotonic() - started < 10
+
+
+# --- loads: the two-stage draw (ADR-0011) ------------------------------------------------------
+# Covers: FR-CMP-010
+
+LOADED_B = [100.2, 100.0, 99.8, 96.1, 96.3, 96.0, 103.9, 104.2, 104.0, 98.1, 97.9]
+LOADED_B_LOADS = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3]
+LOADED_C = [105.8, 106.1, 101.0, 100.8, 95.2, 94.9, 104.1, 103.8, 102.9, 103.2]
+LOADED_C_LOADS = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]
+
+
+@pytest.mark.parametrize(("baseline", "current", "expected"), PINNED)
+def test_a_single_load_gives_the_pinned_numbers(
+    baseline: list[float], current: list[float], expected: tuple[float, float]
+) -> None:
+    # Whatever its number: one load draws no load, so single-load results keep their verdicts.
+    interval = relative_delta_interval(
+        baseline, current, baseline_loads=[3] * len(baseline), current_loads=[0] * len(current)
+    )
+
+    assert interval == expected
+
+
+def test_one_side_by_load_leaves_a_single_load_side_as_it_was() -> None:
+    # Only the side with loads changes its draws; the interval still moves, as it should.
+    mixed = relative_delta_interval(LOADED_B, LOADED_C, baseline_loads=LOADED_B_LOADS)
+    both = relative_delta_interval(
+        LOADED_B, LOADED_C, baseline_loads=LOADED_B_LOADS, current_loads=LOADED_C_LOADS
+    )
+
+    assert mixed is not None
+    assert both is not None
+    assert mixed != both
+
+
+def test_the_load_numbers_and_the_order_of_the_values_do_not_count() -> None:
+    expected = relative_delta_interval(
+        LOADED_B, LOADED_C, baseline_loads=LOADED_B_LOADS, current_loads=LOADED_C_LOADS
+    )
+    pairs = list(zip(LOADED_B, (7 - load for load in LOADED_B_LOADS), strict=True))
+    random.Random(6).shuffle(pairs)
+
+    assert (
+        relative_delta_interval(
+            [value for value, _ in pairs],
+            LOADED_C,
+            baseline_loads=[load for _, load in pairs],
+            current_loads=[load * 10 for load in LOADED_C_LOADS],
+        )
+        == expected
+    )
+
+
+def test_offsets_between_loads_widen_the_interval() -> None:
+    # The same values: as one load they look like 20 independent samples, by load like 5 loads.
+    plain = relative_delta_interval(LOADED_B, LOADED_C)
+    by_load = relative_delta_interval(
+        LOADED_B, LOADED_C, baseline_loads=LOADED_B_LOADS, current_loads=LOADED_C_LOADS
+    )
+
+    assert plain is not None
+    assert by_load is not None
+    assert by_load[0] < plain[0]
+    assert by_load[1] > plain[1]
+
+
+def test_loads_that_do_not_match_the_values_are_a_bug_in_the_caller() -> None:
+    with pytest.raises(ValueError, match="2 loads do not match 3 values"):
+        relative_delta_interval([1.0, 2.0, 3.0], [1.0], baseline_loads=[0, 1])
+    with pytest.raises(ValueError, match="2 loads do not match 1 values"):
+        relative_delta_interval([1.0], [1.0], current_loads=[0, 1])
+
+
+def two_stage_by_hand(
+    baseline: list[float], baseline_loads: list[int], current: list[float], current_loads: list[int]
+) -> tuple[float, float]:
+    """§ 4.3 with loads, written out differently: dicts, explicit loops, statistics.median."""
+    draw = random.Random(BOOTSTRAP_SEED).random
+
+    def groups(values: list[float], loads: list[int]) -> list[list[float]]:
+        found: dict[int, list[float]] = {}
+        for value, load in zip(values, loads, strict=True):
+            found.setdefault(load, []).append(value)
+        return sorted(sorted(group) for group in found.values())
+
+    def resampled_median(side: list[list[float]]) -> float:
+        if len(side) == 1:
+            only = side[0]
+            return statistics.median([only[math.floor(draw() * len(only))] for _ in only])
+        picked = []
+        for _ in side:
+            picked.append(side[math.floor(draw() * len(side))])
+        drawn = []
+        for group in picked:
+            for _ in group:
+                drawn.append(group[math.floor(draw() * len(group))])
+        return statistics.median(drawn)
+
+    b_side = groups(baseline, baseline_loads)
+    c_side = groups(current, current_loads)
+    deltas = []
+    for _ in range(BOOTSTRAP_RESAMPLES):
+        b_star = resampled_median(b_side)
+        c_star = resampled_median(c_side)
+        deltas.append((c_star - b_star) * 100 / abs(b_star))
+    cuts = statistics.quantiles(deltas, n=40, method="exclusive")
+    return cuts[0], cuts[38]
+
+
+@pytest.mark.parametrize(
+    ("baseline", "baseline_loads", "current", "current_loads"),
+    [
+        (LOADED_B, LOADED_B_LOADS, LOADED_C, LOADED_C_LOADS),
+        (LOADED_B, LOADED_B_LOADS, SMOOTH_C, [0] * len(SMOOTH_C)),
+        (BASE, [0, 0, 0, 0, 0, 1, 1, 1, 1, 1], SLOWER, [0, 1] * 5),
+        ([10.0, 12.0, 11.0], [0, 1, 2], [13.0, 12.0, 14.0], [5, 5, 6]),
+    ],
+)
+def test_a_second_implementation_of_the_two_stage_draw_agrees(
+    baseline: list[float], baseline_loads: list[int], current: list[float], current_loads: list[int]
+) -> None:
+    interval = relative_delta_interval(
+        baseline, current, baseline_loads=baseline_loads, current_loads=current_loads
+    )
+
+    assert interval is not None
+    expected = two_stage_by_hand(baseline, baseline_loads, current, current_loads)
+    assert interval[0] == pytest.approx(expected[0], abs=1e-9)
+    assert interval[1] == pytest.approx(expected[1], abs=1e-9)
+
+
+# Pinned like PINNED above: a change here can change stored verdicts.
+PINNED_TWO_STAGE = (-4.799999999999997, 8.069458631256374)
+
+
+def test_pinned_two_stage_numbers_never_change() -> None:
+    interval = relative_delta_interval(
+        LOADED_B, LOADED_C, baseline_loads=LOADED_B_LOADS, current_loads=LOADED_C_LOADS
+    )
+
+    assert interval == PINNED_TWO_STAGE
+
+
+def test_the_largest_supported_input_by_load_takes_seconds_not_minutes() -> None:
+    # NFR-PERF-002 with the default 5 loads per side; T3.9 has the measured time.
+    rng = random.Random(4)
+    baseline = [rng.gauss(100, 5) for _ in range(1000)]
+    current = [rng.gauss(101, 5) for _ in range(1000)]
+    loads = [index // 200 for index in range(1000)]
+    started = time.monotonic()
+
+    relative_delta_interval(baseline, current, baseline_loads=loads, current_loads=loads)
+
+    assert time.monotonic() - started < 10

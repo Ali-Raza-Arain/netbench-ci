@@ -8,6 +8,7 @@
 - **Environment:** kernel 6\.8\.0-45-generic, x86\_64, CPU Intel\(R\) Xeon\(R\) Gold 6338 CPU \@ 2\.00GHz, JIT 1, virtualization none
 - **Labels:** branch\=main\, git\_sha\=abc1234
 - **Repeat:** 1000000 per sample
+- **Loads:** 2, each a fresh load of the program
 - **Checks:** 3 skip
   - udp-64 expect\_action\: skip\, expected XDP\_DROP\, observed nothing
   - udp-1500 expect\_action\: skip\, expected XDP\_DROP\, observed nothing

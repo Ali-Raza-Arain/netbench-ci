@@ -28,6 +28,9 @@ JSON_GOLDEN = "expected-comparison.json"
 TEXT_GOLDEN = "expected.txt"
 DOCS = Path(__file__).parents[2] / "docs" / "engineering" / "TESTING_STRATEGY.md"
 CASE_ORDER = ("udp-64", "udp-1500", "udp-other-port")
+# The pair fixtures hold no samples, so each side reads as one load (ADR-0011 § 6): a warning on
+# each side whenever something is compared, and the pinned intervals stay as they were.
+ONE_LOAD = ("one_load", "one_load")
 THRESHOLD_SHOWN = "5% & 1 ns"
 
 
@@ -39,7 +42,7 @@ class Expected:
     exit_code: ExitCode
     gating: tuple[str, ...]
     says: str
-    warnings: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ONE_LOAD
     compatibility: str = "compatible"
 
 

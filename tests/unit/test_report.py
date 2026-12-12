@@ -176,6 +176,31 @@ def test_a_result_is_shown_as_stored(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert "3.2%" in out
 
 
+# Covers: FR-RPT-001 (ADR-0011: how many loads took the samples)
+def test_a_result_from_before_loads_shows_no_loads_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = copy.deepcopy(SUCCESS)
+    del document["scenario"]["normalized"]["run"]["loads"]
+    for sample in document["samples"]:
+        del sample["load"]
+
+    assert report(write(tmp_path / "old.json", document)) == ExitCode.OK
+
+    assert "Loads" not in capsys.readouterr().out
+
+
+def test_a_run_that_measured_fewer_loads_than_planned_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = copy.deepcopy(SUCCESS)
+    document["samples"] = [s for s in document["samples"] if s["load"] == 0]
+
+    assert report(write(tmp_path / "short.json", document)) == ExitCode.OK
+
+    assert "1 of 2 measured, each a fresh load of the program" in capsys.readouterr().out
+
+
 # --- METHODOLOGY § 8, NFR-UX-003: what each report must show -----------------------------------
 
 

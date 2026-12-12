@@ -156,10 +156,14 @@ def noise_rows(result: Document, max_cv: float) -> list[dict[str, Any]]:
 def acceptance(
     aa: Counter[str], sens: Counter[str], n: int, noise: Sequence[Mapping[str, Any]]
 ) -> dict[str, bool]:
-    """The T3.7 criteria. Any missing run fails the test it belongs to."""
+    """The T3.7 criteria, and ADR-0011 § 7. Any missing run fails the test it belongs to.
+
+    An A/A ``improvement`` is as false as a ``regression``: the built-ins set ``improvement_pct``.
+    """
     needed = math.ceil(SENSITIVITY_SHARE * n)
     return {
         "aa_no_regression": aa["regression"] == 0 and aa["missing"] == 0,
+        "aa_no_improvement": aa["improvement"] == 0 and aa["missing"] == 0,
         "sensitivity_detects": sens["regression"] >= needed and sens["missing"] == 0,
         "noise_two_runs_quiet": bool(noise) and all(row["quiet"] for row in noise),
     }

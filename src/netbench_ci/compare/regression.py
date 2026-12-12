@@ -48,6 +48,22 @@ def evaluate_metrics(
     ]
 
 
+def value_loads(result: Result, case: str, count: int) -> list[int] | None:
+    """The load of each of a metric's ``count`` values in ``case``, or None to treat it as one load.
+
+    A metric's values follow the measured samples of its case in order (ADR-0011), so the loads
+    are used only when there is exactly one sample per value. A result whose samples were left
+    out, or an older one without loads, reads as a single load.
+    """
+    loads = result.sample_loads(case, "measure")
+    return loads if len(loads) == count else None
+
+
+def load_count(result: Result) -> int:
+    """How many loads the measured samples of ``result`` came from (0 when it has none)."""
+    return len({sample.load for sample in result.samples if sample.phase == "measure"})
+
+
 def _pairs(
     baseline: Result, current: Result
 ) -> Iterator[tuple[str, str, Metric | None, Metric | None]]:
@@ -146,6 +162,8 @@ class _Row:
                     interval = relative_delta_interval(
                         before_ok.values,
                         after_ok.values,
+                        baseline_loads=value_loads(self.baseline, self.case, len(before_ok.values)),
+                        current_loads=value_loads(self.current, self.case, len(after_ok.values)),
                         resamples=self.policy.bootstrap.resamples,
                         seed=self.policy.bootstrap.seed,
                     )

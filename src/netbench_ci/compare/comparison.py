@@ -12,7 +12,7 @@ from typing import cast
 
 from netbench_ci import __version__
 from netbench_ci.compare.compatibility import allowed_names, evaluate_compatibility
-from netbench_ci.compare.regression import evaluate_metrics, exit_code_of
+from netbench_ci.compare.regression import evaluate_metrics, exit_code_of, load_count
 from netbench_ci.errors import InputError
 from netbench_ci.issues import short_and_printable, shown
 from netbench_ci.results.models import (
@@ -256,6 +256,21 @@ def _setup_warnings(baseline: Result, current: Result) -> Iterator[ResultWarning
         )
 
 
+def _load_warnings(baseline: Result, current: Result) -> Iterator[ResultWarning]:
+    """A side from a single load cannot show how loads differ, so its interval may be too narrow.
+
+    ADR-0011 § 6: a warning, not ``inconclusive``, so older baselines keep working.
+    """
+    for side, result in (("baseline", baseline), ("current", current)):
+        if load_count(result) < 2:
+            yield ResultWarning(
+                code="one_load",
+                message=f"{side}: its values come from one load of the program, or it does not "
+                "say which, so the interval leaves out how loads differ and can be too narrow. "
+                "A run with --loads 2 or more measures that",
+            )
+
+
 def _warnings(
     baseline: Result,
     current: Result,
@@ -270,6 +285,9 @@ def _warnings(
         *_edited_summaries("baseline", baseline),
         *_edited_summaries("current", current),
     ]
+    both_ran = baseline.run.status == current.run.status == "success"
+    if both_ran and comparison_judged(compatibility, metrics):
+        found.extend(_load_warnings(baseline, current))
     if inconclusive and not comparison_judged(compatibility, metrics):
         why = _why_nothing_was_judged(compatibility, metrics)
         found.append(

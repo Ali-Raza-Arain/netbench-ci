@@ -134,6 +134,21 @@ def _repeat_fact(*sides: tuple[str, int | None]) -> tuple[Fact, ...]:
     return (Fact("Repeat", f"{shown}, per sample"),)
 
 
+def _loads_fact(result: Result) -> tuple[Fact, ...]:
+    """How many fresh loads of the program took the measured samples (ADR-0011).
+
+    An older result has no ``run.loads``, so it shows nothing. A run that stopped early shows how
+    many of the planned loads it measured; a result whose samples were left out shows the plan.
+    """
+    planned = result.scenario.normalized["run"].get("loads")
+    if type(planned) is not int:
+        return ()
+    seen = len({sample.load for sample in result.samples if sample.phase == "measure"})
+    if seen in (0, planned):
+        return (Fact("Loads", f"{planned}, each a fresh load of the program"),)
+    return (Fact("Loads", f"{seen} of {planned} measured, each a fresh load of the program"),)
+
+
 # --- comparison --------------------------------------------------------------------------------
 
 
@@ -372,6 +387,7 @@ def _result_facts(result: Result, clean: Clean) -> list[Fact]:
         labels = ", ".join(f"{key}={value}" for key, value in sorted(result.labels.items()))
         facts.append(Fact("Labels", clean(labels, _MAX_REASON)))
     facts += _repeat_fact(("run", result.scenario.normalized["run"].get("repeat")))
+    facts += _loads_fact(result)
     facts += _checks_fact(result, clean)
     facts.append(_cleanup_fact(result, clean))
     return facts

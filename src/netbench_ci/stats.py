@@ -90,15 +90,22 @@ def relative_delta_interval(
     baseline: Sequence[float],
     current: Sequence[float],
     *,
+    baseline_loads: Sequence[int] | None = None,
+    current_loads: Sequence[int] | None = None,
     resamples: int = BOOTSTRAP_RESAMPLES,
     seed: int = BOOTSTRAP_SEED,
 ) -> tuple[float, float] | None:
     """The 95 % bootstrap percentile interval of ``Δ%`` in § 4.2, or None if there is none (§ 4.3).
 
-    The same values give the same interval (FR-CMP-010). The values are sorted first, so their
-    order does not count. The draws use only ``random()``, the one method whose sequence Python
-    guarantees across versions. The rest is pinned by a test on Python 3.11 to 3.13, which catches
-    a change on any version added to CI.
+    ``baseline_loads`` and ``current_loads`` give the load of each value (ADR-0011). A side with
+    values from more than one load is resampled in two stages: its loads with replacement, then
+    the values inside each drawn load. None, or a single load, is the plain sample bootstrap with
+    the very same draws, so the numbers pinned for single-load inputs do not change.
+
+    The same values give the same interval (FR-CMP-010). The values are sorted first, and the
+    loads too, so neither their order nor the load numbers count. The draws use only
+    ``random()``, the one method whose sequence Python guarantees across versions. The rest is
+    pinned by a test on Python 3.11 to 3.13, which catches a change on any version added to CI.
 
     There is no interval when ``median(baseline)`` is 0, since ``Δ%`` is undefined; when over 2.5 %
     of the resamples were skipped for a baseline median of 0, since that is more than the tail
@@ -106,20 +113,22 @@ def relative_delta_interval(
     the numbers are too extreme to compare.
 
     Raises:
-        ValueError: a bug in the caller: no values, NaN or infinity, or no resamples.
+        ValueError: a bug in the caller: no values, NaN or infinity, no resamples, or loads that
+            do not match the values one for one.
         TypeError: a bug in the caller: a value is not a number.
     """
     if resamples < 1:
         raise ValueError(f"resamples must be at least 1, not {resamples}")
-    baseline_data = sorted(_checked(baseline))
-    current_data = sorted(_checked(current))
+    baseline_data = _checked(baseline)
+    baseline_groups = _by_load(baseline_data, baseline_loads)
+    current_groups = _by_load(_checked(current), current_loads)
     if statistics.median(baseline_data) == 0:
         return None
     draw = random.Random(seed).random  # noqa: S311  (a fixed, documented seed: not security)
     deltas = []
     for _ in range(resamples):
-        baseline_median = _resampled_median(baseline_data, draw)
-        current_median = _resampled_median(current_data, draw)
+        baseline_median = _resampled_side_median(baseline_groups, draw)
+        current_median = _resampled_side_median(current_groups, draw)
         if baseline_median != 0:
             deltas.append((current_median - baseline_median) * 100 / abs(baseline_median))
     skipped = resamples - len(deltas)
@@ -130,6 +139,37 @@ def relative_delta_interval(
     cuts = statistics.quantiles(deltas, n=40, method="exclusive")
     low, high = cuts[0], cuts[38]
     return (low, high) if math.isfinite(low) and math.isfinite(high) else None
+
+
+def _by_load(data: list[float], loads: Sequence[int] | None) -> list[list[float]]:
+    """The values of one side grouped by load: each group sorted, then the groups sorted.
+
+    Sorting the groups by their values means neither the load numbers nor the order of the loads
+    count, just as sorting the values does for a single load.
+    """
+    if loads is None:
+        return [sorted(data)]
+    if len(loads) != len(data):
+        raise ValueError(f"{len(loads)} loads do not match {len(data)} values")
+    groups: dict[int, list[float]] = {}
+    for load, value in zip(loads, data, strict=True):
+        groups.setdefault(load, []).append(value)
+    return sorted(sorted(group) for group in groups.values())
+
+
+def _resampled_side_median(groups: Sequence[Sequence[float]], draw: Callable[[], float]) -> float:
+    """The median of one resample of a side, in two stages when it has more than one load.
+
+    First as many loads as the side has are drawn with replacement, each as
+    ``groups[int(d * k)]``; then, for each drawn load in turn, as many values as that load holds,
+    from it, with replacement. A single load draws no load, so it is exactly the sample bootstrap.
+    """
+    count = len(groups)
+    if count == 1:
+        return _resampled_median(groups[0], draw)
+    picked = [groups[int(draw() * count)] for _ in range(count)]
+    drawn = [group[int(draw() * len(group))] for group in picked for _ in range(len(group))]
+    return statistics.median(drawn)
 
 
 def _resampled_median(data: Sequence[float], draw: Callable[[], float]) -> float:

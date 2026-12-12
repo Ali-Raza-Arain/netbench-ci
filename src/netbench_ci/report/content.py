@@ -254,7 +254,8 @@ def comparison_report(
         _side_fact("Current", comparison.current, clean),
         _compatibility_fact(comparison, clean, verbose=verbose),
         Fact(
-            "Noise limits", f"CV up to {noise.max_cv_pct:g}%, at least {noise.min_samples} samples"
+            "Noise limits",
+            f"CV within a load up to {noise.max_cv_pct:g}%, at least {noise.min_samples} samples",
         ),
     ]
     sections = []

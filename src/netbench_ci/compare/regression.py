@@ -21,7 +21,7 @@ from netbench_ci.results.models import (
     ThresholdPolicy,
     comparison_exit_code,
 )
-from netbench_ci.stats import Summary, relative_delta_interval, summarize
+from netbench_ci.stats import Summary, relative_delta_interval, summarize, within_load_spread
 
 Verdict = Literal["pass", "regression", "improvement", "inconclusive", "error", "info"]
 _BASELINE_ZERO = "the baseline median is 0, so the relative change is undefined"
@@ -254,17 +254,22 @@ class _Row:
                     f"too few samples: {side} has {numbers.summary.n}, needs {minimum}",
                 )
         # Rule 4. A spread within one step of the source's resolution is not noise it can show.
+        # With several loads, the spread inside the loads (ADR-0012): the interval has the rest.
         limit = self.policy.noise.max_cv_pct
         step = self._resolution()
-        for side, numbers in (("baseline", first), ("current", second)):
-            cv = numbers.summary.cv_pct
-            if cv is None and numbers.summary.stdev != 0:
+        for side, numbers, result in (
+            ("baseline", first, self.baseline),
+            ("current", second, self.current),
+        ):
+            if numbers.summary.cv_pct is None and numbers.summary.stdev != 0:
                 return "inconclusive", f"noise cannot be judged: {side} values average to 0"
-            if cv is not None and cv > limit and numbers.summary.stdev > step:
-                reason = f"too noisy: {side} CV {_short(cv)}% is over {_short(limit)}%"
+            stdev, cv, within = _noise(numbers, value_loads(result, self.case, len(numbers.values)))
+            if cv is not None and cv > limit and stdev > step:
+                kind = " within loads" if within else ""
+                reason = f"too noisy: {side} CV{kind} {_short(cv)}% is over {_short(limit)}%"
                 if step:
                     reason += (
-                        f" and its stdev {_short(numbers.summary.stdev)} {spec.unit} is over the"
+                        f" and its stdev{kind} {_short(stdev)} {spec.unit} is over the"
                         f" resolution {_short(step)} {spec.unit}"
                     )
                 return "inconclusive", reason
@@ -274,6 +279,20 @@ class _Row:
         if delta is None or relative is None:
             return "inconclusive", "these numbers are too extreme to compute a change"
         return _judge(spec, delta, relative, interval, threshold)
+
+
+def _noise(numbers: _Numbers, loads: list[int] | None) -> tuple[float, float | None, bool]:
+    """The stdev and CV rule 4 judges, and whether they are pooled within loads (ADR-0012).
+
+    A side from one load, or with one value per load, keeps its plain stdev and CV.
+    """
+    plain = numbers.summary.stdev, numbers.summary.cv_pct, False
+    if loads is None or len(set(loads)) in (1, len(loads)):
+        return plain
+    stdev, cv = within_load_spread(numbers.values, loads)
+    if not math.isfinite(stdev) or (cv is not None and not math.isfinite(cv)):
+        return plain
+    return stdev, cv, True
 
 
 def _why_not_gating(

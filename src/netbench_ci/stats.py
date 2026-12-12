@@ -141,6 +141,37 @@ def relative_delta_interval(
     return (low, high) if math.isfinite(low) and math.isfinite(high) else None
 
 
+def within_load_spread(
+    values: Sequence[float], loads: Sequence[int] | None = None
+) -> tuple[float, float | None]:
+    """The stdev and CV (%) the noise gate judges (BENCHMARK_METHODOLOGY § 4.2 rule 4, ADR-0012).
+
+    With values from more than one load, the stdev is pooled within the loads:
+    ``sqrt(Σ (v - mean of its load)² / (n - k))`` for ``n`` values in ``k`` loads. The spread
+    between loads is left out: the bootstrap already resamples it (ADR-0011). The CV divides by
+    the mean of all values. One load, or as many loads as values (nothing to pool), gives the
+    plain sample stdev and CV of ``summarize``, to the bit.
+
+    Raises:
+        ValueError: a bug in the caller, as in ``summarize``, or loads that do not match the values.
+        TypeError: a bug in the caller: a value is not a number.
+    """
+    data = _checked(values)
+    groups = _by_load(data, loads)
+    count, mean = len(data), statistics.fmean(data)
+    if len(groups) == 1 or count == len(groups):
+        stdev = statistics.stdev(data) if count > 1 else 0.0
+    else:
+        squares = sum(
+            (value - centre) ** 2
+            for group in groups
+            for centre in (statistics.fmean(group),)
+            for value in group
+        )
+        stdev = math.sqrt(squares / (count - len(groups)))
+    return stdev, None if mean == 0 else stdev / abs(mean) * 100
+
+
 def _by_load(data: list[float], loads: Sequence[int] | None) -> list[list[float]]:
     """The values of one side grouped by load: each group sorted, then the groups sorted.
 

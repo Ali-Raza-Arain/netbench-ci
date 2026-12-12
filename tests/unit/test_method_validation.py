@@ -119,6 +119,7 @@ def test_acceptance(aa: dict[str, int], sens: dict[str, int], met: tuple[bool, b
     quiet = [{"quiet": True}]
     result = mv.acceptance(Counter(aa), Counter(sens), 20, quiet)
     assert (result["aa_no_regression"], result["sensitivity_detects"]) == met
+    assert result["aa_no_improvement"] == ("missing" not in aa)
     assert result["noise_two_runs_quiet"]
     assert not mv.acceptance(Counter(aa), Counter(sens), 20, [])["noise_two_runs_quiet"]
 
@@ -155,3 +156,12 @@ def test_refuses_to_start_without_root(capsys: pytest.CaptureFixture[str]) -> No
         pytest.skip("runs as root")
     assert mv.main(["--cpu", "0", "--out", "unused"]) == 2
     assert "run as root" in capsys.readouterr().err
+
+
+def test_an_a_a_improvement_is_a_false_positive_too() -> None:
+    # ADR-0011 § 7: the built-ins set improvement_pct, so A/A must not give improvement either.
+    aa = Counter({"pass": 18, "improvement": 2})
+    result = mv.acceptance(aa, Counter({"regression": 20}), 20, [{"quiet": True}])
+
+    assert result["aa_no_regression"]
+    assert not result["aa_no_improvement"]

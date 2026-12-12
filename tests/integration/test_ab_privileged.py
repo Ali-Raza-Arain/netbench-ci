@@ -61,11 +61,12 @@ def test_the_same_object_twice_gives_two_results_and_no_regression(tmp_path: Pat
     assert [r["run"]["status"] for r in results] == ["success", "success"]  # type: ignore[index]
     assert comparison["compatibility"]["status"] == "compatible"  # type: ignore[index]
     assert ours() == before
-    if code == ExitCode.REGRESSION and os.environ.get("GITHUB_ACTIONS") == "true":
-        # Known finding, not hidden: on GitHub-hosted runners B was steadily 2 ns (6.5 %) slower
-        # with CV < 2 %, so A/A gave a regression. Under investigation;
-        # only there, and only this verdict, is an expected failure until the fix lands.
-        pytest.xfail("A/A false positive on GitHub-hosted runners: per-load offset, T4.4 note")
+    # 6 pairs over the default 5 loads (ADR-0011): each side measured in 5 fresh loads.
+    for result in results:
+        measured = [s for s in result["samples"] if s["phase"] == "measure"]  # type: ignore[attr-defined]
+        assert {s["load"] for s in measured} == set(range(5))
+    # On GitHub runners one load per side gave a false regression (T4.4 finding: a per-load offset).
+    # With the interval resampled by load it must not: neither a regression nor an improvement.
     assert code in (ExitCode.OK, ExitCode.INCONCLUSIVE)  # A/A: noise may leave it open, never 1
     assert comparison["verdict"] in ("pass", "inconclusive")
 

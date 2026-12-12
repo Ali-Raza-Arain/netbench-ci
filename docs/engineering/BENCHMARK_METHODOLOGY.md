@@ -283,7 +283,8 @@ mismatch with severity and allowed state, and the reason for each verdict.
 ## 10. Validating the method (required before 0.2.0)
 
 1. **A/A test (false positives):** compare `xdp_parse_drop` against itself 20 times on the
-   reference VM. Expect 0 `regression` verdicts. Record the observed CV distribution.
+   reference VM. Expect 0 `regression` and 0 `improvement` verdicts (the built-ins set `improvement_pct`, so a
+   false improvement counts too; ADR-0011 § 7). Record the observed CV distribution.
 2. **Sensitivity test:** compare `xdp_parse_drop` vs `xdp_parse_drop_slow` (known extra work).
    Expect `regression` in ≥ 19 of 20 comparisons.
 3. Record both outcomes, plus kernel, CPU and VM type, in

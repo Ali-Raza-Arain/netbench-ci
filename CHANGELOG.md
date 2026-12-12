@@ -16,7 +16,7 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   single load (an older result, or `--loads 1`) is judged as before, with a `one_load` comparison warning. The text
   and Markdown result report show a `Loads` line.
 - `scripts/method_validation.py`: the BENCHMARK_METHODOLOGY § 10 validation (A/A and sensitivity, 20 each, with
-  `netbench ab`) plus a two-run noise check. First result in COMPATIBILITY.md: a Ubuntu 24.04 VM, 0 of 20 A/A false
+  `netbench ab`) plus a two-run noise check. An A/A `improvement` fails it as a regression does (ADR-0011 § 7). First result in COMPATIBILITY.md: a Ubuntu 24.04 VM, 0 of 20 A/A false
   positives, 20 of 20 regressions found.
 - README quickstart: install from a checkout, validate, dry-run, run, baseline, compare, `ab` and report; a scenario for
   your own program; exit codes; how to read a verdict and why few-ns programs in a VM are often inconclusive.

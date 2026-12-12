@@ -67,9 +67,9 @@ sudo .venv/bin/netbench ab builtin:micro-xdp-parse-drop \
 netbench report cmp.json --format markdown
 ```
 
-What a run does to the host, and nothing else: it creates `/sys/fs/bpf/netbench-<id>` (mode 0700),
-loads the object there with `bpftool prog loadall`, runs each packet with `bpftool prog run`, and
-removes the directory again, also on errors, Ctrl-C and SIGTERM. `--dry-run` prints exactly this plan.
+What a run does to the host, and nothing else: for each of its loads (`--loads`, default 5) it creates
+`/sys/fs/bpf/netbench-<id>` (mode 0700), loads the object there with `bpftool prog loadall`, runs each
+packet with `bpftool prog run`, and removes the directory again, also on errors, Ctrl-C and SIGTERM. `--dry-run` prints exactly this plan.
 `netbench cleanup --stale` lists what a crashed run left behind; with `--yes` (as root) it removes it.
 
 Under `sudo`, the files NetBench writes in your own directories are given back to you.
@@ -121,7 +121,8 @@ sudo .venv/bin/netbench run my-filter.yaml --cpu 1
 ## Reading the verdict
 
 A metric is a **regression** only when its median got worse by at least the threshold (default 5 %)
-and the 95 % bootstrap confidence interval of the change lies entirely on the worse side. A change
+and the 95 % bootstrap confidence interval of the change lies entirely on the worse side. Each fresh
+load of a program has its own steady speed, so the interval resamples the loads, not only the samples. A change
 above the threshold that the interval cannot separate from noise is **inconclusive**, and so is a
 side that is too noisy: CV above 5 %, unless its standard deviation is within the metric's resolution
 (1 ns for `prog_ns_per_packet`). NetBench never guesses.

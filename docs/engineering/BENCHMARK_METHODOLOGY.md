@@ -132,7 +132,21 @@ for incompatible results, and for gating metrics none of which has numbers on bo
 - Sort `b` and `c` first, so only the values count, not their order.
 - For each resample: draw `n_b` values from `b`, then `n_c` values from `c`, with replacement, each as
   `values[int(rng.random() * n)]`. Then compute `Δ%*` from their medians. Skip resamples where the
-  baseline median is 0. `random()` is the one method whose sequence Python guarantees across versions;
+  baseline median is 0.
+- **Loads** (ADR-0011, amends ADR-0007): a side whose values come from more than one load is resampled
+  in two stages, so the variation between loads is in the interval. The load of each value comes from
+  the result's measured `samples[]` of that case, in order (`samples[].load`); they are used only when
+  there is exactly one sample per value, otherwise the side counts as one load (a result whose samples
+  were left out, or an older one). The values are grouped by load, each group sorted, and the groups
+  sorted by their values, so neither load numbers nor order count. For the side's resample: draw `k`
+  loads (as many as it has) with replacement, each as `groups[int(rng.random() * k)]`; then, for each
+  drawn load in turn, draw as many values as it holds from it, each as
+  `group[int(rng.random() * n_load)]`. The side's resample median is the median of all drawn values.
+  Baseline first, then current, as above. A side with one load draws no load at all, so it is exactly
+  the sample bootstrap and single-load inputs keep their pinned intervals.
+- A side with one load (or no `samples[]`) cannot show load offsets, so its interval may be too narrow.
+  The comparison then carries a `one_load` warning for that side (RESULT_SCHEMA § 4), when both runs
+  succeeded and something was compared. The verdict is not changed, so older baselines keep working. `random()` is the one method whose sequence Python guarantees across versions;
   `choices` and `randrange` have no such guarantee. The whole calculation is pinned by a test on Python
   3.11 to 3.13, so a change on a Python added to CI gets caught, not silently taken over.
 - CI = 2.5th and 97.5th percentiles of `Δ%*`: `statistics.quantiles(deltas, n=40, method="exclusive")`,
@@ -236,7 +250,9 @@ same host for baseline and current.
 ## 8. Reporting and disclosure
 
 Every report shows, per metric: n, warm-up count, repeat (micro), median, IQR, CV, unit, method,
-outliers count. Every comparison also shows thresholds, noise limits, the CI, every compatibility
+outliers count. A result report also shows how many fresh loads took the samples (`run.loads`, ADR-0011; "N of M
+measured" when a run stopped early; nothing for a result from before loads). A comparison names a side from one
+load in its `one_load` warning (§ 4.3). Every comparison also shows thresholds, noise limits, the CI, every compatibility
 mismatch with severity and allowed state, and the reason for each verdict.
 
 ## 9. Limitations by mode

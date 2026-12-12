@@ -343,7 +343,10 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
 - `warnings[].code`: `same_run` (both sides are the same run), `policy_differs` (the current scenario's thresholds or
   noise limits differ from the baseline's), `summary_differs` (a stored summary does not match its values; verdicts
   use the values), `nothing_judged` (inconclusive, and nothing was compared, so exit 5 stays even with
-  `--allow-inconclusive`), `inconclusive_allowed` (exit 5 became 0 through `--allow-inconclusive`).
+  `--allow-inconclusive`), `inconclusive_allowed` (exit 5 became 0 through `--allow-inconclusive`), `one_load`
+  (that side's measured values come from a single load, or its `samples[]` were left out, so the interval cannot
+  include the variation between loads; METHODOLOGY § 4.3, ADR-0011. Only when both runs succeeded and something was
+  compared; the message starts with `baseline:` or `current:`).
 - `compatibility.status`: `compatible` | `compatible_with_warnings` | `incompatible`.
   `incompatible` → gating metrics are `inconclusive`, unless rule 0, 1 or 1b of METHODOLOGY § 4.2 said `error`.
   `mismatches[].reason` says why a value is missing on

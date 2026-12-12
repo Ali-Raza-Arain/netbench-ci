@@ -41,3 +41,8 @@ Fixed seed `20261030`, B = 2000.
   so it would hide real noise too).
 - **Consequence:** real noise is still caught: a spread larger than one step still trips the gate. A result
   without a resolution (an older file, or a metric with none) is judged by the CV alone, as before.
+
+## Amended by ADR-0011 (owner, 2026-12-05): bootstrap by load
+The bootstrap of § 4.3 resamples a side by load when its values come from more than one load of the program
+(two stages: loads, then the samples inside each drawn load). A side with one load keeps the sample bootstrap
+above, with the same draws. Details: [ADR-0011](0011-repeated-loads.md), BENCHMARK_METHODOLOGY § 4.3.

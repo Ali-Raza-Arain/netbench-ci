@@ -46,3 +46,6 @@ jobs:
       - run: python -m pip install -U pip build twine
       # Builds the objects, the sdist and the wheel, then installs only the wheel and checks it.
       - run: make wheel-check
+      # NFR-PERF-002 on this runner, with the installed wheel: a table on the run page, gates nothing.
+      - name: compare timing
+        run: build/wheel-check/bin/python -I scripts/perf_compare.py >> "$GITHUB_STEP_SUMMARY"

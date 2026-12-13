@@ -4,7 +4,7 @@
 - **Current:** current\.json (run 2b3c4d5e)
 - **Compatibility:** INCOMPATIBLE
   - strict: environment\.kernel\.release 6\.8\.0-45-generic → 6\.12\.1; accept it with --allow-mismatch environment\.kernel\.release
-- **Noise limits:** CV up to 5%, at least 5 samples
+- **Noise limits:** CV within a load up to 5%, at least 5 samples
 - **Repeat:** 1000000 per sample
 
 | case | metric | baseline | current | Δ | Δ% | 95% CI | threshold | verdict |

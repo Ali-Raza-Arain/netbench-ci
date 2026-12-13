@@ -199,7 +199,7 @@ def test_every_output_shows_the_limits(case: str) -> None:
     # NFR-REP-005. With no metric that gates, no threshold applies, and the text says that instead.
     text = golden(case, TEXT_GOLDEN)
 
-    assert "Noise limits   CV up to 5%, at least 5 samples" in text
+    assert "Noise limits   CV within a load up to 5%, at least 5 samples" in text
     assert THRESHOLD_SHOWN in text or case == "derived-only"
     policy = stored(case)["policy"]
     assert policy["noise"] == {"max_cv_pct": 5.0, "min_samples": 5}

@@ -949,7 +949,7 @@ def test_the_text_shows_what_decided_the_verdict(
 
     out = capsys.readouterr().out
     assert "Noise limits" in out
-    assert "CV up to 5%" in out
+    assert "CV within a load up to 5%" in out
     assert "at least 5 samples" in out
     assert "5% & 1 ns" in out
     assert "prog_ns_per_packet" in out

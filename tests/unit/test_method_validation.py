@@ -91,6 +91,7 @@ def test_distribution() -> None:
 
 def test_a_quiet_case_is_low_cv_or_spread_within_the_resolution() -> None:
     result = copy.deepcopy(RESULT)
+    result["samples"] = []  # one load as far as it can tell: the stored summary decides
     summary = result["cases"][0]["metrics"][0]["summary"]
     rows = mv.noise_rows(result, 5.0)
     assert [row["metric"] for row in rows] == ["prog_ns_per_packet"] * len(result["cases"])
@@ -165,3 +166,25 @@ def test_an_a_a_improvement_is_a_false_positive_too() -> None:
 
     assert result["aa_no_regression"]
     assert not result["aa_no_improvement"]
+
+
+def test_with_several_loads_the_spread_inside_them_decides() -> None:
+    # Covers: FR-CMP-005 (ADR-0012). Two loads at 10 and 13 ns, each steady: quiet, as in compare.
+    result = copy.deepcopy(RESULT)
+    case = result["cases"][0]
+    metric = case["metrics"][0]
+    metric["values"] = [10.0, 10.0, 10.0, 13.0, 13.0]
+    metric["summary"].update(cv_pct=15.0, stdev=1.6)  # what all five values give, about
+    result["samples"] = [
+        {**sample, "load": load}
+        for sample, load in zip(
+            [s for s in result["samples"] if s["case"] == case["name"] and s["phase"] == "measure"],
+            [0, 0, 0, 1, 1],
+            strict=True,
+        )
+    ]
+
+    row = mv.noise_rows(result, 5.0)[0]
+
+    assert row["quiet"]
+    assert (row["cv_pct"], row["stdev"]) == (0.0, 0.0)

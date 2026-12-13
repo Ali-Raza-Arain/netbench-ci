@@ -15,6 +15,8 @@ from netbench_ci.stats import (
     BOOTSTRAP_SEED,
     _resampled_median,
     relative_delta_interval,
+    summarize,
+    within_load_spread,
 )
 
 BASE = [18.0, 18.0, 19.0, 18.0, 18.0, 18.0, 17.0, 18.0, 18.0, 18.0]
@@ -523,3 +525,51 @@ def test_the_largest_supported_input_by_load_takes_seconds_not_minutes() -> None
     relative_delta_interval(baseline, current, baseline_loads=loads, current_loads=loads)
 
     assert time.monotonic() - started < 10
+
+
+# --- the spread inside the loads (ADR-0012) ----------------------------------------------------
+# Covers: FR-CMP-005
+
+
+@pytest.mark.parametrize("values", [BASE, SMOOTH_B, [5.0], [0.0, 0.0, 1.0]])
+def test_one_load_gives_exactly_the_summary_stdev_and_cv(values: list[float]) -> None:
+    summary = summarize(values)
+    expected = (summary.stdev, summary.cv_pct)
+
+    assert within_load_spread(values) == expected
+    assert within_load_spread(values, [4] * len(values)) == expected
+
+
+def test_one_value_per_load_has_nothing_to_pool_and_keeps_the_plain_spread() -> None:
+    summary = summarize(BASE)
+
+    assert within_load_spread(BASE, list(range(len(BASE)))) == (summary.stdev, summary.cv_pct)
+
+
+def test_offsets_between_loads_are_left_out() -> None:
+    # Two loads, 90 and 110, each with the same small spread: pooled stdev 1, CV 1 % of 100.
+    values = [89.0, 90.0, 91.0, 109.0, 110.0, 111.0]
+    stdev, cv = within_load_spread(values, [0, 0, 0, 1, 1, 1])
+
+    assert stdev == pytest.approx(1.0)
+    assert cv == pytest.approx(1.0)
+    assert summarize(values).cv_pct is not None and summarize(values).cv_pct > 9  # type: ignore[operator]
+
+
+def test_the_pooled_stdev_weighs_each_load_by_its_values() -> None:
+    # Σ squares 2 + 0 over n - k = 5 - 2 = 3.
+    stdev, _ = within_load_spread([1.0, 2.0, 3.0, 10.0, 10.0], [0, 0, 0, 1, 1])
+
+    assert stdev == pytest.approx(math.sqrt(2 / 3))
+
+
+def test_a_mean_of_zero_has_no_cv() -> None:
+    assert within_load_spread([-1.0, 1.0, -1.0, 1.0], [0, 0, 1, 1]) == (
+        pytest.approx(1.4142135),
+        None,
+    )
+
+
+def test_loads_that_do_not_match_are_a_bug_in_the_caller() -> None:
+    with pytest.raises(ValueError, match="1 loads do not match 2 values"):
+        within_load_spread([1.0, 2.0], [0])

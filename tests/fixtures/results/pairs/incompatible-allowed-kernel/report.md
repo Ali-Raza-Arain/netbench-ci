@@ -9,7 +9,7 @@
   - warn: environment\.tools\.iproute2 6\.1\.0 → 6\.8\.0
   - warn: environment\.tools\.libbpf 1\.6 → 1\.7
   - warn: environment\.tools\.xdp\_tools 1\.4\.2 → 1\.5\.0
-- **Noise limits:** CV up to 5%, at least 5 samples
+- **Noise limits:** CV within a load up to 5%, at least 5 samples
 - **Repeat:** 1000000 per sample
 
 | case | metric | baseline | current | Δ | Δ% | 95% CI | threshold | verdict |

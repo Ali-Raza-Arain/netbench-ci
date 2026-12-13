@@ -1,7 +1,7 @@
 Baseline       baseline.json (run 1a2b3c4d)
 Current        current.json (run 2b3c4d5e)
 Compatibility  OK
-Noise limits   CV up to 5%, at least 5 samples
+Noise limits   CV within a load up to 5%, at least 5 samples
 Repeat         1000000 per sample
 case            metric              baseline  current  Δ       Δ%      95% CI            threshold  verdict
 udp-64          prog_ns_per_packet  100 ns    80 ns    -20 ns  -20.0%  [-20.8%, -19.0%]  5% & 1 ns  improvement

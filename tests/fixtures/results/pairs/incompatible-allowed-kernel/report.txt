@@ -7,7 +7,7 @@ Compatibility  OK with warnings
                warn: environment.tools.iproute2 6.1.0 → 6.8.0
                warn: environment.tools.libbpf 1.6 → 1.7
                warn: environment.tools.xdp_tools 1.4.2 → 1.5.0
-Noise limits   CV up to 5%, at least 5 samples
+Noise limits   CV within a load up to 5%, at least 5 samples
 Repeat         1000000 per sample
 case            metric              baseline  current  Δ       Δ%      95% CI            threshold  verdict
 udp-64          prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  REGRESSION

@@ -39,7 +39,7 @@ thresholds:
     regression_pct: 5.0
     improvement_pct: 5.0
 noise:
-  max_cv_pct: 10.0
+  max_cv_pct: {max_cv}
   min_samples: 5
 """
 # Both sides run the same program. Only the luck of the loads differs, within the -6 to +5 % seen
@@ -51,11 +51,12 @@ JITTER = (-0.2, 0.0, 0.2, 0.1)  # the small spread of the measured samples insid
 
 
 class LoadOffsets(FakeAdapter):
-    """``fake_ns`` is 100 ns, shifted by this load's offset in %, plus a little jitter."""
+    """``fake_ns`` is ``base_ns``, shifted by this load's offset in %, plus a little jitter."""
 
-    def __init__(self, offsets_pct: tuple[float, ...]) -> None:
+    def __init__(self, offsets_pct: tuple[float, ...], base_ns: float = 100.0) -> None:
         super().__init__()
         self.offsets_pct = offsets_pct
+        self.base_ns = base_ns
         self.load = -1
         self.measured_in_load = 0
 
@@ -70,17 +71,25 @@ class LoadOffsets(FakeAdapter):
         outcome = super().run_sample(scenario, ctx, index, phase, case)
         jitter = JITTER[self.measured_in_load % len(JITTER)]
         self.measured_in_load += phase == "measure"
-        value = 100.0 * (1 + self.offsets_pct[self.load] / 100) + jitter
+        value = self.base_ns * (1 + self.offsets_pct[self.load] / 100) + jitter
         fake_ns = MeasuredValue("fake_ns", round(value, 1), "available")
         return replace(outcome, values=(fake_ns, *outcome.values[1:]))
 
 
-def measured(tmp_path: Path, offsets: tuple[float, ...], loads: int, name: str) -> Result:
+def measured(
+    tmp_path: Path,
+    offsets: tuple[float, ...],
+    loads: int,
+    name: str,
+    *,
+    base_ns: float = 100.0,
+    max_cv: float = 10.0,
+) -> Result:
     path = tmp_path / f"{name}.yaml"
-    path.write_text(SCENARIO.format(loads=loads), encoding="utf-8")
+    path.write_text(SCENARIO.format(loads=loads, max_cv=max_cv), encoding="utf-8")
     scenario = load_scenario(path, backends={"fake": FakeAdapter.info}, source=path.name)
     host = fake_host(new_run_id=lambda: f"00000000-0000-4000-8000-00000000000{len(name)}")
-    prepared = prepare(scenario, LoadOffsets(offsets), host)
+    prepared = prepare(scenario, LoadOffsets(offsets, base_ns), host)
     outcome = execute(prepared, RunOptions(workdir=tmp_path / name), host)
     assert outcome.exit_code == ExitCode.OK, outcome.result.run.error
     return outcome.result
@@ -173,3 +182,61 @@ def test_no_load_warning_when_a_run_failed_since_nothing_is_compared(tmp_path: P
 
     assert comparison.verdict == "error"
     assert "one_load" not in {w.code for w in comparison.warnings}
+
+
+# --- ADR-0012: the noise gate judges the spread inside the loads -------------------------------
+# Covers: FR-CMP-005
+
+SLOW_OFFSETS = (-8.0, 8.0, 0.0, 6.0, -6.0)  # like the slow sample in VM nb: loads 58 to 71 ns
+
+
+def test_a_slow_build_with_load_offsets_is_a_regression_not_too_noisy(tmp_path: Path) -> None:
+    # The second VM run of T3.9 step 5: the slow side's loads differ, so its CV over all values
+    # is over 5 % while each load is quiet. That spread is in the interval; it is not host noise.
+    baseline = measured(tmp_path, (0.0,) * 5, 5, "base", max_cv=5.0)
+    current = measured(tmp_path, SLOW_OFFSETS, 5, "current", base_ns=150.0, max_cv=5.0)
+    comparison = compare_results(baseline, current, baseline_ref="b", current_ref="c")
+    row = next(m for m in comparison.metrics if m.name == "fake_ns")
+
+    assert row.current is not None
+    assert row.current.cv_pct is not None and row.current.cv_pct > 5  # shown as measured
+    assert row.verdict == "regression", row.reasons
+
+
+def test_the_same_values_from_one_load_are_too_noisy(tmp_path: Path) -> None:
+    baseline = measured(tmp_path, (0.0,) * 5, 5, "base", max_cv=5.0)
+    current = measured(tmp_path, SLOW_OFFSETS, 5, "current", base_ns=150.0, max_cv=5.0)
+    one_load = current.model_copy(update={"samples": []})  # cannot tell the loads apart
+
+    comparison = compare_results(baseline, one_load, baseline_ref="b", current_ref="c")
+    row = next(m for m in comparison.metrics if m.name == "fake_ns")
+
+    assert row.verdict == "inconclusive"
+    assert row.reasons[0].startswith("too noisy: current CV ")  # the plain CV, as before
+
+
+def test_noise_inside_the_loads_is_still_too_noisy_and_says_so(tmp_path: Path) -> None:
+    class Noisy(LoadOffsets):
+        def run_sample(
+            self, scenario: object, ctx: Any, index: int, phase: str, case: str
+        ) -> SampleOutcome:
+            outcome = super().run_sample(scenario, ctx, index, phase, case)
+            value = 150.0 * (1.2 if index % 2 else 0.85)  # ±15 % inside every load
+            fake_ns = MeasuredValue("fake_ns", value, "available")
+            return replace(outcome, values=(fake_ns, *outcome.values[1:]))
+
+    baseline = measured(tmp_path, (0.0,) * 5, 5, "base", max_cv=5.0)
+    path = tmp_path / "noisy.yaml"
+    path.write_text(SCENARIO.format(loads=5, max_cv=5.0), encoding="utf-8")
+    scenario = load_scenario(path, backends={"fake": FakeAdapter.info}, source=path.name)
+    host = fake_host(new_run_id=lambda: "00000000-0000-4000-8000-000000000009")
+    outcome = execute(
+        prepare(scenario, Noisy((0.0,) * 5), host), RunOptions(workdir=tmp_path / "n"), host
+    )
+
+    comparison = compare_results(baseline, outcome.result, baseline_ref="b", current_ref="c")
+    row = next(m for m in comparison.metrics if m.name == "fake_ns")
+
+    assert row.verdict == "inconclusive"
+    assert row.reasons[0].startswith("too noisy: current CV within loads ")
+    assert "its stdev within loads" in row.reasons[0]

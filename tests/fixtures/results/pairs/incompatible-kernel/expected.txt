@@ -2,7 +2,7 @@ Baseline       baseline.json (run 1a2b3c4d)
 Current        current.json (run 2b3c4d5e)
 Compatibility  INCOMPATIBLE
                strict: environment.kernel.release 6.8.0-45-generic → 6.12.1; accept it with --allow-mismatch environment.kernel.release
-Noise limits   CV up to 5%, at least 5 samples
+Noise limits   CV within a load up to 5%, at least 5 samples
 case            metric              baseline  current  Δ       Δ%      95% CI            threshold  verdict
 udp-64          prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  inconclusive
 udp-1500        prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  inconclusive

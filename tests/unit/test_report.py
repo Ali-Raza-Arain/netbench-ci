@@ -233,7 +233,7 @@ def test_a_comparison_report_discloses_each_metric(
     assert "n=5, warm-up 0, IQR 0 ns, CV 0.4%, outliers 1" in plain
     assert "1000000 per sample" in plain
     assert "bpf_prog_test_run duration" in plain
-    assert "CV up to 5%, at least 5 samples" in plain
+    assert "CV within a load up to 5%, at least 5 samples" in plain
     assert "5% & 1 ns" in plain
     assert "CI excludes 0" in plain
 

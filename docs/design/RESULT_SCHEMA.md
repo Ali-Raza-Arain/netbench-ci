@@ -346,7 +346,8 @@ Sorted by name. `status: invalid` has a `reason` and no details; `ok` has its de
   `--allow-inconclusive`), `inconclusive_allowed` (exit 5 became 0 through `--allow-inconclusive`), `one_load`
   (that side's measured values come from a single load, or its `samples[]` were left out, so the interval cannot
   include the variation between loads; METHODOLOGY § 4.3, ADR-0011. Only when both runs succeeded and something was
-  compared; the message starts with `baseline:` or `current:`).
+  compared; the message starts with `baseline:` or `current:` and says what to do: save the baseline again, or run
+  again, with `--loads 2` or more).
 - `compatibility.status`: `compatible` | `compatible_with_warnings` | `incompatible`.
   `incompatible` → gating metrics are `inconclusive`, unless rule 0, 1 or 1b of METHODOLOGY § 4.2 said `error`.
   `mismatches[].reason` says why a value is missing on

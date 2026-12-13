@@ -31,6 +31,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from netbench_ci.stats import within_load_spread
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "bpf" / "build"
 SCENARIO = "builtin:micro-xdp-parse-drop"
@@ -119,11 +121,32 @@ def shift_signs(shifts: Iterable[float | None]) -> dict[str, int]:
     return counts
 
 
+def _gate_spread(
+    result: Document, case: str, metric: Document
+) -> tuple[float | None, float | None]:
+    """The CV and stdev the noise gate judges: within the loads when there are several (ADR-0012).
+
+    The same rule as ``compare``: the loads come from the measured samples, used only with one
+    sample per value. Otherwise, the stored summary.
+    """
+    summary = metric.get("summary") or {}
+    values = metric.get("values") or []
+    loads = [
+        s.get("load", 0)
+        for s in result.get("samples", [])
+        if s.get("case") == case and s.get("phase") == "measure"
+    ]
+    if len(loads) == len(values) and 1 < len(set(loads)) < len(loads):
+        stdev, cv = within_load_spread(values, loads)
+        return cv, stdev
+    return summary.get("cv_pct"), summary.get("stdev")
+
+
 def noise_rows(result: Document, max_cv: float) -> list[dict[str, Any]]:
     """Each gating case of a result: its CV, stdev, resolution, and whether it is quiet enough.
 
-    Quiet: CV at most ``max_cv``, or stdev at most the resolution (ADR-0007 amendment). A metric
-    without numbers is not quiet, and says why.
+    Quiet: CV at most ``max_cv``, or stdev at most the resolution (ADR-0007 amendment), both
+    within the loads (ADR-0012). A metric without numbers is not quiet, and says why.
     """
     rows = []
     for case in result.get("cases", []):
@@ -131,7 +154,7 @@ def noise_rows(result: Document, max_cv: float) -> list[dict[str, Any]]:
             if metric.get("derived") or metric.get("direction") == "informational":
                 continue
             summary = metric.get("summary") or {}
-            cv, stdev = summary.get("cv_pct"), summary.get("stdev")
+            cv, stdev = _gate_spread(result, str(case.get("name")), metric)
             resolution = metric.get("resolution")
             quiet = (isinstance(cv, int | float) and cv <= max_cv) or (
                 isinstance(stdev, int | float)

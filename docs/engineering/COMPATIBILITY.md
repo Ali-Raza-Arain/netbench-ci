@@ -41,9 +41,18 @@ Fill in only from real runs. Copy the row template.
 | Date | Distro | Kernel | CPU | Host type | Python | bpftool / libbpf | A/A FP (n=20) | Sensitivity (n=20) | By |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-05 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (2 vCPU) | KVM VM (Multipass), run pinned to CPU 1 | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 20 of 20 | `scripts/method_validation.py` |
+| 2026-12-06 | Ubuntu 24.04 | 7.0.0-1020-azure | AMD EPYC 7763 (2 logical) | GitHub-hosted runner `ubuntu-24.04` (Azure VM), **reference host**, run pinned to CPU 1 | 3.12.16 | 7.7.0 / 1.7 | 0 of 20 | 20 of 20 | `method-validation.yml` |
 | 2026-12-06 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (2 vCPU) | KVM VM (Multipass) on a laptop, run pinned to CPU 1, qemu on P-cores | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 16 of 20 (**not met**) | `scripts/method_validation.py` |
 
-Notes on the 2026-12-06 row:
+Notes on the 2026-12-06 GitHub row, the reference host (BENCHMARK_METHODOLOGY § 10):
+- Run #5 of `method-validation` (commit `8d1bcff`), the method of 0.2.0 (ADR-0011, ADR-0012). A/A: 20 pass, no
+  regression, no improvement; shift of B −2.1..+2.2 %, 16 of 20 exactly 0. CV median 1.3 % (A/A), 1.0 %
+  (sensitivity). Two-run noise check: all 14 cases quiet (CV ≤ 2.8 %). Programs take 34–39 ns there.
+- The run before (same day, an AMD EPYC 9V74 runner) also gave A/A 0 of 20 and sensitivity 20 of 20, but the
+  script exited 1 on its two-run noise check; its table was not seen. Runners differ by CPU from run to run.
+- Before ADR-0011 (T4.4, 2026-12-05) the A/A test on these runners gave false regressions: one load per side.
+
+Notes on the 2026-12-06 laptop VM row:
 - The method of 0.2.0: 5 loads per side, the bootstrap resamples the loads (ADR-0011), the noise gate judges the
   spread inside the loads (ADR-0012). A/A: 16 pass, 4 inconclusive, no improvement either.
 - Sensitivity 16 of 20: the 4 others were `too noisy` from single spikes inside a load (for example one 79 among

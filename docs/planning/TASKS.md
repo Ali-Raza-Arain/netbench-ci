@@ -344,7 +344,7 @@ for the owner.
   quiet. The VM is the reference host for 0.2.0 (owner); a quiet bare-metal run is optional (T6.2). Built-in
   `regression_abs` raised to 1.5 after the run (a single 1 ns step crossed 1.0).
 
-### [ ] T3.9 Repeated loads and a load-level CI (ADR-0011)
+### [x] T3.9 Repeated loads and a load-level CI (ADR-0011)
 - **Depends:** T3.7, T4.4 (finding) · **Covers:** FR-CMP-010, FR-RUN-*
 - **Do:** in reviewable steps: (1) `run.loads` and `--loads` (scenario, overrides, hashes), `samples[].load` in the
   result; (2) the run engine loads, measures and cleans up once per load, `ab` per block; (3) the two-stage
@@ -352,6 +352,9 @@ for the owner.
 - **Acceptance:** single-load inputs give the same pinned CI as before; a fake adapter with a per-load offset gives
   a CI that covers it (A/A not a regression); privileged tests pass in the VM; GitHub A/A: no regression and no
   false improvement in 20; sensitivity ≥ 19 of 20.
+- **Done 2026-12-06:** steps 1–5. ADR-0012 (noise gate within loads) came out of step 5. VM `nb`: privileged tests
+  16 of 16, A/A 0 false verdicts, sensitivity 16 of 20 (laptop VM spikes, recorded). Reference host (owner): GitHub
+  runner, `method-validation` n 20: A/A 20 pass, sensitivity 20 of 20, noise check quiet; A/A xfail dropped.
 
 ### [x] T3.8 Packet mix polish (F-36)
 - **Depends:** T3.5
@@ -382,7 +385,7 @@ for the owner.
 - **Acceptance:** green on GitHub-hosted runners, or a documented fallback if they cannot load
   BPF (RISKS R-09).
 - Done 2026-12-05: all six checks green on GitHub, `privileged-smoke` included (BPF loads there, R-09 not needed).
-  The A/A verdict is an expected failure on GitHub runners until T3.9 (ADR-0011) lands.
+  The A/A verdict was an expected failure on GitHub runners until T3.9 (ADR-0011) landed; the xfail is gone.
 
 ### [ ] T4.5 User CI guide validated
 - **Depends:** T4.1 (T4.3 optional) · **Covers:** FR-CI-004

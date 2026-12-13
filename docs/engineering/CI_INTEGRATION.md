@@ -53,7 +53,7 @@ ever does, that is a finding, not a reason to loosen the test. If GitHub-hosted 
 **Found (T4.4, 2026-12-05):** on GitHub-hosted runners the A/A `ab` test gave a regression (the same object,
 B steadily 6.5 % slower, CV under 2 %): each load of a program has its own steady speed. Since T3.9
 ([ADR-0011](../adr/0011-repeated-loads.md)) a run measures several fresh loads and the interval resamples them,
-so the A/A test asserts no regression and no improvement there too (no `xfail`; confirm on the next GitHub run).
+so the A/A test asserts no regression and no improvement there too (no `xfail`; green on GitHub, 2026-12-06).
 
 `method-validation.yml` runs `scripts/method_validation.py` (BENCHMARK_METHODOLOGY § 10) on a GitHub-hosted runner
 and uploads its summary as an artifact. It gathers evidence and gates nothing. It starts by hand, or on a push that

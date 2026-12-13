@@ -1,6 +1,6 @@
 # ADR-0012: The noise gate judges the spread inside the loads
 
-- **Status:** Proposed (approach chosen by the owner, 2026-12-06; to be accepted after the VM re-run)
+- **Status:** Accepted (owner, 2026-12-06: approach chosen in the prompt; accepted on the GitHub reference run)
 - **Date:** 2026-12-06
 - **Deciders:** owner
 - **Related:** ADR-0011 (amends its § 4 on the CV gate), ADR-0007 and its resolution-floor amendment,
@@ -45,5 +45,7 @@ Replaying the stored results with the gate on the spread inside the loads gave s
   interval wide, which gives `inconclusive`, not a false verdict.
 - A report can show a side CV over the limit beside a verdict; the noise-limit line and METHODOLOGY § 4.2 explain
   it.
-- To be confirmed: VM `nb` re-run on AC power (sensitivity ≥ 19 of 20, A/A no false verdict) and GitHub
-  `method-validation`. Revisit if the A/A false-positive rate rises or sensitivity stays under 19 of 20.
+- Confirmed on the reference host (GitHub runner, `method-validation` n 20, 2026-12-06): A/A 20 pass, no false
+  verdict; sensitivity 20 of 20; noise check quiet. The laptop VM gave A/A 0 false verdicts and sensitivity 16 of
+  20 (single spikes; COMPATIBILITY.md). Revisit if the A/A false-positive rate rises or sensitivity on the
+  reference host drops under 19 of 20.

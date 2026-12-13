@@ -13,9 +13,12 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   column. The plan shows the load, pin directory and cleanup once per load. A failed cleanup between loads stops the
   run with exit 6. The comparison bootstrap resamples by load (two stages: loads, then the samples inside each), so
   the interval includes the variation between loads and an offset of one load is no longer a verdict. A side from a
-  single load (an older result, or `--loads 1`) is judged as before, with a `one_load` comparison warning. The text
+  single load (an older result, or `--loads 1`) is judged as before, with a `one_load` comparison warning that says
+  what to do (save the baseline again, or run again, with `--loads 2` or more). The text
   and Markdown result report show a `Loads` line. The noise gate (CV limit) judges the spread inside the loads (ADR-0012), so a quiet
   program whose loads differ is not called too noisy; reports say "CV within a load up to N%".
+- `scripts/perf_compare.py`: times `netbench compare` on the NFR-PERF-002 inputs (1,000 samples of one gating metric,
+  and 16 cases of 100, both over 5 loads); `ci.yml` runs it with the built wheel and shows the table on the run page.
 - `scripts/method_validation.py`: the BENCHMARK_METHODOLOGY § 10 validation (A/A and sensitivity, 20 each, with
   `netbench ab`) plus a two-run noise check. An A/A `improvement` fails it as a regression does (ADR-0011 § 7). First result in COMPATIBILITY.md: a Ubuntu 24.04 VM, 0 of 20 A/A false
   positives, 20 of 20 regressions found.

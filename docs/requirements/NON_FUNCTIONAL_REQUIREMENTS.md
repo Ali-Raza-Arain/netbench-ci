@@ -33,7 +33,7 @@ x86_64 machine or VM with an SSD.
 | ID | Requirement | Verification |
 |---|---|---|
 | NFR-PERF-001 | `netbench doctor` completes in < 2 s on a typical host | Timed test (soft) |
-| NFR-PERF-002 | `compare` completes in < 2 s with ≤ 1,000 samples per side for one gating metric, and with ≤ 100 samples per side for the largest result (16 cases). Each further gating metric at 1,000 samples adds about 1 s. `report` completes in < 1 s for results with ≤ 1,000 samples per metric per side | Measured in T3.5, soft guard in tests |
+| NFR-PERF-002 | `compare` completes in < 2 s with ≤ 1,000 samples per side for one gating metric, and with ≤ 100 samples per side for the largest result (16 cases). Each further gating metric at 1,000 samples adds about 1 s. `report` completes in < 1 s for results with ≤ 1,000 samples per metric per side | Measured in T3.5, soft guard in tests, timed on every push (`scripts/perf_compare.py` in `ci.yml`) |
 | NFR-PERF-003 | Measured values come from the backend's own timing or counters, never from wall-clock time around a subprocess | Adapter spec review |
 | NFR-PERF-004 | `netbench --version` starts in < 300 ms (heavy imports are lazy) | Timed test (soft) |
 | NFR-PERF-005 | Peak memory < 200 MB for normal runs | Manual check |

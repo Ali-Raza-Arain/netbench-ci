@@ -1,7 +1,8 @@
-# Method validation on a GitHub-hosted runner (BENCHMARK_METHODOLOGY § 10), to gather data, not to gate.
+# Method validation on a GitHub-hosted runner (BENCHMARK_METHODOLOGY § 10): the reference host for its acceptance
+# (owner, 2026-12-06), n 20 by default. It does not gate other workflows.
 # It runs scripts/method_validation.py as root and uploads the summary. Started by hand, or by a push
-# that changes the script or this file. A shared runner is noisy: its numbers judge nothing on their
-# own; they are evidence for the A/A finding of T4.4. Actions are pinned.
+# that changes the script or this file. Exit 1 (a criterion not met) fails the job. It also gathered the
+# A/A data of the T4.4 finding. Actions are pinned.
 name: method-validation
 
 on:
@@ -9,7 +10,7 @@ on:
     inputs:
       n:
         description: comparisons per test
-        default: "10"
+        default: "20"
   push:
     paths:
       - scripts/method_validation.py
@@ -27,7 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      N: ${{ inputs.n || '10' }}
+      N: ${{ inputs.n || '20' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

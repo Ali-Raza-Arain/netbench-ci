@@ -287,8 +287,13 @@ mismatch with severity and allowed state, and the reason for each verdict.
 
 ## 10. Validating the method (required before 0.2.0)
 
+**Reference host** (owner, 2026-12-06): a GitHub-hosted runner (`ubuntu-24.04`), through
+`.github/workflows/method-validation.yml` with n = 20. Anyone can re-run it. Runs on other hosts (the project's
+laptop VM, users' machines) are recorded in COMPATIBILITY.md too; a host with single spikes may fall short of
+test 2 without the method being wrong (2026-12-06 VM row).
+
 1. **A/A test (false positives):** compare `xdp_parse_drop` against itself 20 times on the
-   reference VM. Expect 0 `regression` and 0 `improvement` verdicts (the built-ins set `improvement_pct`, so a
+   reference host. Expect 0 `regression` and 0 `improvement` verdicts (the built-ins set `improvement_pct`, so a
    false improvement counts too; ADR-0011 § 7). Record the observed CV distribution.
 2. **Sensitivity test:** compare `xdp_parse_drop` vs `xdp_parse_drop_slow` (known extra work).
    Expect `regression` in ≥ 19 of 20 comparisons.

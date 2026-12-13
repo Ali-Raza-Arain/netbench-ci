@@ -41,8 +41,17 @@ Fill in only from real runs. Copy the row template.
 | Date | Distro | Kernel | CPU | Host type | Python | bpftool / libbpf | A/A FP (n=20) | Sensitivity (n=20) | By |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-05 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (2 vCPU) | KVM VM (Multipass), run pinned to CPU 1 | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 20 of 20 | `scripts/method_validation.py` |
+| 2026-12-06 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (2 vCPU) | KVM VM (Multipass) on a laptop, run pinned to CPU 1, qemu on P-cores | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 16 of 20 (**not met**) | `scripts/method_validation.py` |
 
-Notes on the 2026-12-05 row:
+Notes on the 2026-12-06 row:
+- The method of 0.2.0: 5 loads per side, the bootstrap resamples the loads (ADR-0011), the noise gate judges the
+  spread inside the loads (ADR-0012). A/A: 16 pass, 4 inconclusive, no improvement either.
+- Sensitivity 16 of 20: the 4 others were `too noisy` from single spikes inside a load (for example one 79 among
+  56–60 ns), with 2 measured samples per load. This laptop VM does not meet § 10; it is not the reference host
+  (§ 10, owner 2026-12-06). Host prep that mattered: AC power, `performance` profile, no busy process; on battery
+  with a busy host the VM ran ~2.4× slower and sensitivity was 12 of 20.
+
+Notes on the 2026-12-05 row (one load per side, before ADR-0011 and ADR-0012; superseded by the method above):
 - A/A: 13 pass, 7 inconclusive (too noisy, or a 1 ns step not separable from noise). CV over 5 % in 47.5 % of the
   A/A sides; median CV 0 %: values are whole ns on a 4–5 ns program, and the VM adds single spikes.
 - Sensitivity: the slow sample costs about 50 ns more per packet (5 → 56–60 ns), so this shows the method finds a

@@ -76,3 +76,8 @@ hits `ab` and also `run` + `compare`, where baseline and current are always diff
 § 4 said the CV gate now sees the load-to-load spread too. In VM `nb` that made a slow program's quiet loads look
 noisy (sensitivity 8 of 20). [ADR-0012](0012-noise-gate-within-loads.md): the gate judges the spread inside the
 loads; the spread between them stays in the interval.
+
+## Amendment 2026-12-06 (owner): the reference host of § 7
+The laptop VM `nb` gave A/A 0 of 20 but sensitivity 16 of 20 with ADR-0012 (single spikes inside loads). The
+reference host for the § 10 acceptance is a GitHub-hosted runner (`method-validation.yml`, n 20); VM runs are
+recorded in COMPATIBILITY.md as they come out.

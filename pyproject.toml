@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "netbench-ci"
-version = "0.1.0"
+version = "0.2.0"
 description = "Reproducible XDP/eBPF performance regression testing for Linux"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,6 +12,22 @@ license = "Apache-2.0 AND (GPL-2.0-only OR BSD-2-Clause)"  # ADR-0008: Python co
 license-files = ["LICENSE", "bpf/LICENSE", "bpf/GPL-2.0-only.txt"]
 authors = [
   { name = "Ali Raza Arain" }
+]
+keywords = ["xdp", "ebpf", "bpf", "benchmark", "performance", "regression", "ci"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Testing",
+  "Topic :: System :: Benchmark",
+  "Topic :: System :: Networking",
 ]
 dependencies = [
   "pydantic>=2.6,<3",
@@ -31,6 +47,12 @@ dev = [
   "twine",
   "hatchling>=1.27",  # tests import hatch_build.py, the wheel build hook
 ]
+
+[project.urls]
+Homepage = "https://github.com/Ali-Raza-Arain/netbench-ci"
+Source = "https://github.com/Ali-Raza-Arain/netbench-ci"
+Issues = "https://github.com/Ali-Raza-Arain/netbench-ci/issues"
+Changelog = "https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/CHANGELOG.md"
 
 [project.scripts]
 netbench = "netbench_ci.cli:main"

@@ -1,7 +1,7 @@
 # CI Integration
 
 Status: Draft v1. Part A covers this project's own CI. Part B covers how users run NetBench in
-their CI. The commands in Part B are planned (0.2.0).
+their CI. The commands in Part B are implemented and ship in 0.2.0, which is not released yet.
 
 ## Part A — NetBench CI's own pipelines
 
@@ -15,7 +15,9 @@ these properties:
 - `test` job on `ubuntu-24.04` for Python 3.11, 3.12 and 3.13 (`fail-fast: false`):
   `make install`, `make lint`, `make type`, `make cov`. `make lint` runs `ruff format --check`,
   `ruff check` and a grep that fails on `shell=True` or `os.system(` in `src/` (NFR-SEC-005).
-- `build` job on Python 3.12: `make build` (`python -m build`, then `twine check`).
+- `build` job on Python 3.12: `make wheel-check` (`make build`, that is `python -m build` and `twine check`, then
+  the wheel alone in a fresh venv). Then `scripts/perf_compare.py` times `netbench compare` with that wheel on the
+  NFR-PERF-002 inputs and writes a table to the run page. It gates nothing: runner speed varies.
 - Steps call the Makefile, so CI and a local `make` run the same commands.
 - Actions are pinned to a release commit hash, with the version in a comment, for example
   `actions/checkout@<sha> # v7.0.1`. A tag can be moved to other code; a hash cannot. Update the
@@ -64,7 +66,7 @@ On a `v*` tag: build, `twine check`, then publish with PyPI **Trusted Publishing
 `pypa/gh-action-pypi-publish`, environment `pypi` with required reviewer). No API tokens are
 stored in the repository. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
-## Part B — Using NetBench in your CI (planned)
+## Part B — Using NetBench in your CI
 
 ### B.1 Trust model first
 
@@ -84,35 +86,64 @@ name: xdp-perf
 on:
   pull_request:
     paths: ["bpf/**", "scenarios/**"]
-permissions: { contents: read }
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
 jobs:
   perf:
     if: github.event.pull_request.head.repo.full_name == github.repository   # no forks
     runs-on: [self-hosted, linux, netbench]          # dedicated, quiet host
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+      # Pin actions to a release commit hash (a tag can be moved), as in this project's own workflows.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Build base and head
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git worktree add ../base ${{ github.event.pull_request.base.sha }}
-          make -C ../base/bpf && make -C bpf
+          git worktree prune    # a persistent runner keeps .git between jobs
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          make -C "$RUNNER_TEMP/base/bpf" && make -C bpf
+      - name: Install NetBench
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install 'netbench-ci>=0.2'
       - name: Benchmark (A/B)
+        # sudo does not search the venv: give the full path. --cpu: a CPU the runner leaves idle.
         run: |
-          sudo netbench ab scenarios/micro-xdp-parse-drop.yaml \
-               --a ../base/bpf/build/xdp_parse_drop.bpf.o \
+          sudo .venv/bin/netbench ab scenarios/micro-xdp-parse-drop.yaml \
+               --a "$RUNNER_TEMP/base/bpf/build/xdp_parse_drop.bpf.o" \
                --b bpf/build/xdp_parse_drop.bpf.o \
+               --cpu 1 \
                --output .netbench/comparison.json
       - name: Summary
         if: always()
-        run: netbench report .netbench/comparison.json --format markdown --github-summary
-      - uses: actions/upload-artifact@v4
+        run: |
+          if [ -f .netbench/comparison.json ]; then
+            .venv/bin/netbench report .netbench/comparison.json --format markdown --github-summary
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: netbench, path: .netbench/ }
+        with:
+          name: netbench
+          path: .netbench/
 ```
 
+The runner needs `clang`, `llvm`, `libbpf-dev`, `bpftool`, `make`, `git` and `python3-venv`, and its user needs
+`sudo` without a password: only on a host given to this job alone (§ B.1). Files that `sudo netbench` writes are given
+back to that user, so the next steps read them without root.
+
+Programs of a few nanoseconds are hard to judge on a VM: their CV is often over 5 %, and the result is then
+`inconclusive` (exit 5). Pin the CPU with `--cpu`, keep the host quiet, and prefer `ab` to a stored baseline.
+
 Without `netbench ab`, run the base scenario, then the head scenario, back to back in the same
-job, and `netbench compare` them. `netbench ab` is implemented, but not yet run on a real kernel
-(T4.3), and this workflow has not been run yet (T4.5).
+job, and `netbench compare` them. `netbench ab` ran on a real kernel in a VM (T4.3). This workflow has not been run
+yet (T4.5).
 
 ### B.3 Stored-baseline flow (main branch history)
 - On every push to `main`: `netbench run …` → `netbench baseline save … --name main-<runner>` →

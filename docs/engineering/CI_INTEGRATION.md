@@ -132,6 +132,7 @@ jobs:
         with:
           name: netbench
           path: .netbench/
+          include-hidden-files: true   # .netbench/ is hidden: without this nothing is uploaded
 ```
 
 The runner needs `clang`, `llvm`, `libbpf-dev`, `bpftool`, `make`, `git` and `python3-venv`, and its user needs
@@ -147,7 +148,7 @@ yet (T4.5).
 
 ### B.3 Stored-baseline flow (main branch history)
 - On every push to `main`: `netbench run …` → `netbench baseline save … --name main-<runner>` →
-  upload as an artifact (or commit to a `perf-baselines` branch).
+  upload as an artifact (`include-hidden-files: true`, as `.netbench/` is hidden), or commit to a `perf-baselines` branch.
 - On a pull request: download the baseline **for the same runner**, run, then `netbench compare`.
 - Expect more `inconclusive` and `warn` results than with A/B. Kernel updates on the runner will
   show up as `strict` mismatches. That is intended. `--allow-inconclusive` does not cover them, since nothing was

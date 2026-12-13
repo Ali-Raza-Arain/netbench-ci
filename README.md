@@ -9,38 +9,35 @@ through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) and has no packet
 
 ## Status
 
-Early, pre-release. The repository has the first complete workflow: `run`, `baseline`, `compare`,
-`ab` and `report`, measured with the kernel's `BPF_PROG_TEST_RUN`. It will ship as **0.2.0**, which
-is **not released yet**: `pip install netbench-ci` still installs v0.1.0, which has only
-`netbench --version` and a basic `netbench doctor`. Until 0.2.0, install from a checkout (below).
-
-Where it has run: a Ubuntu 24.04 VM, kernel 6.8, bpftool 7.4 (2026-12-05). Other setups are untested,
-and the method validation on a quiet host (A/A and sensitivity runs) is still to do.
+**0.2.0, public beta.** The first complete workflow: `run`, `baseline`, `compare`, `ab` and `report`, measured with
+the kernel's `BPF_PROG_TEST_RUN`. Where it has run: Ubuntu 24.04 (kernel 6.8, bpftool 7.4) in a VM and on GitHub-hosted
+runners; the method validation (A/A and sensitivity runs) passed on a GitHub runner
+([compatibility](docs/engineering/COMPATIBILITY.md)). Other setups are untested.
 Lab mode (veth pairs and network namespaces) is planned, not built.
 
 ## Requirements
 
-- Linux on x86_64, Python 3.11 or newer
-- `bpftool`, and bpffs mounted at `/sys/fs/bpf` (the usual default)
+- Linux on x86_64, Python 3.11 or newer. The sample programs in the package are little-endian BPF objects: on a
+  big-endian host the built-in scenarios exit 3, so build your own objects there
+- `bpftool`, and bpffs mounted at `/sys/fs/bpf` (the usual default). On Ubuntu:
+  `sudo apt install linux-tools-common "linux-tools-$(uname -r)"`
 - Root for `run` and `ab` (they load a BPF program). Everything else runs as a normal user
-- To build the sample programs: `clang` and the libbpf headers (`sudo apt install clang libbpf-dev`)
+- To build your own programs: `clang` and the libbpf headers (`sudo apt install clang libbpf-dev`)
 
 `netbench doctor --backend bpf_test_run` checks all of this and says how to fix what is missing.
 It is read-only, never needs root, and exits 3 when a required check fails (without root, the
 privileges check fails: that is expected).
 
-## Install (from a checkout, until 0.2.0)
+## Install
 
 ```bash
-git clone https://github.com/Ali-Raza-Arain/netbench-ci
-cd netbench-ci
-python3 -m venv .venv && source .venv/bin/activate
-python -m pip install -e .
-make -C bpf            # builds the sample XDP programs into bpf/build/
+python3 -m venv .venv
+.venv/bin/python -m pip install netbench-ci
+source .venv/bin/activate
 ```
 
-`sudo` does not see the virtualenv's `PATH`, so the commands below call `sudo .venv/bin/netbench`.
-Prefer a disposable VM for anything run with `sudo`.
+The package includes the built-in scenarios and the compiled sample programs. `sudo` does not see the virtualenv's
+`PATH`, so the commands below call `sudo .venv/bin/netbench`. Prefer a disposable VM for anything run with `sudo`.
 
 ## Quickstart
 
@@ -58,9 +55,10 @@ sudo .venv/bin/netbench run builtin:micro-xdp-parse-drop --cpu 1 --output curren
 netbench compare --baseline main --current current.json
 
 # 4. Or compare two builds of a program in one session (A/B, interleaved A B B A).
-#    The "slow" sample does extra work, so this should report a regression (exit 1).
+#    The package's "slow" sample does extra work, so this should report a regression (exit 1).
+B=$(python -c 'import netbench_ci, pathlib; print(pathlib.Path(netbench_ci.__file__).parent / "_builtin/bpf/build")')
 sudo .venv/bin/netbench ab builtin:micro-xdp-parse-drop \
-    --a bpf/build/xdp_parse_drop.bpf.o --b bpf/build/xdp_parse_drop_slow.bpf.o \
+    --a "$B/xdp_parse_drop.bpf.o" --b "$B/xdp_parse_drop_slow.bpf.o" \
     --cpu 1 --pairs 10 --output cmp.json
 
 # 5. Render any result, baseline or comparison: text, Markdown or CSV.
@@ -140,12 +138,13 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](docs/en
 - Never benchmark BPF code from untrusted pull requests on a persistent self-hosted runner.
   See [SECURITY.md](SECURITY.md) and the [security model](docs/security/SECURITY_MODEL.md).
 
-## Not yet
+## Not yet, and known limits
 
 - Lab mode: veth pairs, network namespaces and traffic generators (planned, M5).
-- A tested CI recipe: [CI integration](docs/engineering/CI_INTEGRATION.md) is a draft that has not
-  been run on a real runner yet.
 - Support claims beyond the one tested setup above ([compatibility](docs/engineering/COMPATIBILITY.md)).
+- Programs of a few nanoseconds in a VM are often too noisy to judge (CV over 5 %, verdict `inconclusive`): pin the
+  CPU with `--cpu`, use `ab`, and prefer a quiet host. [CI integration](docs/engineering/CI_INTEGRATION.md) has a
+  pull-request workflow, run once on a VM-backed self-hosted runner.
 
 ## Documentation
 
@@ -156,7 +155,10 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](docs/en
 ## Development
 
 ```bash
+git clone https://github.com/Ali-Raza-Arain/netbench-ci && cd netbench-ci
+python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -e '.[dev]'
+make -C bpf                   # the sample programs, into bpf/build/ (clang, libbpf-dev)
 make lint type test build     # what CI runs; tests need no root
 ```
 

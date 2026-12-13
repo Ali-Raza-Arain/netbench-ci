@@ -1,7 +1,7 @@
 # CI Integration
 
 Status: Draft v1. Part A covers this project's own CI. Part B covers how users run NetBench in
-their CI. The commands in Part B are implemented and ship in 0.2.0, which is not released yet.
+their CI. The commands in Part B are implemented and ship in 0.2.0.
 
 ## Part A — NetBench CI's own pipelines
 

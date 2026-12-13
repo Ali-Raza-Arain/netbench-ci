@@ -6,6 +6,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 - Repeated loads (ADR-0011): a run takes its measured samples from `run.loads` fresh loads of the program (default 5,
   never more than `run.samples` unless set), each warmed up again and cleaned up before the next. `--loads N` on `run`

@@ -108,6 +108,11 @@ Decision, in order. The first match wins:
    spread of one step of the source is all the source can show, not noise: the kernel reports
    `prog_ns_per_packet` in whole ns, so on a 5 ns program a single 6 among nine 5s is a CV of 6.2 %. With
    no resolution on either side the CV alone decides. The reason then names the stdev and the resolution.
+   **Within loads** (ADR-0012): for a side whose values come from more than one load (one measured sample per
+   value), the CV and stdev of this rule are pooled within the loads: `sqrt(Σ (v - mean of its load)² / (n - k))`,
+   and the CV of that stdev over the mean of all values. The spread between loads is left to the interval (§ 4.3).
+   One load, or one value per load, uses the plain CV and stdev. The reason then says "CV within loads". The null-CV
+   case above is still judged on all values.
 5. `median(b) = 0` → `inconclusive` (relative change undefined). Also numbers too extreme to compute with.
 6. `worse` and `|Δ%| ≥ regression_pct` and `|Δ| ≥ regression_abs`:
    - CI lies entirely on the worse side of 0 → **`regression`**

@@ -71,3 +71,8 @@ hits `ab` and also `run` + `compare`, where baseline and current are always diff
   `setup` must work again after a cleanup (the bpffs pin directory is created again with the same name).
 - Revisit if the validation still shows A/A false positives above 5 %, or if a cause is found that a single load
   can avoid (for example a way to fix the JIT image placement).
+
+## Amended by ADR-0012 (proposed, 2026-12-06): the CV gate
+§ 4 said the CV gate now sees the load-to-load spread too. In VM `nb` that made a slow program's quiet loads look
+noisy (sensitivity 8 of 20). [ADR-0012](0012-noise-gate-within-loads.md): the gate judges the spread inside the
+loads; the spread between them stays in the interval.

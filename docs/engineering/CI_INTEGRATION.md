@@ -143,8 +143,9 @@ Programs of a few nanoseconds are hard to judge on a VM: their CV is often over 
 `inconclusive` (exit 5). Pin the CPU with `--cpu`, keep the host quiet, and prefer `ab` to a stored baseline.
 
 Without `netbench ab`, run the base scenario, then the head scenario, back to back in the same
-job, and `netbench compare` them. `netbench ab` ran on a real kernel in a VM (T4.3). This workflow has not been run
-yet (T4.5).
+job, and `netbench compare` them. `netbench ab` ran on a real kernel in a VM (T4.3). This workflow ran on a VM-backed self-hosted runner (Ubuntu 24.04, 2 CPUs, T4.5, 2026-12):
+a comment-only change was `inconclusive` (exit 5, CV over 5 % on 5–6 ns programs), the ~10× slower build a
+`regression` (exit 1), and the artifact held the comparison, both results and the raw logs.
 
 ### B.3 Stored-baseline flow (main branch history)
 - On every push to `main`: `netbench run …` → `netbench baseline save … --name main-<runner>` →

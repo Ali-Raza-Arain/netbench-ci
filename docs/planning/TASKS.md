@@ -387,7 +387,7 @@ for the owner.
 - Done 2026-12-05: all six checks green on GitHub, `privileged-smoke` included (BPF loads there, R-09 not needed).
   The A/A verdict was an expected failure on GitHub runners until T3.9 (ADR-0011) landed; the xfail is gone.
 
-### [ ] T4.5 User CI guide validated
+### [x] T4.5 User CI guide validated
 - **Depends:** T4.1 (T4.3 optional) · **Covers:** FR-CI-004
 - **Acceptance:** the example workflow in CI_INTEGRATION has been run once on a VM-backed
   self-hosted runner and corrected where needed.

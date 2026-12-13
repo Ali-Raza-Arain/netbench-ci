@@ -55,7 +55,8 @@ sudo .venv/bin/netbench run builtin:micro-xdp-parse-drop --cpu 1 --output curren
 netbench compare --baseline main --current current.json
 
 # 4. Or compare two builds of a program in one session (A/B, interleaved A B B A).
-#    The package's "slow" sample does extra work, so this should report a regression (exit 1).
+#    The package's "slow" sample does extra work, so this should report a regression (exit 1); on a noisy
+#    VM it can say inconclusive (exit 5) instead: see "Known limits" below.
 B=$(python -c 'import netbench_ci, pathlib; print(pathlib.Path(netbench_ci.__file__).parent / "_builtin/bpf/build")')
 sudo .venv/bin/netbench ab builtin:micro-xdp-parse-drop \
     --a "$B/xdp_parse_drop.bpf.o" --b "$B/xdp_parse_drop_slow.bpf.o" \

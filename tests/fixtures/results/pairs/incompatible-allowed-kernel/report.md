@@ -37,7 +37,7 @@
 
 ### Warnings
 
-- baseline\: its values come from one load of the program\, or it does not say which\, so the interval leaves out how loads differ and can be too narrow\. A run with --loads 2 or more measures that
-- current\: its values come from one load of the program\, or it does not say which\, so the interval leaves out how loads differ and can be too narrow\. A run with --loads 2 or more measures that
+- baseline\: its values come from one load of the program\, or it does not say which\, so the interval leaves out how loads differ and can be too narrow\; save the baseline again from a run with --loads 2 or more \(the default is 5\)
+- current\: its values come from one load of the program\, or it does not say which\, so the interval leaves out how loads differ and can be too narrow\; run again with --loads 2 or more \(the default is 5\)
 
 **Overall REGRESSION → exit 1**

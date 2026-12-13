@@ -144,6 +144,9 @@ def test_one_load_per_side_is_judged_as_before_with_a_warning_on_each_side(
     assert row.verdict == "regression"
     warnings = [w for w in comparison.warnings if w.code == "one_load"]
     assert [w.message.split(":")[0] for w in warnings] == ["baseline", "current"]
+    # Each side says what to do about it: an old baseline is saved again, a current run re-run.
+    assert "save the baseline again from a run with --loads 2" in warnings[0].message
+    assert "; run again with --loads 2" in warnings[1].message
 
 
 @pytest.mark.parametrize("loads", [5, 1])

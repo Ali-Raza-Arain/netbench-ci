@@ -257,6 +257,7 @@ class _Row:
         # With several loads, the spread inside the loads (ADR-0012): the interval has the rest.
         limit = self.policy.noise.max_cv_pct
         step = self._resolution()
+        noisy: str | None = None
         for side, numbers, result in (
             ("baseline", first, self.baseline),
             ("current", second, self.current),
@@ -264,15 +265,24 @@ class _Row:
             if numbers.summary.cv_pct is None and numbers.summary.stdev != 0:
                 return "inconclusive", f"noise cannot be judged: {side} values average to 0"
             stdev, cv, within = _noise(numbers, value_loads(result, self.case, len(numbers.values)))
-            if cv is not None and cv > limit and stdev > step:
+            if noisy is None and cv is not None and cv > limit and stdev > step:
                 kind = " within loads" if within else ""
-                reason = f"too noisy: {side} CV{kind} {_short(cv)}% is over {_short(limit)}%"
+                noisy = f"too noisy: {side} CV{kind} {_short(cv)}% is over {_short(limit)}%"
                 if step:
-                    reason += (
+                    noisy += (
                         f" and its stdev{kind} {_short(stdev)} {spec.unit} is over the"
                         f" resolution {_short(step)} {spec.unit}"
                     )
-                return "inconclusive", reason
+        if noisy is not None:
+            # Rule 4b: the interval already holds the noise, so one wholly past the threshold
+            # is a change bigger than it (ADR-0012 amendment, T6.6).
+            clear = None
+            if first.summary.median != 0 and delta is not None and relative is not None:
+                clear = _clear_despite_noise(spec, delta, relative, interval, threshold)
+            if clear is None:
+                return "inconclusive", noisy
+            verdict, why = clear
+            return verdict, f"{why}; clear despite noise ({noisy})"
         # Rule 5.
         if first.summary.median == 0:
             return "inconclusive", _BASELINE_ZERO
@@ -332,6 +342,46 @@ def _deltas(before: _Numbers | None, after: _Numbers | None) -> tuple[float | No
         return None, None
     relative = delta * 100 / abs(baseline) if baseline != 0 else None
     return delta, relative if relative is not None and math.isfinite(relative) else None
+
+
+def _clear_despite_noise(
+    spec: Metric,
+    delta: float,
+    relative: float,
+    interval: tuple[float, float] | None,
+    threshold: ThresholdPolicy,
+) -> tuple[Verdict, str] | None:
+    """Rule 4b: the verdict of a noisy side whose whole interval is past the threshold, else None.
+
+    Worse: ``|Δ%| ≥ regression_pct``, ``|Δ| ≥ regression_abs`` and the CI wholly past
+    ``regression_pct`` on the worse side. Better: ``improvement_pct`` set, ``|Δ%|`` at least it,
+    and the CI wholly past it on the better side. Past the threshold, not only past 0.
+    """
+    if interval is None or delta == 0:
+        return None
+    low, high = interval
+    lower_is_better = spec.direction == "lower_is_better"
+    worse = (delta > 0) if lower_is_better else (delta < 0)
+    span = f"CI [{_short(low)}%, {_short(high)}%]"
+    if worse:
+        needed = threshold.regression_pct
+        past = low >= needed if lower_is_better else high <= -needed
+        if abs(relative) >= needed and abs(delta) >= threshold.regression_abs and past:
+            return "regression", (
+                f"worse by {_short(abs(relative))}% and {_short(abs(delta))} {spec.unit}; "
+                f"{span} is wholly past the {_short(needed)}% threshold"
+            )
+        return None
+    wanted = threshold.improvement_pct
+    if wanted is None:
+        return None
+    past = high <= -wanted if lower_is_better else low >= wanted
+    if abs(relative) >= wanted and past:
+        return "improvement", (
+            f"better by {_short(abs(relative))}% and {_short(abs(delta))} {spec.unit}; "
+            f"{span} is wholly past the {_short(wanted)}% threshold"
+        )
+    return None
 
 
 def _judge(

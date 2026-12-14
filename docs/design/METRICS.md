@@ -43,24 +43,29 @@ Caveats (also in BENCHMARK_METHODOLOGY):
 - Programs that rewrite packets may see their own output on later iterations. Verify behavior
   for such programs and document it in the scenario description.
 
-## 4. Lab mode — backend `lab_veth` (M5, draft)
+## 4. Lab mode — backend `lab_veth` (M5, draft per [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md))
 
-Measured over a fixed window per sample, as deltas.
+Measured per sample as deltas over the window: counters are read right before pktgen starts and right after it
+returns. Interface counters of the namespaced veths come from `ip -n <ns> -j -s link show` (the host's
+`/sys/class/net` shows only the host namespace). The DUT veth runs with threaded NAPI, its kthread pinned to
+`dut_cpus` (ADR-0013).
 
 | Metric | Unit | Direction | Derived | Method |
 |---|---|---|---|---|
-| `dut_rx_pps` | pps | higher_is_better (max-rate mode) / informational (fixed-rate mode) | no | Δ`rx_packets` of the DUT veth (`/sys/class/net/<if>/statistics`) ÷ window |
+| `dut_rx_pps` | pps | higher_is_better (max rate) / informational (fixed rate) | no | Δ`rx_packets` of the DUT veth ÷ window. XDP_DROP still counts here, not in `rx_dropped` |
+| `dut_napi_ns_per_packet` | ns | lower_is_better (fixed rate) / informational (max rate) | no | Δ runtime of the DUT veth's NAPI kthread (`/proc/<pid>/schedstat`, first field) ÷ Δ`rx_packets` |
+| `prog_run_ns_per_packet` | ns | lower_is_better (fixed rate) / informational (max rate) | no | Δ`run_time_ns` ÷ Δ`run_cnt` from bpf stats (`bpftool -j prog show`). Needs bpf stats enabled (`--allow-sysctl`). Otherwise `unavailable` |
 | `dut_xdp_action_pps` | pps | informational | no | Per-action counters, if the program exposes them via a map. Otherwise `unsupported` |
-| `prog_run_ns_per_packet` | ns | lower_is_better | no | Δ`run_time_ns` ÷ Δ`run_cnt` from bpf stats (`bpftool -j prog show`). Needs bpf stats enabled (`--allow-sysctl`). Otherwise `unavailable` |
-| `dut_softirq_cpu_pct` | percent | lower_is_better (fixed-rate) | no | Δsoftirq jiffies ÷ Δtotal jiffies on DUT CPUs (`/proc/stat`) |
-| `dut_net_rx_softirq_per_s` | per_s | informational | no | Δ`NET_RX` on DUT CPUs (`/proc/softirqs`) ÷ window |
 | `dut_rx_dropped_pps` | pps | lower_is_better | no | Δ`rx_dropped` ÷ window |
-| `gen_tx_pps` | pps | informational | no | Generator-reported or Δ`tx_packets` on the generator veth |
+| `gen_tx_pps` | pps | informational | no | Packets pktgen sent (its result), cross-checked with Δ`tx_packets` of the generator veth |
+| `gen_tx_errors_pps` | pps | informational | no | Packets pktgen offered but could not send (its `errors`) ÷ window |
 | `offered_vs_received_pct` | percent | informational | yes | `dut_rx_pps / gen_tx_pps × 100` |
 
-Fixed-rate vs max-rate: at a fixed offered load, CPU cost metrics gate. At max rate, throughput
-gates. The scenario's `traffic.rate_pps` decides which directions apply. The lab ADR must confirm
-this.
+Fixed rate vs max rate (ADR-0013): at a fixed offered load the cost metrics gate; at max rate throughput gates.
+The DUT's cost per packet depends on the rate (fewer packets per NAPI poll at a low rate), so cost metrics are
+compared only at the same `traffic.rate_pps`. Softirq counters (`/proc/softirqs`, softirq time in `/proc/stat`)
+see nothing under threaded NAPI, and per-CPU busy time from `/proc/stat` was unreliable in a VM; neither is a
+gating metric.
 
 ## 5. Planned / candidate
 

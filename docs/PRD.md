@@ -94,7 +94,7 @@ and CI-grade verdicts.
 | Mode | Backend | What it measures | Needs | Noise | Milestone |
 |---|---|---|---|---|---|
 | **Micro** | `bpf_test_run` (kernel `BPF_PROG_TEST_RUN` via `bpftool prog run`) | Per-packet execution cost of an XDP program on synthetic packets (ns/packet) | root/CAP_BPF, bpftool, bpffs. **No NIC, no interface attach.** | Low | M2 (MVP) |
-| **Lab** | veth + network namespaces, traffic via `xdp-trafficgen` or pktgen, counters from `/proc`, `/sys`, bpf stats | Packets/s, drops, softirq CPU, per-program runtime under real packet flow | root, iproute2, xdp-tools | Medium | M5 |
+| **Lab** | veth + network namespaces, traffic via pktgen ([ADR-0013](adr/0013-lab-mode-pktgen-threaded-napi.md)), counters from `ip -j -s link`, the NAPI thread and bpf stats | Packets/s, drops, DUT CPU per packet, per-program runtime under real packet flow | root, iproute2, pktgen module | Medium | M5 |
 | **Hardware** | physical NIC, external generator (for example TRex) | Line-rate throughput, NIC drops, IRQ/queue behavior | dedicated lab, `--allow-live-interface` | Highest | post-beta |
 
 The MVP ships **Micro** mode end to end. It is the fastest route to something useful and safe:

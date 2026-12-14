@@ -417,13 +417,17 @@ for the owner.
 
 ## M5 — Lab mode (outline; refine after T5.0)
 
-- [ ] **T5.0** 🔒 Spike + ADR: traffic source (xdp-trafficgen vs pktgen), metric sources (sysfs,
-  procfs, bpf stats), veth native XDP behavior on target kernels.
-- [ ] **T5.1** Topology manager: netns + veth, owned names ≤ 15 characters, cleanup (FR-LAB-001).
-- [ ] **T5.2** Collectors: `/proc/stat`, `/proc/softirqs`, `/proc/interrupts`, interface stats,
-  per-CPU deltas (FR-LAB-002).
-- [ ] **T5.3** `lab_veth` adapter with CPU separation validation (FR-LAB-003). bpf stats under
-  `--allow-sysctl` with restore.
+- [x] **T5.0** 🔒 Spike + ADR: traffic source (xdp-trafficgen vs pktgen), metric sources (sysfs,
+  procfs, bpf stats), veth native XDP behavior on target kernels. Done 2026-12-14 in VM `nblab` (kernel 6.8):
+  [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md) (Accepted): pktgen only, native XDP only, threaded NAPI
+  pinned to `dut_cpus`, new `dut_napi_ns_per_packet`; softirq metrics dropped.
+- [ ] **T5.1** Topology manager: netns + veth, owned names ≤ 15 characters, threaded NAPI on the DUT veth with its
+  kthread pinned and checked, cleanup (FR-LAB-001, FR-LAB-003).
+- [ ] **T5.2** Collectors: namespaced interface stats (`ip -n <ns> -j -s link show`), NAPI kthread runtime
+  (`/proc/<pid>/schedstat`), bpf stats, optional `/proc/stat` busy time; deltas per window (FR-LAB-002).
+- [ ] **T5.3** `lab_veth` adapter: pktgen driver (proc writes in the generator netns, newline-terminated, read
+  back; module load/unload owned), CPU separation validation (FR-LAB-003), bpf stats under `--allow-sysctl` with
+  restore, `doctor` check for the pktgen module.
 - [ ] **T5.4** Lab scenarios, 🔒 lab tests, docs, METRICS § 4 finalized.
 
 ## M6 — Hardening → 0.3.0 (outline)

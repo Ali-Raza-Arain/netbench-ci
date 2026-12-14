@@ -261,16 +261,22 @@ Captured in a VM on 2026-11-03: bpftool 7.4.0, libbpf 1.4, kernel 6.8.0-147, Ubu
 
 ## 4. `lab_veth` adapter (M5, draft)
 
-Outline only; finalize with an ADR after the M5 spike.
+Outline per [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md); details land with T5.1–T5.3.
 1. Create namespaces `nb<id6>g` and `nb<id6>d`, and a veth pair `nb<id6>a` ↔ `nb<id6>b` (names
    ≤ 15 characters), each registered first.
 2. Bring links up. Assign addresses. Attach the program to the DUT veth in native mode
-   (`ip -n nb<id6>d link set dev nb<id6>b xdpdrv obj … sec …` or `xdp-loader`).
-3. Optional, only with `--allow-sysctl`: enable `kernel.bpf_stats_enabled`, record the old value,
+   (`ip -n nb<id6>d link set dev nb<id6>b xdpdrv obj … sec …`). The generator veth gets no program.
+3. Set `threaded` = 1 on the DUT veth (inside its namespace), pin the `napi/nb<id6>b-*` kthread to
+   `dut_cpus`, and read the affinity back.
+4. Load `pktgen` if it is not loaded (register an unload). In the generator namespace, clear the
+   `kpktgend_<generator_cpus[0]>` thread, wait until it lists no device, `add_device nb<id6>a`, then
+   configure count, size, addresses and `ratep` (fixed rate). Every write ends in a newline and is read back.
+5. Optional, only with `--allow-sysctl`: enable `kernel.bpf_stats_enabled`, record the old value,
    register a restore.
-4. Per sample: snapshot counters → run the generator pinned to `generator_cpus` for
-   `duration_s` → snapshot counters → compute deltas.
-5. Cleanup: deleting the namespaces removes the veths and the XDP attachment. Restore sysctls.
+6. Per sample: snapshot counters → `start` pktgen in a child with a timeout → snapshot counters →
+   check the NAPI kthread's affinity and last CPU → compute deltas.
+7. Cleanup: deleting the namespaces removes the veths, the XDP attachment and the namespace's pktgen
+   devices. Restore sysctls. Unload `pktgen` only if this run loaded it.
 
 ## 5. Fake adapter (tests)
 

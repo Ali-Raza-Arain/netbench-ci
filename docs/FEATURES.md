@@ -44,9 +44,9 @@ that lands the feature.
 | F-30 | Interleaved A/B mode (`netbench ab`) | M4 | Implemented (T4.3: fake backend, and a real kernel 2026-12-05) | Alternates baseline and candidate programs in one session to cancel drift. Best noise control for pull-request gating |
 | F-31 | CSV export | M4 | Implemented (T4.2) | Never replaces canonical JSON |
 | F-32 | `chown` outputs to `SUDO_UID`/`SUDO_GID` under sudo | M2 | Implemented for `run` and `ab` (T2.9, verified in a VM 2026-12-05); for `--log-file`, `compare`/`ab`/`report --output` and the crash log (2026-12-05; privileged test passed in a VM) | Avoids root-owned files in the user's tree |
-| F-33 | Lab mode: netns/veth topology manager | M5 | Planned | Owned, prefixed resources |
-| F-34 | System counter collectors (CPU, softirq, IRQ, interface stats) | M5 | Planned | Delta-based. Per-CPU |
-| F-35 | Lab traffic adapter (xdp-trafficgen / pktgen) + per-program bpf stats | M5 | Planned | Enabling bpf stats changes global state → opt-in + restore |
+| F-33 | Lab mode: netns/veth topology manager | M5 | Planned (design: ADR-0013, T5.0) | Owned, prefixed resources. Threaded NAPI on the DUT veth, kthread pinned to `dut_cpus` |
+| F-34 | Counter collectors (namespaced interface stats, NAPI thread runtime, bpf stats, CPU busy) | M5 | Planned (design: ADR-0013, T5.0) | Delta-based. Softirq counters see nothing under threaded NAPI (ADR-0013) |
+| F-35 | Lab traffic adapter (pktgen; xdp-trafficgen deferred, ADR-0013) + per-program bpf stats | M5 | Planned (design: ADR-0013, T5.0) | Enabling bpf stats changes global state → opt-in + restore |
 | F-36 | Multiple packets per scenario (packet mix) with per-packet metrics | M3 | Implemented (T1.5, T2.8, T3.4, T4.1; pinned in T3.8) | Avoids optimistic single-packet hot-cache numbers |
 | F-37 | Compatibility matrix of tested environments | M6 | Planned | Only tested combinations |
 | F-38 | `netbench doctor --fix-hints` with distro-specific install commands | M1 | Planned | Text hints only. Never runs installers |

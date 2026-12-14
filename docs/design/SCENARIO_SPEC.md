@@ -202,7 +202,7 @@ aliases can build a value of billions of entries, so write repeated values out. 
 create Python objects (`!!python/...`) are refused by the safe loader. Problems with the file as a whole are
 listed without a path, for example `YAML: line 5, column 18: mapping values are not allowed here`.
 
-## 5. Lab mode (M5, draft, subject to an ADR)
+## 5. Lab mode (M5, draft per [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md))
 
 ```yaml
 schema_version: 1
@@ -213,21 +213,22 @@ program:
   name: xdp_drop
 lab:
   topology: veth_pair          # NetBench creates ns "nb<id6>g" (generator) and "nb<id6>d" (DUT)
-  xdp_mode: native             # native | generic
+  xdp_mode: native             # native only (ADR-0013); generic is a validation error
   dut_cpus: [2]
   generator_cpus: [4]
   duration_s: 10               # measurement window per sample
 traffic:
-  generator: xdp_trafficgen    # xdp_trafficgen | pktgen (decided in ADR at M5)
+  generator: pktgen            # pktgen only (ADR-0013)
   packet: { template: ipv4_udp, size: 64 }
   rate_pps: null               # null = max rate; number = fixed offered load
 run:
   warmup_samples: 1
   samples: 5
-metrics: [dut_rx_pps, prog_run_ns_per_packet, dut_softirq_cpu_pct]
+metrics: [dut_rx_pps, prog_run_ns_per_packet, dut_napi_ns_per_packet]
 ```
 
-Validation: `dut_cpus` and `generator_cpus` must not overlap (FR-LAB-003).
+Validation: `dut_cpus` and `generator_cpus` must not overlap (FR-LAB-003). `xdp_mode: generic` is refused:
+veth has no NAPI in generic mode, so the DUT cannot run on its own CPUs (ADR-0013).
 
 ## 6. Built-in scenarios
 

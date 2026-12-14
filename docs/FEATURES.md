@@ -30,7 +30,7 @@ that lands the feature.
 | F-15 | Statistics (median, IQR, CV, MAD, seeded bootstrap CI) | M3 | Implemented (T2.7, T3.1; verdicts use it from T3.4; resampled by load since T3.9, ADR-0011) | FR-CMP-005, FR-CMP-010 | Deterministic. Stdlib only |
 | F-16 | Baseline save/list/show | M3 | Implemented (T3.2) | FR-BASE-* | Baseline envelope JSON in `.netbench/baselines/` |
 | F-17 | Compatibility evaluation + `--allow-mismatch` | M3 | Implemented (T3.3, T3.5) | FR-CMP-002..003 | Critical mismatch → inconclusive unless allowed. Always shown |
-| F-18 | Regression evaluation (thresholds, noise gating, min samples) | M3 | Implemented (T3.4, T3.5; every verdict pinned in T3.6) | FR-CMP-004..009 | Fixtures produce every verdict deterministically |
+| F-18 | Regression evaluation (thresholds, noise gating, min samples) | M3 | Implemented (T3.4, T3.5; every verdict pinned in T3.6; clear despite noise, T6.6) | FR-CMP-004..009 | Fixtures produce every verdict deterministically |
 | F-19 | `compare` command + comparison JSON | M3 | Implemented (T3.5) | FR-CMP-*, FR-CI-* | Exit 0/1/5 per policy |
 | F-20 | `report` text + Markdown (GitHub step summary) | M4 | Implemented (T4.1) | FR-RPT-001..002 | Renders only from canonical JSON |
 | F-21 | Project CI (lint, types, tests, build, BPF build, privileged smoke) | M0/M4 | Implemented (`ci.yml`, `bpf.yml`, `privileged-smoke.yml` green on GitHub, T0.4, T2.1, T4.4, 2026-12-05; A/A xfail dropped in T3.9, A/A passes on GitHub, 2026-12-06) | NFR-MNT-005 | Green on every push |

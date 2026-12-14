@@ -49,3 +49,19 @@ Replaying the stored results with the gate on the spread inside the loads gave s
   verdict; sensitivity 20 of 20; noise check quiet. The laptop VM gave A/A 0 false verdicts and sensitivity 16 of
   20 (single spikes; COMPATIBILITY.md). Revisit if the A/A false-positive rate rises or sensitivity on the
   reference host drops under 19 of 20.
+
+## Amendment (2026-12-14, owner): clear despite noise (T6.6)
+- **Context:** release check of 0.2.0 (fresh VM on a busy host, 2026-12-13): `ab` of `xdp_parse_drop` against the
+  ~10× slower sample was `inconclusive` (CV within loads 20–45 %), with a CI of [+594 %, +1260 %] against a 5 % and
+  1.5 ns threshold. A gate that refuses a verdict however large the change makes the tool useless on a noisy host.
+- **Options:** (1) a verdict when the CI is wholly past the threshold, both directions; (2) the same for regressions
+  only; (3) a multiplier (`|Δ%| ≥ k × regression_pct`) without the CI; (4) no change. Chosen: **1**.
+- **Decision:** METHODOLOGY § 4.2 rule 4b. The interval is computed from the noisy values (and by load, ADR-0011),
+  so a CI wholly past the threshold is a change bigger than the threshold even with that noise. The CI must clear the
+  threshold, not only 0, and the absolute threshold must hold. Symmetric, so an A/A run on a noisy host is judged by
+  the same rule in both directions (ADR-0011 § 7 counts an A/A improvement as a false verdict too).
+- **Consequences:** more verdicts on noisy hosts for large changes; small changes on a noisy host stay
+  `inconclusive`. Risk: a CI that is too narrow (one load, so load offsets are missing: the `one_load` warning)
+  could clear the threshold; the A/A runs of § 10 watch for that. Validated on the reference host with
+  `method-validation` n 20 (T6.6 note).
+

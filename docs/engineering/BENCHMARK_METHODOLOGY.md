@@ -113,6 +113,13 @@ Decision, in order. The first match wins:
    and the CV of that stdev over the mean of all values. The spread between loads is left to the interval (§ 4.3).
    One load, or one value per load, uses the plain CV and stdev. The reason then says "CV within loads". The null-CV
    case above is still judged on all values.
+   4b. **Clear despite noise** (ADR-0012 amendment, T6.6): a side too noisy for rule 4 still gets a verdict when
+   the interval is wholly past the threshold, since the interval already holds the noise. `worse`,
+   `|Δ%| ≥ regression_pct`, `|Δ| ≥ regression_abs` and the CI wholly on the worse side of `regression_pct` →
+   **`regression`**; `better`, `improvement_pct` set, `|Δ%| ≥ improvement_pct` and the CI wholly on the better side
+   of it → **`improvement`**. Past the threshold, not only past 0. The reason gives the change and the CI, then
+   "clear despite noise (" and rule 4's reason. Otherwise rule 4 stands: `inconclusive`. Needs rule 5 to hold
+   (`median(b) ≠ 0`, numbers that can be computed with); the null-CV case never gets here.
 5. `median(b) = 0` → `inconclusive` (relative change undefined). Also numbers too extreme to compute with.
 6. `worse` and `|Δ%| ≥ regression_pct` and `|Δ| ≥ regression_abs`:
    - CI lies entirely on the worse side of 0 → **`regression`**

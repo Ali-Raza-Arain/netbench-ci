@@ -12,6 +12,7 @@ on:
         description: comparisons per test
         default: "20"
   push:
+    branches: ["**"] # not on tags: GitHub ignores `paths` for a tag push (it ran on v0.2.0)
     paths:
       - scripts/method_validation.py
       - .github/workflows/method-validation.yml

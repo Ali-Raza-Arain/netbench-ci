@@ -17,6 +17,7 @@ M0 Foundation ──► M1 Diagnostics & models ──► M2 Micro benchmark sli
 |---|---|---|
 | 0.1.0 | Name reservation, `--version`, basic `doctor` | Public on PyPI (done 2026-10-29) |
 | 0.2.0 | M0–M4: micro benchmarks, baselines, compare, reports, CI docs | **Public beta** on PyPI (2026-12-13). The GitHub repo goes public later, when the owner decides |
+| 0.2.1 | Fix: a clear regression or improvement is judged even when a side is noisy (T6.6, ADR-0012 amendment) | Public on PyPI |
 | 0.3.0 | M5–M6: lab mode, system counters, compatibility matrix | Public |
 | 1.0.0 | Stable result schema v1 and exit codes, tested matrix, ≥ 2 backends | Public |
 

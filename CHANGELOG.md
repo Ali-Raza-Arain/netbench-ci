@@ -6,6 +6,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-14
+
 ### Changed
 - `compare` and `ab`: a gating metric that is too noisy (CV over the limit) still gets `regression` or `improvement`
   when its whole 95 % interval is past the threshold, not only past 0 (METHODOLOGY § 4.2 rule 4b, ADR-0012

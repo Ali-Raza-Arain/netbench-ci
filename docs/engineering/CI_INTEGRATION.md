@@ -143,7 +143,7 @@ The runner needs `clang`, `llvm`, `libbpf-dev`, `bpftool`, `make`, `git` and `py
 back to that user, so the next steps read them without root.
 
 Programs of a few nanoseconds are hard to judge on a VM: their CV is often over 5 %, and the result is then
-`inconclusive` (exit 5). Pin the CPU with `--cpu`, keep the host quiet, and prefer `ab` to a stored baseline.
+`inconclusive` (exit 5), unless the whole 95 % interval lies past the threshold ("clear despite noise", since 0.2.1). Pin the CPU with `--cpu`, keep the host quiet, and prefer `ab` to a stored baseline.
 
 Without `netbench ab`, run the base scenario, then the head scenario, back to back in the same
 job, and `netbench compare` them. `netbench ab` ran on a real kernel in a VM (T4.3). This workflow ran on a VM-backed self-hosted runner (Ubuntu 24.04, 2 CPUs, T4.5, 2026-12):

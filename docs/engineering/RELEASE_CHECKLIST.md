@@ -37,7 +37,8 @@ Preferred: **Trusted Publishing** from GitHub Actions. No long-lived token.
 1. On PyPI → project `netbench-ci` → *Publishing* → add a trusted publisher: owner
    `Ali-Raza-Arain`, repo `netbench-ci`, workflow `release.yml`, environment `pypi`.
 2. Optional dry run on TestPyPI with a separate trusted publisher.
-3. Bump the version, commit, then `git tag -a v0.2.0 -m "v0.2.0"` and push the tag (owner only).
+3. Bump the version, commit, then `git tag -a vX.Y.Z -m "vX.Y.Z"` on `main` and push the tag (owner only).
+   `release.yml` refuses a tag that differs from the version in `pyproject.toml`.
 4. `release.yml` builds and publishes after the environment reviewer approves.
 5. Create a GitHub Release from the CHANGELOG section.
 

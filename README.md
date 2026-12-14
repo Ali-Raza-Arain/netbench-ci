@@ -9,7 +9,7 @@ through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) and has no packet
 
 ## Status
 
-**0.2.0, public beta.** The first complete workflow: `run`, `baseline`, `compare`, `ab` and `report`, measured with
+**0.2.1, public beta.** The first complete workflow: `run`, `baseline`, `compare`, `ab` and `report`, measured with
 the kernel's `BPF_PROG_TEST_RUN`. Where it has run: Ubuntu 24.04 (kernel 6.8, bpftool 7.4) in a VM and on GitHub-hosted
 runners; the method validation (A/A and sensitivity runs) passed on a GitHub runner
 ([compatibility](docs/engineering/COMPATIBILITY.md)). Other setups are untested.
@@ -124,7 +124,9 @@ and the 95 % bootstrap confidence interval of the change lies entirely on the wo
 load of a program has its own steady speed, so the interval resamples the loads, not only the samples. A change
 above the threshold that the interval cannot separate from noise is **inconclusive**, and so is a
 side that is too noisy: CV above 5 %, unless its standard deviation is within the metric's resolution
-(1 ns for `prog_ns_per_packet`). NetBench never guesses.
+(1 ns for `prog_ns_per_packet`). A too-noisy side still gets `regression` or `improvement` when the whole interval
+lies past the threshold, since the interval already holds the noise; the reason then says "clear despite noise".
+NetBench never guesses.
 
 Programs that take only a few nanoseconds per packet are hard to measure in a VM: values are whole
 nanoseconds and the VM adds spikes, so two runs of the same program are often inconclusive. To get

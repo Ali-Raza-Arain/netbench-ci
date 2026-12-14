@@ -51,7 +51,7 @@ and a **project-scoped** API token. Revoke the old account-wide token after the 
       only after the repo is public.
 - [ ] Announce only verified capabilities.
 
-## 5. Making the repository public (at 0.2.0)
+## 5. Making the repository public (when the owner decides; not at 0.2.0, 2026-12-14)
 
 - [ ] History scanned for secrets (see above). If something was ever committed, rotate it.
       Rewriting history is not enough.

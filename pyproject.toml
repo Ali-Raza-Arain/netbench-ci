@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "netbench-ci"
-version = "0.2.0"
+version = "0.2.1"
 description = "Reproducible XDP/eBPF performance regression testing for Linux"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -43,6 +43,7 @@ Fill in only from real runs. Copy the row template.
 | 2026-12-05 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (2 vCPU) | KVM VM (Multipass), run pinned to CPU 1 | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 20 of 20 | `scripts/method_validation.py` |
 | 2026-12-06 | Ubuntu 24.04 | 7.0.0-1020-azure | AMD EPYC 7763 (2 logical) | GitHub-hosted runner `ubuntu-24.04` (Azure VM), **reference host**, run pinned to CPU 1 | 3.12.16 | 7.7.0 / 1.7 | 0 of 20 | 20 of 20 | `method-validation.yml` |
 | 2026-12-06 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (2 vCPU) | KVM VM (Multipass) on a laptop, run pinned to CPU 1, qemu on P-cores | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 16 of 20 (**not met**) | `scripts/method_validation.py` |
+| 2026-12-14 | Ubuntu 24.04 | 7.0.0-1018-aws | Intel Xeon 6975P-C (2 logical) | GitHub-hosted runner `ubuntu-24.04` (AWS VM), **reference host**, run pinned to CPU 1 | 3.12 | 7.7.0 / 1.7 | 0 of 20 | 20 of 20 | `method-validation.yml` |
 
 Notes on the 2026-12-06 GitHub row, the reference host (BENCHMARK_METHODOLOGY § 10):
 - Run #5 of `method-validation` (commit `8d1bcff`), the method of 0.2.0 (ADR-0011, ADR-0012). A/A: 20 pass, no
@@ -77,3 +78,11 @@ Notes on the 2026-12-05 row (one load per side, before ADR-0011 and ADR-0012; su
 | Distro | Kernel | Python | Tools present | Missing |
 |---|---|---|---|---|
 | Ubuntu (owner's workstation) | 7.0.0-42-generic | 3.12.3 | bpftool, iproute2 | clang, xdp-tools |
+
+Notes on the 2026-12-14 GitHub row (T6.6, rule 4b "clear despite noise", ADR-0012 amendment):
+- Run 49340874234 (commit `4e80b6c`). A/A: 19 pass, 1 inconclusive (a noisy row stayed `inconclusive`), no
+  regression, no improvement; every A/A shift exactly 0. Sensitivity 20 of 20; in 2 of its 60 case rows the
+  baseline was too noisy (CV within loads 20–29 %) and rule 4b gave the regression (CI [+1100 %, +1217 %]). Two-run
+  noise check: all quiet. A/A CV median 0 %, 10.8 % of sides over 5 %.
+- The run before it on the same day (old method, commit `991648f`): A/A and sensitivity met, the two-run noise check
+  not (runner noise, not a verdict rule).

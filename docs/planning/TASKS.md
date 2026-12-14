@@ -432,7 +432,7 @@ for the owner.
 - [ ] **T6.2** Tested matrix: Ubuntu 22.04 and 24.04, at least two kernels, bare metal plus VM.
 - [ ] **T6.3** Verify NetBench overhead and performance NFRs.
 - [ ] **T6.4** Community files: issue templates, CODE_OF_CONDUCT, discussion guidelines.
-- [ ] **T6.6** "Clear regression" in a noisy run: on a noisy VM, `ab` of `xdp_parse_drop` against the ~10× slower
+- [x] **T6.6** "Clear regression" in a noisy run: on a noisy VM, `ab` of `xdp_parse_drop` against the ~10× slower
   sample was `inconclusive` (CV within loads 20–45 %) although the CI's lower bound was +594 % (release check,
   2026-12-13). Decide by ADR whether a CI far past the threshold should outweigh the noise gate (ADR-0012), then
   re-run METHODOLOGY § 10 (owner, 2026-12-13).

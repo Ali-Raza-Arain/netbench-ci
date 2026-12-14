@@ -63,5 +63,6 @@ Replaying the stored results with the gate on the spread inside the loads gave s
 - **Consequences:** more verdicts on noisy hosts for large changes; small changes on a noisy host stay
   `inconclusive`. Risk: a CI that is too narrow (one load, so load offsets are missing: the `one_load` warning)
   could clear the threshold; the A/A runs of § 10 watch for that. Validated on the reference host with
-  `method-validation` n 20 (T6.6 note).
+  `method-validation` n 20, 2026-12-14 (run 49340874234): A/A 0 false verdicts (its one noisy row stayed
+  `inconclusive`), sensitivity 20 of 20, rule 4b decided 2 sensitivity rows; COMPATIBILITY.md.
 

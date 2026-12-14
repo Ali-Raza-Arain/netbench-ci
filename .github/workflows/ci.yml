@@ -3,7 +3,24 @@
 # to release commit hashes (supply-chain safety); update the hash and the comment together.
 name: ci
 
-on: [push, pull_request]
+# Not for commits that touch only notes or docs no test reads (Actions minutes, owner 2026-12-14).
+# Tests read docs/design/ and docs/engineering/, and the build checks README.md: those still run CI.
+on:
+  push:
+    paths-ignore: &ignored
+      - "notes/**"
+      - "docs/*.md"
+      - "docs/adr/**"
+      - "docs/architecture/**"
+      - "docs/planning/**"
+      - "docs/requirements/**"
+      - "docs/security/**"
+      - "CHANGELOG.md"
+      - "AGENTS.md"
+      - "CONTRIBUTING.md"
+      - "SECURITY.md"
+  pull_request:
+    paths-ignore: *ignored
 
 permissions:
   contents: read

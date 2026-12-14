@@ -5,7 +5,15 @@
 # a local VM. Actions are pinned to release commit hashes.
 name: privileged-smoke
 
-on: [push, pull_request]
+# Not for commits that touch only notes, docs or Markdown (Actions minutes, owner 2026-12-14).
+on:
+  push:
+    paths-ignore: &ignored
+      - "notes/**"
+      - "docs/**"
+      - "**.md"
+  pull_request:
+    paths-ignore: *ignored
 
 permissions:
   contents: read

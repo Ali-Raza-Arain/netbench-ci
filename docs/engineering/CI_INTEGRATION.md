@@ -10,7 +10,10 @@ their CI. The commands in Part B are implemented and ship in 0.2.0.
 The file is [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (T0.4). It must keep
 these properties:
 
-- Triggers on `push` and `pull_request`. `permissions: contents: read`. Checkout uses
+- Triggers on `push` and `pull_request`, except for commits that touch only `notes/` or docs no test reads
+  (`paths-ignore`; `bpf.yml` and `privileged-smoke.yml` skip all of `docs/`, `notes/` and Markdown). This saves
+  Actions minutes on the private repository. A tag push runs them all (GitHub ignores path filters there).
+  `permissions: contents: read`. Checkout uses
   `persist-credentials: false`.
 - `test` job on `ubuntu-24.04` for Python 3.11, 3.12 and 3.13 (`fail-fast: false`):
   `make install`, `make lint`, `make type`, `make cov`. `make lint` runs `ruff format --check`,

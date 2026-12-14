@@ -395,7 +395,7 @@ for the owner.
 ### [x] T4.6 `netbench cleanup --stale` (Should)
 - **Covers:** FR-SAFE-008 · **Acceptance:** lists only prefixed resources. Removes them only with `--yes`.
 
-### [ ] T4.7 👤 Release 0.2.0 preparation
+### [x] T4.7 👤 Release 0.2.0 preparation
 - **Depends:** all Must tasks in M0–M4
 - **Do:** package built-in scenarios and objects per [ADR-0009](../adr/0009-builtin-scenarios.md):
   run `make -C bpf` before `python -m build` in both `ci.yml` and `release.yml`, mirror

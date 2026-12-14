@@ -207,8 +207,10 @@ def test_a_slow_build_with_load_offsets_is_a_regression_not_too_noisy(tmp_path: 
 
 
 def test_the_same_values_from_one_load_are_too_noisy(tmp_path: Path) -> None:
+    # +8 %: over the 5 % threshold, and the CI [+1.5 %, +14.5 %] excludes 0 but not the threshold,
+    # so rule 4b does not apply: still too noisy.
     baseline = measured(tmp_path, (0.0,) * 5, 5, "base", max_cv=5.0)
-    current = measured(tmp_path, SLOW_OFFSETS, 5, "current", base_ns=150.0, max_cv=5.0)
+    current = measured(tmp_path, SLOW_OFFSETS, 5, "current", base_ns=108.0, max_cv=5.0)
     one_load = current.model_copy(update={"samples": []})  # cannot tell the loads apart
 
     comparison = compare_results(baseline, one_load, baseline_ref="b", current_ref="c")
@@ -216,6 +218,7 @@ def test_the_same_values_from_one_load_are_too_noisy(tmp_path: Path) -> None:
 
     assert row.verdict == "inconclusive"
     assert row.reasons[0].startswith("too noisy: current CV ")  # the plain CV, as before
+    assert row.rel_delta_ci95_pct is not None and 0 < row.rel_delta_ci95_pct[0] < 5
 
 
 def test_noise_inside_the_loads_is_still_too_noisy_and_says_so(tmp_path: Path) -> None:
@@ -224,7 +227,7 @@ def test_noise_inside_the_loads_is_still_too_noisy_and_says_so(tmp_path: Path) -
             self, scenario: object, ctx: Any, index: int, phase: str, case: str
         ) -> SampleOutcome:
             outcome = super().run_sample(scenario, ctx, index, phase, case)
-            value = 150.0 * (1.2 if index % 2 else 0.85)  # ±15 % inside every load
+            value = 108.0 * (1.2 if index % 2 else 0.85)  # ±15 % inside every load
             fake_ns = MeasuredValue("fake_ns", value, "available")
             return replace(outcome, values=(fake_ns, *outcome.values[1:]))
 

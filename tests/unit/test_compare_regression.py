@@ -349,6 +349,53 @@ def test_going_to_zero_when_lower_is_better_is_an_improvement_not_inconclusive()
     assert row.verdict == "improvement"
 
 
+# --- rule 4b: clear despite noise (ADR-0012 amendment, T6.6) -----------------------------------
+# Covers: FR-CMP-005, FR-CMP-006
+
+NOISY = [92.0, 108.0, 95.0, 105.0, 90.0, 110.0, 97.0, 103.0, 94.0, 106.0]  # CV 7.2 %, over 5 %
+
+
+def _scaled(direction: str, factor: float) -> list[float]:
+    """NOISY moved ``factor`` times worse for ``direction`` (below 1: better)."""
+    if direction == LOWER:
+        return [value * factor for value in NOISY]
+    return [value / factor for value in NOISY]
+
+
+@pytest.mark.parametrize("direction", BOTH)
+def test_a_noisy_side_whose_interval_is_wholly_past_the_threshold_is_a_regression(
+    direction: str,
+) -> None:
+    row = decide(NOISY, _scaled(direction, 2.0), direction=direction)
+
+    assert row.verdict == "regression"
+    assert "is wholly past the 5% threshold; clear despite noise (too noisy: " in row.reasons[0]
+
+
+@pytest.mark.parametrize("direction", BOTH)
+def test_an_interval_past_zero_but_not_past_the_threshold_stays_too_noisy(direction: str) -> None:
+    row = decide(NOISY, _scaled(direction, 1.08), direction=direction)
+
+    assert row.verdict == "inconclusive"
+    assert row.reasons[0].startswith("too noisy: baseline CV ")
+
+
+@pytest.mark.parametrize("direction", BOTH)
+def test_a_noisy_clear_improvement_needs_an_improvement_threshold(direction: str) -> None:
+    better = _scaled(direction, 0.5)
+
+    assert decide(NOISY, better, direction=direction).verdict == "inconclusive"
+    row = decide(NOISY, better, direction=direction, using=policy(improvement_pct=5.0))
+    assert row.verdict == "improvement"
+    assert "clear despite noise" in row.reasons[0]
+
+
+def test_a_noisy_change_under_the_absolute_threshold_stays_too_noisy() -> None:
+    row = decide(NOISY, _scaled(LOWER, 2.0), using=policy(regression_abs=500.0))
+
+    assert row.verdict == "inconclusive"
+
+
 # --- rule 5: a baseline median of zero ---------------------------------------------------------
 
 
@@ -463,11 +510,14 @@ SLOW = [59.0, 60.0, 61.0, 62.0, 63.0, 65.0, 60.0, 61.0, 62.0, 61.0]
 
 
 def test_a_cv_over_the_limit_from_one_tick_of_resolution_is_not_noise() -> None:
-    assert decide(TICKS, SLOW).verdict == "inconclusive"  # without a resolution: too noisy
+    noisy = decide(TICKS, SLOW)  # without a resolution: too noisy, but clear despite it (rule 4b)
+    assert noisy.verdict == "regression"
+    assert "clear despite noise (too noisy: baseline CV" in noisy.reasons[0]
 
     row = decide(TICKS, SLOW, resolution=(1.0, 1.0))
 
     assert row.verdict == "regression"
+    assert "noise" not in row.reasons[0]
 
 
 def test_a_stdev_exactly_at_the_resolution_is_not_too_noisy() -> None:

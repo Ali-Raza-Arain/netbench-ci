@@ -37,7 +37,7 @@ def test_each_capture_says_where_it_came_from(path: Path) -> None:
 
 @pytest.mark.parametrize("path", sorted(TOOL_OUTPUT.rglob("*")), ids=stem)
 def test_a_capture_names_no_person_or_machine(path: Path) -> None:
-    # The repository becomes public at 0.2.0.
+    # The repository can become public, and the sdist on PyPI (which holds the tests) is public.
     if path.is_file():
         text = path.read_text(encoding="utf-8")
         assert "/home/" not in text

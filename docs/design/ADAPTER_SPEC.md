@@ -267,7 +267,10 @@ Outline per [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md); details la
 2. Bring links up. Assign addresses. Attach the program to the DUT veth in native mode
    (`ip -n nb<id6>d link set dev nb<id6>b xdpdrv obj … sec …`). The generator veth gets no program.
 3. Set `threaded` = 1 on the DUT veth (inside its namespace), pin the `napi/nb<id6>b-*` kthread to
-   `dut_cpus`, and read the affinity back.
+   `dut_cpus`, and read the affinity back. The program must be attached first: veth has no NAPI to make
+   threaded until then, and detaching it removes the kthread (T5.1). Writes inside a namespace go through
+   `ip netns exec <ns> <python> -I -B -m netbench_ci.lab.nsfile write <path> <value>`, which accepts only the
+   lab's own files (`lab/topology.py`, done in T5.1).
 4. Load `pktgen` if it is not loaded (register an unload). In the generator namespace, clear the
    `kpktgend_<generator_cpus[0]>` thread, wait until it lists no device, `add_device nb<id6>a`, then
    configure count, size, addresses and `ratep` (fixed rate). Every write ends in a newline and is read back.

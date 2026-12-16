@@ -6,6 +6,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 
 ## [Unreleased]
 
+### Added
+- Internal, not yet reachable from the CLI (lab mode, M5, ADR-0013): the lab topology manager. It creates two
+  namespaces and a veth pair with this run's names, attaches the program natively to the DUT end, turns on threaded
+  NAPI there and pins its kernel thread to the DUT's CPUs, and cleans up through the run's tracker.
+
 ## [0.2.1] - 2026-12-14
 
 ### Changed

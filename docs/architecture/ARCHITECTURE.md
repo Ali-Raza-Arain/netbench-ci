@@ -64,8 +64,12 @@ netbench-ci/
 │   │   ├── base.py               # Adapter ABC, AdapterInfo, MetricSpec, RunPlan, RawSample
 │   │   ├── registry.py           # name -> adapter class
 │   │   ├── bpf_test_run.py       # M2: bpftool prog loadall / prog run
-│   │   └── lab_veth.py           # M5: netns/veth + traffic generator
-│   ├── collectors/               # M5: system counters (procfs/sysfs deltas)
+│   │   └── lab_veth.py           # M5: joins the lab pieces into an adapter (T5.3)
+│   ├── lab/                      # M5, ADR-0013
+│   │   ├── topology.py           # netns + veth, native XDP on the DUT veth, threaded NAPI pinned (T5.1)
+│   │   ├── nsfile.py             # writes one allowlisted file inside a netns (run via ip netns exec)
+│   │   ├── counters.py           # T5.2: namespaced link stats, NAPI runtime, bpf stats (deltas)
+│   │   └── pktgen.py             # T5.3: pktgen driver
 │   ├── results/
 │   │   ├── models.py             # Result, BaselineEnvelope, Comparison, DoctorReport, ValidationReport, Environment
 │   │   └── io.py                 # atomic save, load+validate, version handling, default result path

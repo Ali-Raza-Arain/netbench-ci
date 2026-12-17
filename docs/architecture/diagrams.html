@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetBench CI — diagrams</title>
+<style>
+  :root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--muted:#475569;--soft:#64748b;--line:#e2e8f0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,'Segoe UI',Helvetica,Arial,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:40px 20px 80px}
+  header{margin-bottom:28px}
+  h1{font-size:30px;margin:0 0 8px}
+  header p{color:var(--muted);margin:4px 0;max-width:760px}
+  nav{margin:16px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+  nav a{font-size:13.5px;text-decoration:none;color:#1e3a8a;background:#eff6ff;border:1px solid #dbeafe;border-radius:999px;padding:4px 12px}
+  figure{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:0 0 24px}
+  figure h2{font-size:21px;margin:0 0 2px}
+  .who{font-size:13.5px;color:var(--soft);margin:0 0 12px}
+  figure p.desc{margin:0 0 14px;color:#334155}
+  figure a.img{display:block;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f8fafc}
+  figure img{display:block;width:100%;height:auto}
+  figure .links{font-size:13px;color:var(--soft);margin-top:8px}
+  figure .links a{color:#1e3a8a}
+  code{font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;font-size:.86em;background:#f1f5f9;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#1e3a8a}
+  footer{color:var(--soft);font-size:13px;text-align:center;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>NetBench CI — diagrams</h1>
+  <p>Reproducible XDP/eBPF performance regression testing for Linux. These five diagrams explain how the tool works.
+     Click any image to open its full-size SVG.</p>
+  <nav>
+    <a href="#overview">1 · Overview</a>
+    <a href="#compare">2 · Compare verdict</a>
+    <a href="#ci">3 · CI pipeline</a>
+    <a href="#safety">4 · Safety &amp; cleanup</a>
+    <a href="#lab">5 · Lab mode</a>
+  </nav>
+</header>
+
+<figure id="overview">
+  <h2>1 · Overview</h2>
+  <p class="who">For everyone — start here.</p>
+  <p class="desc">The whole picture on one page: the user workflow (<code>doctor</code> → <code>validate</code> →
+    <code>run</code> → <code>baseline</code> → <code>compare</code>), what one run does step by step, the layered
+    architecture, and how a comparison turns into an exit code.</p>
+  <a class="img" href="netbench-overview.svg" target="_blank"><img src="netbench-overview.png" alt="Overview diagram"></a>
+  <p class="links">Open: <a href="netbench-overview.png" target="_blank">PNG</a> · <a href="netbench-overview.svg" target="_blank">SVG</a></p>
+</figure>
+
+<figure id="compare">
+  <h2>2 · How compare reaches a verdict</h2>
+  <p class="who">For users reading a result, and reviewers of the method.</p>
+  <p class="desc">The decision chain, per metric: compatibility first, then the ordered rules (missing data, noise gate,
+    delta vs threshold), and finally the overall verdict — pass, improvement, regression, inconclusive or error — with
+    its exit code.</p>
+  <a class="img" href="compare-verdict-flow.svg" target="_blank"><img src="compare-verdict-flow.png" alt="Compare verdict flow"></a>
+  <p class="links">Open: <a href="compare-verdict-flow.png" target="_blank">PNG</a> · <a href="compare-verdict-flow.svg" target="_blank">SVG</a></p>
+</figure>
+
+<figure id="ci">
+  <h2>3 · In a CI pipeline</h2>
+  <p class="who">For users wiring NetBench into continuous integration.</p>
+  <p class="desc">The recommended pull-request gate: build both sides, run an interleaved A/B on a trusted runner, post a
+    Markdown summary, upload the artifact, and let the exit code pass or fail the PR. Includes which runner may run what.</p>
+  <a class="img" href="ci-integration-flow.svg" target="_blank"><img src="ci-integration-flow.png" alt="CI integration flow"></a>
+  <p class="links">Open: <a href="ci-integration-flow.png" target="_blank">PNG</a> · <a href="ci-integration-flow.svg" target="_blank">SVG</a></p>
+</figure>
+
+<figure id="safety">
+  <h2>4 · Safety and cleanup</h2>
+  <p class="who">For admins granting access, and contributors.</p>
+  <p class="desc">How the tool changes the host and undoes it: plan first, opt in, register each resource before creating
+    it, and tear down in reverse order — on success, on error, and on Ctrl-C or SIGTERM.</p>
+  <a class="img" href="safety-cleanup-lifecycle.svg" target="_blank"><img src="safety-cleanup-lifecycle.png" alt="Safety and cleanup lifecycle"></a>
+  <p class="links">Open: <a href="safety-cleanup-lifecycle.png" target="_blank">PNG</a> · <a href="safety-cleanup-lifecycle.svg" target="_blank">SVG</a></p>
+</figure>
+
+<figure id="lab">
+  <h2>5 · Lab mode <span style="font-size:14px;color:#92400e;background:#fef3c7;border-radius:6px;padding:1px 8px">planned</span></h2>
+  <p class="who">For contributors — a design being built, not yet released.</p>
+  <p class="desc">The planned topology for measuring an XDP program under real packet flow: two network namespaces joined by
+    a veth pair, a kernel packet generator on one side, and the program running natively on the other.</p>
+  <a class="img" href="lab-mode-topology.svg" target="_blank"><img src="lab-mode-topology.png" alt="Lab mode topology"></a>
+  <p class="links">Open: <a href="lab-mode-topology.png" target="_blank">PNG</a> · <a href="lab-mode-topology.svg" target="_blank">SVG</a></p>
+</figure>
+
+<footer>NetBench CI · diagrams generated from the project docs</footer>
+</div>
+</body>
+</html>

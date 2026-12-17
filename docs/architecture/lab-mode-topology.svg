@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1060" viewBox="0 0 1400 1060" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/>
+    </marker>
+    <style>
+      .h1{font-size:28px;font-weight:700;fill:#0f172a}
+      .sub{font-size:14.5px;fill:#475569}
+      .sec{font-size:17px;font-weight:700;fill:#0f172a}
+      .t{font-size:14px;font-weight:700;fill:#0f172a}
+      .c{font-size:12.5px;font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;fill:#1e3a8a;font-weight:600}
+      .d{font-size:12.5px;fill:#334155}
+      .s{font-size:11.5px;fill:#64748b}
+      .panel{fill:#ffffff;stroke:#e2e8f0;stroke-width:1.5}
+      .ln{stroke:#475569;stroke-width:1.6;fill:none}
+      .blue{fill:#eff6ff;stroke:#3b82f6;stroke-width:1.4}
+      .green{fill:#f0fdf4;stroke:#22c55e;stroke-width:1.4}
+      .amber{fill:#fffbeb;stroke:#f59e0b;stroke-width:1.4}
+      .red{fill:#fef2f2;stroke:#ef4444;stroke-width:1.4}
+      .slate{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.2}
+    </style>
+  </defs>
+  <rect width="1400" height="1060" fill="#f1f5f9"/>
+  <text x="40" y="50" class="h1">Lab mode (M5): an XDP program under real packet flow</text>
+  <text x="40" y="76" class="sub">Design from ADR-0013 (accepted 2026-12-14), based on the T5.0 spike. Planned for 0.3.0; not in a release yet.</text>
+
+  <!-- status banner -->
+  <rect x="20" y="92" width="1360" height="48" rx="10" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="40" y="121" class="d"><tspan font-weight="700">Status:</tspan>  ✓ T5.0 spike + ADR   ·   ✓ T5.1 topology manager (lab/topology.py, internal)   ·   ☐ T5.2 counters   ·   ☐ T5.3 pktgen driver + lab_veth adapter   ·   ☐ T5.4</text>
+
+  <!-- host diagram -->
+  <rect x="20" y="156" width="1360" height="430" rx="12" class="panel"/>
+  <text x="40" y="184" class="sec">Topology one run creates (names carry the run id, so cleanup knows they are its own)</text>
+
+  <!-- generator ns -->
+  <rect x="50" y="204" width="560" height="300" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" stroke-dasharray="7 4"/>
+  <text x="68" y="230" class="t">netns <tspan class="c">nb&lt;id6&gt;g</tspan>  · generator</text>
+  <rect x="80" y="250" width="290" height="120" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.4"/>
+  <text x="94" y="274" class="t">kernel pktgen</text>
+  <text x="94" y="294" class="d">thread <tspan class="c">kpktgend_&lt;cpu&gt;</tspan></text>
+  <text x="94" y="311" class="d">pinned to <tspan class="c">generator_cpus</tspan></text>
+  <text x="94" y="328" class="d">driven by writes to <tspan class="c">/proc/net/pktgen/*</tspan></text>
+  <text x="94" y="345" class="d">fixed rate (<tspan class="c">ratep</tspan>) or max rate</text>
+  <text x="94" y="362" class="s">no shell, no extra tool; each write read back</text>
+  <rect x="410" y="290" width="170" height="80" rx="10" class="slate"/>
+  <text x="424" y="314" class="t">veth <tspan class="c">nb&lt;id6&gt;a</tspan></text>
+  <text x="424" y="336" class="d">no XDP program</text>
+  <text x="424" y="356" class="s">counters: gen_tx_pps</text>
+  <line x1="370" y1="330" x2="408" y2="330" class="ln" marker-end="url(#arr)"/>
+  <text x="80" y="404" class="d">Counters read right before pktgen <tspan class="c">start</tspan> and right after it</text>
+  <text x="80" y="422" class="d">returns, so the window holds the traffic only.</text>
+  <text x="80" y="446" class="d">pktgen runs in a child with a timeout; a timeout stops</text>
+  <text x="80" y="464" class="d">it (<tspan class="c">pgctrl stop</tspan>) and is an error.</text>
+  <text x="80" y="490" class="s">CPU #1 (example)</text>
+
+  <!-- wire -->
+  <path d="M580,330 L788,330" stroke="#7c3aed" stroke-width="3" fill="none" marker-end="url(#arrP)"/>
+  <text x="632" y="318" class="d" font-weight="700" fill="#6d28d9">packets (64 B …)</text>
+  <text x="660" y="352" class="s">veth pair</text>
+
+  <!-- dut ns -->
+  <rect x="790" y="204" width="560" height="300" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" stroke-dasharray="7 4"/>
+  <text x="808" y="230" class="t">netns <tspan class="c">nb&lt;id6&gt;d</tspan>  · DUT (device under test)</text>
+  <rect x="810" y="250" width="250" height="120" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1.4"/>
+  <text x="824" y="274" class="t">veth <tspan class="c">nb&lt;id6&gt;b</tspan></text>
+  <text x="824" y="296" class="d"><tspan font-weight="700">XDP program, native</tspan></text>
+  <text x="824" y="313" class="c">ip -n … link set xdpdrv</text>
+  <text x="824" y="336" class="d">threaded NAPI on</text>
+  <text x="824" y="356" class="s">generic XDP: refused (no NAPI)</text>
+  <rect x="1090" y="250" width="240" height="120" rx="10" class="amber"/>
+  <text x="1104" y="274" class="t">NAPI kthread</text>
+  <text x="1104" y="294" class="c">napi/nb&lt;id6&gt;b-&lt;id&gt;</text>
+  <text x="1104" y="314" class="d">pinned to <tspan class="c">dut_cpus</tspan></text>
+  <text x="1104" y="331" class="d">runs the XDP program;</text>
+  <text x="1104" y="348" class="d">affinity + last CPU checked</text>
+  <text x="1104" y="362" class="s">after each sample</text>
+  <line x1="1060" y1="310" x2="1088" y2="310" class="ln" marker-end="url(#arr)"/>
+  <text x="810" y="404" class="d"><tspan class="c">dut_cpus</tspan> and <tspan class="c">generator_cpus</tspan> are disjoint (FR-LAB-003).</text>
+  <text x="810" y="422" class="d">Needs ≥ 2 CPUs; 3+ recommended (one for the system).</text>
+  <text x="810" y="446" class="d">Order matters: attach XDP first (veth has no NAPI</text>
+  <text x="810" y="464" class="d">without it), then threaded NAPI, then pin the kthread.</text>
+  <text x="810" y="490" class="s">CPU #2 (example)</text>
+
+  <text x="50" y="530" class="d"><tspan font-weight="700">Host changes in the plan:</tspan> load the pktgen module (unloaded at cleanup only if this run loaded it), 2 namespaces + veth, threaded NAPI,</text>
+  <text x="50" y="550" class="d">and <tspan class="c">kernel.bpf_stats_enabled</tspan> only with <tspan class="c">--allow-sysctl</tspan> (restored). Cleanup deletes the namespaces: veth, XDP attachment,</text>
+  <text x="50" y="570" class="d">NAPI kthread and pktgen devices go with them. Live interfaces are never used without <tspan class="c">--allow-live-interface</tspan>.</text>
+
+  <!-- why threaded napi -->
+  <rect x="20" y="602" width="660" height="230" rx="12" class="panel"/>
+  <text x="40" y="630" class="sec">Why threaded NAPI (finding of the T5.0 spike)</text>
+  <rect x="40" y="646" width="300" height="170" rx="10" class="red"/>
+  <text x="54" y="670" class="t">Plain veth ✗</text>
+  <text x="54" y="692" class="d">veth runs the receiving NAPI on</text>
+  <text x="54" y="709" class="d">the <tspan font-weight="700">sending</tspan> CPU. pktgen on CPU 1:</text>
+  <text x="54" y="726" class="d">all 5 000 000 NET_RX softirqs</text>
+  <text x="54" y="743" class="d">also ran on CPU 1.</text>
+  <text x="54" y="767" class="d">Generator and program share a</text>
+  <text x="54" y="784" class="d">CPU → cost cannot be separated</text>
+  <rect x="360" y="646" width="300" height="170" rx="10" class="green"/>
+  <text x="374" y="670" class="t">Threaded NAPI, pinned ✓</text>
+  <text x="374" y="692" class="d"><tspan class="c">threaded = 1</tspan> creates a kthread;</text>
+  <text x="374" y="709" class="d">pinned to CPU 2, the DUT work</text>
+  <text x="374" y="726" class="d">moved there (1.07 s on CPU 2).</text>
+  <text x="374" y="750" class="d">Its runtime from <tspan class="c">schedstat</tspan> was</text>
+  <text x="374" y="767" class="d">steady every run (0.75–0.78 s);</text>
+  <text x="374" y="784" class="d">/proc/stat busy % was not (1–37 %).</text>
+
+  <!-- metrics -->
+  <rect x="700" y="602" width="680" height="230" rx="12" class="panel"/>
+  <text x="720" y="630" class="sec">Metrics (METRICS § 4) and what gates</text>
+  <g class="d">
+    <text x="720" y="656"><tspan class="c">dut_napi_ns_per_packet</tspan>  Δ NAPI thread runtime ÷ Δ rx_packets</text>
+    <text x="720" y="676"><tspan class="c">prog_run_ns_per_packet</tspan>  bpf stats (needs --allow-sysctl)</text>
+    <text x="720" y="696"><tspan class="c">dut_rx_pps</tspan>, <tspan class="c">dut_rx_dropped_pps</tspan>  from <tspan class="c">ip -n &lt;ns&gt; -j -s link</tspan></text>
+    <text x="720" y="716"><tspan class="c">gen_tx_pps</tspan>, <tspan class="c">gen_tx_errors_pps</tspan>, <tspan class="c">offered_vs_received_pct</tspan></text>
+  </g>
+  <rect x="720" y="732" width="320" height="84" rx="10" class="blue"/>
+  <text x="734" y="756" class="t">Fixed rate (the CI gate)</text>
+  <text x="734" y="776" class="d">cost metrics gate (ns/packet);</text>
+  <text x="734" y="793" class="d">throughput is informational</text>
+  <text x="734" y="809" class="s">cost depends on rate: compare same rate</text>
+  <rect x="1050" y="732" width="310" height="84" rx="10" class="slate"/>
+  <text x="1064" y="756" class="t">Max rate</text>
+  <text x="1064" y="776" class="d"><tspan class="c">dut_rx_pps</tspan> gates;</text>
+  <text x="1064" y="793" class="d">cost metrics informational</text>
+  <text x="1064" y="809" class="s">noisy on a laptop VM (one run 22 % low)</text>
+
+  <!-- footer -->
+  <rect x="20" y="848" width="1360" height="196" rx="12" fill="#0f172a"/>
+  <text x="40" y="876" font-size="17" font-weight="700" fill="#ffffff">Decisions and what was ruled out (ADR-0013)</text>
+  <g font-size="13" fill="#cbd5e1">
+    <text x="40" y="904">• <tspan font-weight="700" fill="#ffffff">pktgen only.</tspan> xdp-trafficgen (xdp-tools 1.4.2 on Ubuntu 24.04) has no rate option and fails its probe on that kernel (EINVAL).</text>
+    <text x="40" y="928">• <tspan font-weight="700" fill="#ffffff">Native XDP only.</tspan> Generic XDP gives veth no NAPI, so no CPU separation; with pktgen at max rate it hung the VM.</text>
+    <text x="40" y="952">• <tspan font-weight="700" fill="#ffffff">CPU cost = NAPI thread runtime.</tspan> Softirq counters see nothing under threaded NAPI; RPS would add a hop real NICs do not have.</text>
+    <text x="40" y="976">• Spike measured: pktgen 2.5–5.0 Mpps at 64 B on veth; ratep exact at 200 k and 1 M pps; xdp_drop 19.0–20.2 ns/packet via bpf stats.</text>
+    <text x="40" y="1000">• Run it in a disposable VM or on a dedicated host: a kernel-level hang was seen during the spike.</text>
+    <text x="40" y="1026" fill="#94a3b8" font-size="12">Revisit if threaded NAPI behaves differently on other kernels (T6.2 matrix), or a packaged xdp-trafficgen gains a rate option.</text>
+  </g>
+</svg>

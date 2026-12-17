@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1100" viewBox="0 0 1400 1100" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/>
+    </marker>
+    <style>
+      .h1{font-size:28px;font-weight:700;fill:#0f172a}
+      .sub{font-size:14.5px;fill:#475569}
+      .sec{font-size:17px;font-weight:700;fill:#0f172a}
+      .t{font-size:14px;font-weight:700;fill:#0f172a}
+      .c{font-size:12.5px;font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;fill:#1e3a8a;font-weight:600}
+      .d{font-size:12.5px;fill:#334155}
+      .s{font-size:11.5px;fill:#64748b}
+      .panel{fill:#ffffff;stroke:#e2e8f0;stroke-width:1.5}
+      .ln{stroke:#475569;stroke-width:1.6;fill:none}
+      .lr{stroke:#b91c1c;stroke-width:1.6;fill:none}
+      .blue{fill:#eff6ff;stroke:#3b82f6;stroke-width:1.4}
+      .green{fill:#f0fdf4;stroke:#22c55e;stroke-width:1.4}
+      .amber{fill:#fffbeb;stroke:#f59e0b;stroke-width:1.4}
+      .red{fill:#fef2f2;stroke:#ef4444;stroke-width:1.4}
+      .slate{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.2}
+    </style>
+  </defs>
+  <rect width="1400" height="1100" fill="#f1f5f9"/>
+  <text x="40" y="50" class="h1">Safety and cleanup: how NetBench changes the host and undoes it</text>
+  <text x="40" y="76" class="sub">Plan first, opt in, register before create, undo in reverse (LIFO), even on Ctrl-C and SIGTERM. Source: ADR-0005, FR-SAFE-001…006, SECURITY_MODEL, resources.py.</text>
+
+  <!-- section 1: before any change -->
+  <rect x="20" y="92" width="1360" height="170" rx="12" class="panel"/>
+  <text x="40" y="120" class="sec">1 · Before anything changes</text>
+  <rect x="40" y="136" width="310" height="110" rx="10" class="green"/>
+  <text x="54" y="160" class="t">Validate + plan</text>
+  <text x="54" y="182" class="d">every host change is a plan line:</text>
+  <text x="54" y="199" class="d">create, exec (exact command),</text>
+  <text x="54" y="216" class="d">cleanup. <tspan class="c">--dry-run</tspan> stops here</text>
+  <text x="54" y="236" class="s">plan text escapes control chars (T14)</text>
+  <rect x="380" y="136" width="310" height="110" rx="10" class="amber"/>
+  <text x="394" y="160" class="t">Opt-ins</text>
+  <text x="394" y="182" class="c">--allow-live-interface</text>
+  <text x="394" y="199" class="c">--allow-sysctl</text>
+  <text x="394" y="216" class="d">confirmation when asked (ADR-0010)</text>
+  <text x="394" y="236" class="s">no prompt when stdin is not a TTY or CI set</text>
+  <rect x="720" y="136" width="310" height="110" rx="10" class="slate"/>
+  <text x="734" y="160" class="t">Privileges</text>
+  <text x="734" y="182" class="d">CapEff checked: CAP_BPF,</text>
+  <text x="734" y="199" class="d">CAP_NET_ADMIN, CAP_PERFMON.</text>
+  <text x="734" y="216" class="d">NetBench never calls sudo itself</text>
+  <text x="734" y="236" class="s">missing → exit 3 with a hint</text>
+  <rect x="1060" y="136" width="300" height="110" rx="10" class="red"/>
+  <text x="1074" y="160" class="t">Never</text>
+  <text x="1074" y="182" class="d">shell strings (argument lists only)</text>
+  <text x="1074" y="199" class="d">touch resources it did not create</text>
+  <text x="1074" y="216" class="d">auto-mount bpffs (preflight checks)</text>
+  <text x="1074" y="236" class="s">doctor, validate, compare, report: read-only</text>
+  <line x1="350" y1="191" x2="378" y2="191" class="ln" marker-end="url(#arr)"/>
+  <line x1="690" y1="191" x2="718" y2="191" class="ln" marker-end="url(#arr)"/>
+
+  <!-- section 2: LIFO stack -->
+  <rect x="20" y="278" width="660" height="470" rx="12" class="panel"/>
+  <text x="40" y="306" class="sec">2 · ResourceTracker: register, then create; undo LIFO</text>
+  <text x="40" y="326" class="s">registered first, because a signal can land after a command made it but before anyone knew</text>
+
+  <text x="60" y="354" class="t" font-size="13">created in this order ↓</text>
+  <text x="420" y="354" class="t" font-size="13">removed in this order ↑</text>
+  <!-- stack -->
+  <g>
+    <rect x="60" y="366" width="440" height="44" rx="6" class="slate"/>
+    <text x="74" y="386" class="c">tempdir</text><text x="74" y="402" class="s">run dir, packet files (mkdtemp, 0700)</text>
+    <rect x="60" y="414" width="440" height="44" rx="6" class="amber"/>
+    <text x="74" y="434" class="c">bpffs_pin_dir  /sys/fs/bpf/netbench-&lt;id&gt;</text><text x="74" y="450" class="s">mode 0700; bpftool prog loadall pins here (per load)</text>
+    <rect x="60" y="462" width="440" height="44" rx="6" class="blue" stroke-dasharray="5 3"/>
+    <text x="74" y="482" class="c">netns  nb&lt;id6&gt;g, nb&lt;id6&gt;d</text><text x="74" y="498" class="s">lab mode (M5)</text>
+    <rect x="60" y="510" width="440" height="44" rx="6" class="blue" stroke-dasharray="5 3"/>
+    <text x="74" y="530" class="c">veth  nb&lt;id6&gt;a ↔ nb&lt;id6&gt;b</text><text x="74" y="546" class="s">lab mode; goes away with its namespace</text>
+    <rect x="60" y="558" width="440" height="44" rx="6" class="blue" stroke-dasharray="5 3"/>
+    <text x="74" y="578" class="c">sysctl  kernel.bpf_stats_enabled</text><text x="74" y="594" class="s">only with --allow-sysctl; old value recorded, restored</text>
+  </g>
+  <path d="M40,370 L40,600" class="ln" marker-end="url(#arr)"/>
+  <path d="M520,600 L520,372" stroke="#b91c1c" stroke-width="2" fill="none" marker-end="url(#arrR)"/>
+  <text x="532" y="440" class="d" font-weight="700" fill="#b91c1c">cleanup_all()</text>
+  <text x="532" y="458" class="s">LIFO</text>
+  <text x="532" y="474" class="s">idempotent</text>
+  <text x="532" y="490" class="s">never raises</text>
+  <text x="532" y="506" class="s">safe to run twice</text>
+
+  <text x="40" y="630" class="t" font-size="13">Every resource carries</text>
+  <text x="40" y="650" class="d">a name with this run's prefix (else <tspan class="c">register()</tspan> refuses it), a cleanup callable, and a</text>
+  <text x="40" y="668" class="d">manual hint, e.g. <tspan class="c">sudo rm -r /sys/fs/bpf/netbench-1a2b3c4d</tspan></text>
+  <text x="40" y="696" class="t" font-size="13">Each cleanup reports</text>
+  <g font-size="12.5" font-weight="700">
+    <rect x="40" y="706" width="90" height="28" rx="14" fill="#dcfce7"/><text x="56" y="725" fill="#166534">removed</text>
+    <rect x="140" y="706" width="90" height="28" rx="14" fill="#dcfce7"/><text x="156" y="725" fill="#166534">restored</text>
+    <rect x="240" y="706" width="120" height="28" rx="14" fill="#e0f2fe"/><text x="254" y="725" fill="#075985">already_gone</text>
+    <rect x="370" y="706" width="290" height="28" rx="14" fill="#fee2e2"/><text x="384" y="725" fill="#991b1b">raised = failed → exit 6 + manual hint</text>
+  </g>
+
+  <!-- section 3: signal state machine -->
+  <rect x="700" y="278" width="680" height="470" rx="12" class="panel"/>
+  <text x="720" y="306" class="sec">3 · Ctrl-C and SIGTERM (they count together)</text>
+
+  <rect x="720" y="324" width="300" height="76" rx="10" class="green"/>
+  <text x="734" y="348" class="t">Running</text>
+  <text x="734" y="368" class="d">setup → samples → teardown</text>
+  <text x="734" y="386" class="d">inside try / finally</text>
+
+  <line x1="1020" y1="362" x2="1058" y2="362" class="lr" marker-end="url(#arrR)"/>
+  <text x="1026" y="352" class="s" fill="#b91c1c">1st</text>
+  <rect x="1060" y="324" width="300" height="130" rx="10" class="amber"/>
+  <text x="1074" y="348" class="t">1st signal: stop the run</text>
+  <text x="1074" y="368" class="d">raises only inside an adapter call</text>
+  <text x="1074" y="385" class="d">(SignalState.stoppable). Elsewhere it</text>
+  <text x="1074" y="402" class="d">is counted, and the run stops at its</text>
+  <text x="1074" y="419" class="d">next check, so cleanup is never skipped</text>
+  <text x="1074" y="442" class="s">a 100 ms timer wakes blocking calls</text>
+
+  <path d="M1210,454 L1210,482" class="lr" marker-end="url(#arrR)"/>
+  <rect x="1060" y="484" width="300" height="88" rx="10" class="blue"/>
+  <text x="1074" y="508" class="t">Cleanup (LIFO) + result</text>
+  <text x="1074" y="528" class="d">result written: status interrupted</text>
+  <text x="1074" y="545" class="d">2nd signal: logged and ignored</text>
+  <text x="1074" y="562" class="s">exit 130 (leftovers still reported)</text>
+
+  <path d="M1060,528 L1022,528" class="ln" marker-end="url(#arr)"/>
+  <rect x="720" y="484" width="300" height="88" rx="10" class="blue"/>
+  <text x="734" y="508" class="t">Normal end or error</text>
+  <text x="734" y="528" class="d">the same cleanup always runs;</text>
+  <text x="734" y="545" class="d">a failed run still writes its result</text>
+  <text x="734" y="562" class="s">status failed, exit by precedence</text>
+  <path d="M870,400 L870,482" class="ln" marker-end="url(#arr)"/>
+
+  <path d="M1210,572 L1210,600" class="lr" marker-end="url(#arrR)"/>
+  <text x="1220" y="592" class="s" fill="#b91c1c">3rd</text>
+  <rect x="1060" y="602" width="300" height="80" rx="10" class="red"/>
+  <text x="1074" y="626" class="t">3rd signal: abort cleanup</text>
+  <text x="1074" y="646" class="d">prints every leftover resource and</text>
+  <text x="1074" y="663" class="d">its manual removal command</text>
+  <text x="1074" y="676" class="s" font-weight="700" fill="#991b1b">always exit 6</text>
+
+  <rect x="720" y="602" width="300" height="130" rx="10" class="slate"/>
+  <text x="734" y="626" class="t">Exit precedence</text>
+  <text x="734" y="648" class="c">130 &gt; 6 &gt; 70 &gt; 4 &gt; 3 &gt; 2</text>
+  <text x="734" y="665" class="c">  &gt; 1 &gt; 5 &gt; 0</text>
+  <text x="734" y="690" class="d">exception: a cleanup aborted by</text>
+  <text x="734" y="707" class="d">a 3rd signal is 6, because leftovers</text>
+  <text x="734" y="724" class="d">are what the user must act on</text>
+
+  <!-- section 4: after -->
+  <rect x="20" y="764" width="1360" height="180" rx="12" class="panel"/>
+  <text x="40" y="792" class="sec">4 · After the run</text>
+  <rect x="40" y="808" width="420" height="120" rx="10" class="amber"/>
+  <text x="54" y="832" class="t">Crash left something behind?</text>
+  <text x="54" y="854" class="c">netbench cleanup --stale</text>
+  <text x="54" y="872" class="d">lists netbench-* pin dirs etc. (read-only)</text>
+  <text x="54" y="892" class="c">sudo netbench cleanup --stale --yes</text>
+  <text x="54" y="910" class="d">removes them (verified in a VM, T4.6)</text>
+  <rect x="490" y="808" width="420" height="120" rx="10" class="green"/>
+  <text x="504" y="832" class="t">Files given back to the user</text>
+  <text x="504" y="854" class="d">under sudo, results, logs and --output files</text>
+  <text x="504" y="871" class="d">are chowned to SUDO_UID / SUDO_GID, only</text>
+  <text x="504" y="888" class="d">below a directory the user owned before,</text>
+  <text x="504" y="905" class="d">without following links (T9)</text>
+  <rect x="940" y="808" width="420" height="120" rx="10" class="blue"/>
+  <text x="954" y="832" class="t">Writes are atomic and private</text>
+  <text x="954" y="854" class="d">result JSON: temp file + os.replace in the</text>
+  <text x="954" y="871" class="d">same directory; temp dirs 0700; a workdir</text>
+  <text x="954" y="888" class="d">owned by another user is refused (T8).</text>
+  <text x="954" y="905" class="d">No env vars or tokens in results (T5)</text>
+
+  <rect x="20" y="958" width="1360" height="126" rx="12" fill="#0f172a"/>
+  <text x="40" y="986" font-size="17" font-weight="700" fill="#ffffff">Trust boundaries (SECURITY_MODEL § 2)</text>
+  <g font-size="13" fill="#cbd5e1">
+    <text x="40" y="1014">• Scenario YAML and result JSON are <tspan font-weight="700" fill="#ffffff">untrusted data</tspan>: safe loader, size limits, strict Pydantic, every value escaped in reports and CSV.</text>
+    <text x="40" y="1038">• A BPF object is <tspan font-weight="700" fill="#ffffff">code that runs in the kernel</tspan>: never benchmark untrusted PRs on a persistent runner; prefer an ephemeral VM.</text>
+    <text x="40" y="1062">• <tspan font-weight="700" fill="#ffffff">sudo netbench = root</tspan>: give that right only to someone you would give root. Unit tests never need root.</text>
+  </g>
+</svg>

@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1330" viewBox="0 0 1400 1330" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <style>
+      .h1{font-size:28px;font-weight:700;fill:#0f172a}
+      .sub{font-size:14.5px;fill:#475569}
+      .sec{font-size:17px;font-weight:700;fill:#0f172a}
+      .t{font-size:14px;font-weight:700;fill:#0f172a}
+      .c{font-size:13px;font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;fill:#1e3a8a;font-weight:600}
+      .d{font-size:12.5px;fill:#334155}
+      .s{font-size:11.5px;fill:#64748b}
+      .yes{font-size:11.5px;fill:#475569;font-weight:700}
+      .panel{fill:#ffffff;stroke:#e2e8f0;stroke-width:1.5}
+      .q{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.2}
+      .ln{stroke:#475569;stroke-width:1.6;fill:none}
+      .err{fill:#fee2e2;stroke:#ef4444}
+      .reg{fill:#fecaca;stroke:#b91c1c}
+      .inc{fill:#fef3c7;stroke:#f59e0b}
+      .imp{fill:#dbeafe;stroke:#3b82f6}
+      .pass{fill:#dcfce7;stroke:#22c55e}
+      .chip{stroke-width:1.4}
+    </style>
+  </defs>
+  <rect width="1400" height="1330" fill="#f1f5f9"/>
+
+  <text x="40" y="50" class="h1">How <tspan font-family="JetBrains Mono, DejaVu Sans Mono, monospace" fill="#1e3a8a">netbench compare</tspan> reaches a verdict</text>
+  <text x="40" y="76" class="sub">Per metric, per packet case. Rules are checked in order; the first match wins. Source: BENCHMARK_METHODOLOGY § 4.2 and § 5.</text>
+
+  <!-- formulas -->
+  <rect x="20" y="92" width="1360" height="92" rx="12" class="panel"/>
+  <text x="40" y="118" class="sec">Inputs and numbers</text>
+  <text x="40" y="142" class="d">baseline values <tspan class="c">b</tspan>, current values <tspan class="c">c</tspan> (recomputed from raw values: a stored summary is never trusted), direction, thresholds <tspan class="c">regression_pct</tspan>, <tspan class="c">regression_abs</tspan>, <tspan class="c">improvement_pct</tspan>, <tspan class="c">max_cv_pct</tspan>, <tspan class="c">min_samples</tspan></text>
+  <text x="40" y="166" class="c">Δ = median(c) − median(b)    Δ% = Δ × 100 / |median(b)|    CI = 95 % seeded bootstrap interval of Δ% (loads resampled)</text>
+
+  <!-- compatibility -->
+  <rect x="20" y="198" width="1360" height="118" rx="12" class="panel"/>
+  <text x="40" y="224" class="sec">Step A · Compatibility (once per comparison, before any metric)</text>
+  <g class="d">
+    <text x="40" y="250"><tspan font-weight="700" fill="#b91c1c">blocking</tspan>: schema major (→ refused, exit 2), scenario comparability hash, arch, a primary metric's unit / direction / derived</text>
+    <text x="40" y="272"><tspan font-weight="700" fill="#b45309">strict</tspan>: kernel.release, cpu.model, bpf.jit_enable, virtualization (allowed only with <tspan class="c" font-size="12">--allow-mismatch &lt;field&gt;</tspan>)</text>
+    <text x="40" y="294"><tspan font-weight="700" fill="#475569">warn / info</tspan>: CPU governor, boost, SMT, tools, mitigations … are shown, never block.   Result: <tspan class="c" font-size="12">compatible</tspan> · <tspan class="c" font-size="12">compatible_with_warnings</tspan> · <tspan class="c" font-size="12">incompatible</tspan></text>
+  </g>
+
+  <!-- decision chain -->
+  <rect x="20" y="330" width="1360" height="790" rx="12" class="panel"/>
+  <text x="40" y="358" class="sec">Step B · Rules per metric</text>
+  <text x="560" y="358" class="s">no → next rule (down) · yes → verdict (right)</text>
+
+  <!-- row template: question box x=40..760, chip at x 820 -->
+  <!-- r0 -->
+  <rect x="40" y="374" width="720" height="54" rx="8" class="q"/>
+  <text x="56" y="396" class="t">0 · Did either run fail? <tspan class="d" font-weight="400">(run.status not succeeded)</tspan></text>
+  <text x="56" y="416" class="s">its numbers must not be compared; applies to every row, gating or not</text>
+  <line x1="760" y1="401" x2="818" y2="401" class="ln" marker-end="url(#arr)"/><text x="772" y="394" class="yes">yes</text>
+  <rect x="820" y="384" width="150" height="34" rx="17" class="err chip"/><text x="868" y="406" class="t" fill="#991b1b">error</text>
+
+  <!-- r1 -->
+  <rect x="40" y="444" width="720" height="54" rx="8" class="q"/>
+  <text x="56" y="466" class="t">1 · Metric not available on a side?</text>
+  <text x="56" y="486" class="s">current error / invalid → error; otherwise missing → inconclusive</text>
+  <line x1="760" y1="471" x2="818" y2="471" class="ln" marker-end="url(#arr)"/><text x="772" y="464" class="yes">yes</text>
+  <rect x="820" y="454" width="150" height="34" rx="17" class="err chip"/><text x="868" y="476" class="t" fill="#991b1b">error</text>
+  <text x="982" y="476" class="d">or</text>
+  <rect x="1006" y="454" width="150" height="34" rx="17" class="inc chip"/><text x="1030" y="476" class="t" fill="#92400e">inconclusive</text>
+
+  <!-- r1b -->
+  <rect x="40" y="514" width="720" height="54" rx="8" class="q"/>
+  <text x="56" y="536" class="t">1b · unit, direction or derived changed?</text>
+  <text x="56" y="556" class="s">the numbers now mean something else: no deltas</text>
+  <line x1="760" y1="541" x2="818" y2="541" class="ln" marker-end="url(#arr)"/><text x="772" y="534" class="yes">yes</text>
+  <rect x="820" y="524" width="150" height="34" rx="17" class="err chip"/><text x="868" y="546" class="t" fill="#991b1b">error</text>
+
+  <!-- r2 -->
+  <rect x="40" y="584" width="720" height="54" rx="8" class="q"/>
+  <text x="56" y="606" class="t">2 · Step A said incompatible?</text>
+  <text x="56" y="626" class="s">different scenario, kernel, CPU model … (unless allowed)</text>
+  <line x1="760" y1="611" x2="818" y2="611" class="ln" marker-end="url(#arr)"/><text x="772" y="604" class="yes">yes</text>
+  <rect x="820" y="594" width="150" height="34" rx="17" class="inc chip"/><text x="844" y="616" class="t" fill="#92400e">inconclusive</text>
+
+  <!-- r3 -->
+  <rect x="40" y="654" width="720" height="54" rx="8" class="q"/>
+  <text x="56" y="676" class="t">3 · Fewer values than min_samples on a side?</text>
+  <text x="56" y="696" class="s">too little data to judge</text>
+  <line x1="760" y1="681" x2="818" y2="681" class="ln" marker-end="url(#arr)"/><text x="772" y="674" class="yes">yes</text>
+  <rect x="820" y="664" width="150" height="34" rx="17" class="inc chip"/><text x="844" y="686" class="t" fill="#92400e">inconclusive</text>
+
+  <!-- r4 noise gate, bigger -->
+  <rect x="40" y="724" width="720" height="112" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4"/>
+  <text x="56" y="746" class="t">4 · Too noisy? CV &gt; max_cv_pct on a side</text>
+  <text x="56" y="766" class="d">CV is pooled <tspan font-weight="700">within loads</tspan> (ADR-0012); spread between loads is left to the CI.</text>
+  <text x="56" y="784" class="d"><tspan font-weight="700">Resolution floor</tspan>: not noisy if stdev ≤ the source's step (whole ns from the kernel).</text>
+  <text x="56" y="802" class="d">A side whose values differ but whose CV is null also counts as noisy.</text>
+  <text x="56" y="824" class="s">an all-zero side is not noise: it goes on, so a collapse to 0 is still a regression</text>
+  <line x1="760" y1="780" x2="818" y2="780" class="ln" marker-end="url(#arr)"/><text x="772" y="773" class="yes">yes</text>
+  <rect x="820" y="738" width="540" height="84" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <text x="836" y="760" class="t">4b · Clear despite noise? (since 0.2.1)</text>
+  <text x="836" y="780" class="d">whole CI past the threshold (not only past 0) → the CI already holds the noise</text>
+  <rect x="836" y="790" width="110" height="26" rx="13" class="reg chip"/><text x="854" y="808" class="d" font-weight="700" fill="#7f1d1d">regression</text>
+  <rect x="954" y="790" width="116" height="26" rx="13" class="imp chip"/><text x="968" y="808" class="d" font-weight="700" fill="#1e3a8a">improvement</text>
+  <text x="1082" y="808" class="d">else</text>
+  <rect x="1114" y="790" width="116" height="26" rx="13" class="inc chip"/><text x="1128" y="808" class="d" font-weight="700" fill="#92400e">inconclusive</text>
+
+  <!-- r5 -->
+  <rect x="40" y="852" width="720" height="54" rx="8" class="q"/>
+  <text x="56" y="874" class="t">5 · median(b) = 0, or numbers too extreme?</text>
+  <text x="56" y="894" class="s">relative change undefined</text>
+  <line x1="760" y1="879" x2="818" y2="879" class="ln" marker-end="url(#arr)"/><text x="772" y="872" class="yes">yes</text>
+  <rect x="820" y="862" width="150" height="34" rx="17" class="inc chip"/><text x="844" y="884" class="t" fill="#92400e">inconclusive</text>
+
+  <!-- r6 -->
+  <rect x="40" y="922" width="720" height="62" rx="8" fill="#fef2f2" stroke="#ef4444" stroke-width="1.4"/>
+  <text x="56" y="944" class="t">6 · Worse, |Δ%| ≥ regression_pct and |Δ| ≥ regression_abs?</text>
+  <text x="56" y="964" class="d">CI wholly on the worse side of 0 → regression; otherwise inconclusive</text>
+  <text x="56" y="979" class="s">"exceeds threshold but not distinguishable from noise"</text>
+  <line x1="760" y1="953" x2="818" y2="953" class="ln" marker-end="url(#arr)"/><text x="772" y="946" class="yes">yes</text>
+  <rect x="820" y="936" width="150" height="34" rx="17" class="reg chip"/><text x="852" y="958" class="t" fill="#7f1d1d">regression</text>
+  <text x="982" y="958" class="d">or</text>
+  <rect x="1006" y="936" width="150" height="34" rx="17" class="inc chip"/><text x="1030" y="958" class="t" fill="#92400e">inconclusive</text>
+
+  <!-- r7 -->
+  <rect x="40" y="1000" width="720" height="54" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+  <text x="56" y="1022" class="t">7 · Better, improvement_pct set, |Δ%| ≥ it, CI wholly better side of 0?</text>
+  <text x="56" y="1042" class="s">a scenario without improvement_pct never reports improvement</text>
+  <line x1="760" y1="1027" x2="818" y2="1027" class="ln" marker-end="url(#arr)"/><text x="772" y="1020" class="yes">yes</text>
+  <rect x="820" y="1010" width="150" height="34" rx="17" class="imp chip"/><text x="842" y="1032" class="t" fill="#1e3a8a">improvement</text>
+
+  <!-- r8 -->
+  <rect x="40" y="1070" width="720" height="40" rx="8" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.4"/>
+  <text x="56" y="1095" class="t">8 · Otherwise</text>
+  <line x1="760" y1="1090" x2="818" y2="1090" class="ln" marker-end="url(#arr)"/>
+  <rect x="820" y="1073" width="150" height="34" rx="17" class="pass chip"/><text x="874" y="1095" class="t" fill="#166534">pass</text>
+
+  <!-- down arrows between rows -->
+  <g class="ln">
+    <line x1="400" y1="428" x2="400" y2="442" marker-end="url(#arr)"/>
+    <line x1="400" y1="498" x2="400" y2="512" marker-end="url(#arr)"/>
+    <line x1="400" y1="568" x2="400" y2="582" marker-end="url(#arr)"/>
+    <line x1="400" y1="638" x2="400" y2="652" marker-end="url(#arr)"/>
+    <line x1="400" y1="708" x2="400" y2="722" marker-end="url(#arr)"/>
+    <line x1="400" y1="836" x2="400" y2="850" marker-end="url(#arr)"/>
+    <line x1="400" y1="906" x2="400" y2="920" marker-end="url(#arr)"/>
+    <line x1="400" y1="984" x2="400" y2="998" marker-end="url(#arr)"/>
+    <line x1="400" y1="1054" x2="400" y2="1068" marker-end="url(#arr)"/>
+  </g>
+  <text x="408" y="439" class="s">no</text>
+
+  <!-- side notes -->
+  <rect x="1180" y="864" width="180" height="186" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="1194" y="886" class="t">Which metrics gate?</text>
+  <text x="1194" y="906" class="d">primary (not derived,</text>
+  <text x="1194" y="922" class="d">not informational) on</text>
+  <text x="1194" y="938" class="d">either side, selected</text>
+  <text x="1194" y="954" class="d">by either scenario.</text>
+  <text x="1194" y="978" class="d">Others get <tspan font-weight="700">info</tspan>:</text>
+  <text x="1194" y="994" class="d">deltas only, never</text>
+  <text x="1194" y="1010" class="d">change the verdict.</text>
+  <text x="1194" y="1036" class="s">a file cannot hide a</text>
+  <text x="1194" y="1048" class="s">regression by a flag</text>
+
+  <!-- overall -->
+  <rect x="20" y="1134" width="1360" height="180" rx="12" fill="#0f172a"/>
+  <text x="40" y="1162" font-size="17" font-weight="700" fill="#ffffff">Step C · Overall verdict and exit code</text>
+  <text x="40" y="1188" font-size="13" fill="#cbd5e1">The worst gating metric wins:  error  &gt;  regression  &gt;  inconclusive  &gt;  improvement  &gt;  pass.   No gating metric compared at all → inconclusive (a green check on nothing is never given).</text>
+  <g font-size="13.5" font-weight="700">
+    <rect x="40" y="1206" width="250" height="44" rx="10" fill="#fee2e2"/><text x="56" y="1233" fill="#991b1b">error → exit 4</text>
+    <rect x="306" y="1206" width="250" height="44" rx="10" fill="#fecaca"/><text x="322" y="1233" fill="#7f1d1d">regression → exit 1</text>
+    <rect x="572" y="1206" width="250" height="44" rx="10" fill="#fef3c7"/><text x="588" y="1233" fill="#92400e">inconclusive → exit 5</text>
+    <rect x="838" y="1206" width="250" height="44" rx="10" fill="#dbeafe"/><text x="854" y="1233" fill="#1e3a8a">improvement → exit 0</text>
+    <rect x="1104" y="1206" width="256" height="44" rx="10" fill="#dcfce7"/><text x="1120" y="1233" fill="#166534">pass → exit 0</text>
+  </g>
+  <text x="40" y="1276" font-size="12.5" fill="#cbd5e1"><tspan font-family="JetBrains Mono, DejaVu Sans Mono, monospace" fill="#93c5fd">--allow-inconclusive</tspan> turns a noisy 5 into 0, but not "nothing compared" (incompatible, or no numbers on both sides): that stays 5.</text>
+  <text x="40" y="1298" font-size="12.5" fill="#cbd5e1">Same inputs always give the same verdict: the bootstrap is seeded, and every verdict is pinned byte for byte by tests (T3.6).</text>
+</svg>

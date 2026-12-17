@@ -1,0 +1,300 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1260" viewBox="0 0 1600 1260" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b45309"/>
+    </marker>
+    <style>
+      .h1{font-size:30px;font-weight:700;fill:#0f172a}
+      .sub{font-size:15px;fill:#475569}
+      .sec{font-size:18px;font-weight:700;fill:#0f172a}
+      .t{font-size:14px;font-weight:700;fill:#0f172a}
+      .c{font-size:13px;font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;fill:#1e3a8a;font-weight:600}
+      .d{font-size:12.5px;fill:#334155}
+      .s{font-size:11.5px;fill:#64748b}
+      .w{font-size:12.5px;fill:#ffffff;font-weight:600}
+      .panel{fill:#ffffff;stroke:#e2e8f0;stroke-width:1.5}
+      .box{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.2}
+      .blue{fill:#eff6ff;stroke:#3b82f6;stroke-width:1.4}
+      .green{fill:#f0fdf4;stroke:#22c55e;stroke-width:1.4}
+      .amber{fill:#fffbeb;stroke:#f59e0b;stroke-width:1.4}
+      .violet{fill:#f5f3ff;stroke:#8b5cf6;stroke-width:1.4}
+      .slate{fill:#f1f5f9;stroke:#64748b;stroke-width:1.4}
+      .dash{fill:#ffffff;stroke:#94a3b8;stroke-width:1.2;stroke-dasharray:6 4}
+      .ln{stroke:#475569;stroke-width:1.6;fill:none}
+    </style>
+  </defs>
+
+  <rect width="1600" height="1260" fill="#f1f5f9"/>
+
+  <!-- Header -->
+  <text x="40" y="52" class="h1">NetBench CI: how it works</text>
+  <text x="40" y="80" class="sub">Reproducible XDP/eBPF performance regression testing for Linux. Measures via the kernel's BPF_PROG_TEST_RUN (bpftool), records the environment, compares with a baseline, answers with JSON + exit code.</text>
+
+  <!-- ============ Section 1: user workflow ============ -->
+  <rect x="20" y="100" width="1560" height="250" rx="14" class="panel"/>
+  <text x="40" y="130" class="sec">1 · User / CI workflow</text>
+  <text x="300" y="130" class="s">read-only = no root, changes nothing · root = loads a BPF program</text>
+
+  <!-- 6 steps -->
+  <g>
+    <rect x="40" y="150" width="225" height="110" rx="10" class="green"/>
+    <text x="54" y="174" class="t">① Check the host</text>
+    <text x="54" y="196" class="c">netbench doctor</text>
+    <text x="54" y="218" class="d">kernel, bpftool, bpffs,</text>
+    <text x="54" y="235" class="d">capabilities; says how to fix</text>
+    <text x="54" y="252" class="s">read-only</text>
+
+    <rect x="295" y="150" width="225" height="110" rx="10" class="green"/>
+    <text x="309" y="174" class="t">② Check the scenario</text>
+    <text x="309" y="196" class="c">netbench validate</text>
+    <text x="309" y="218" class="d">YAML or builtin:&lt;name&gt;;</text>
+    <text x="309" y="235" class="d">errors with field paths</text>
+    <text x="309" y="252" class="s">read-only</text>
+
+    <rect x="550" y="150" width="225" height="110" rx="10" class="green"/>
+    <text x="564" y="174" class="t">③ See the plan</text>
+    <text x="564" y="196" class="c">run --dry-run</text>
+    <text x="564" y="218" class="d">every dir, command and</text>
+    <text x="564" y="235" class="d">cleanup, printed first</text>
+    <text x="564" y="252" class="s">read-only</text>
+
+    <rect x="805" y="150" width="225" height="110" rx="10" class="amber"/>
+    <text x="819" y="174" class="t">④ Measure</text>
+    <text x="819" y="196" class="c">sudo netbench run</text>
+    <text x="819" y="218" class="d">5 loads × samples → stats</text>
+    <text x="819" y="235" class="d">→ result JSON in .netbench/</text>
+    <text x="819" y="252" class="s">root (see section 2)</text>
+
+    <rect x="1060" y="150" width="225" height="110" rx="10" class="blue"/>
+    <text x="1074" y="174" class="t">⑤ Keep a baseline</text>
+    <text x="1074" y="196" class="c">baseline save --name main</text>
+    <text x="1074" y="218" class="d">result → baselines/main.json</text>
+    <text x="1074" y="235" class="d">also: baseline list | show</text>
+    <text x="1074" y="252" class="s">read-only for the host</text>
+
+    <rect x="1315" y="150" width="245" height="110" rx="10" class="violet"/>
+    <text x="1329" y="174" class="t">⑥ Compare → verdict</text>
+    <text x="1329" y="196" class="c">compare --baseline main</text>
+    <text x="1329" y="218" class="d">regression / improvement /</text>
+    <text x="1329" y="235" class="d">no change / inconclusive</text>
+    <text x="1329" y="252" class="s">exit code = CI gate (section 4)</text>
+  </g>
+  <line x1="265" y1="205" x2="293" y2="205" class="ln" marker-end="url(#arr)"/>
+  <line x1="520" y1="205" x2="548" y2="205" class="ln" marker-end="url(#arr)"/>
+  <line x1="775" y1="205" x2="803" y2="205" class="ln" marker-end="url(#arr)"/>
+  <line x1="1030" y1="205" x2="1058" y2="205" class="ln" marker-end="url(#arr)"/>
+  <line x1="1285" y1="205" x2="1313" y2="205" class="ln" marker-end="url(#arr)"/>
+
+  <!-- alternative paths -->
+  <rect x="805" y="285" width="480" height="50" rx="10" class="dash"/>
+  <text x="819" y="306" class="c">sudo netbench ab --a old.o --b new.o</text>
+  <text x="819" y="325" class="d">Or one session, two builds interleaved A B B A → comparison</text>
+  <path d="M1285,310 L1440,310 L1440,262" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="40" y="285" width="480" height="50" rx="10" class="dash"/>
+  <text x="54" y="306" class="c">netbench report &lt;file&gt; --format text|markdown|csv</text>
+  <text x="54" y="325" class="d">Render any result, baseline or comparison (e.g. PR comment)</text>
+  <rect x="550" y="285" width="225" height="50" rx="10" class="dash"/>
+  <text x="564" y="306" class="c">cleanup --stale</text>
+  <text x="564" y="325" class="d">lists / removes crash leftovers</text>
+
+  <!-- ============ Section 2: run lifecycle ============ -->
+  <rect x="20" y="365" width="1560" height="275" rx="14" class="panel"/>
+  <text x="40" y="395" class="sec">2 · What one <tspan class="c" font-size="17">netbench run</tspan> does (runner.py)</text>
+  <text x="420" y="395" class="s">validation and planning happen before any side effect · setup → samples → teardown run inside try/finally</text>
+
+  <g>
+    <rect x="40" y="415" width="190" height="125" rx="10" class="green"/>
+    <text x="52" y="438" class="t">Load scenario</text>
+    <text x="52" y="460" class="d">YAML → Pydantic model</text>
+    <text x="52" y="477" class="d">(extra fields forbidden),</text>
+    <text x="52" y="494" class="d">packets built, hashes</text>
+    <text x="52" y="528" class="s">scenario.py, packets.py</text>
+
+    <rect x="250" y="415" width="190" height="125" rx="10" class="green"/>
+    <text x="262" y="438" class="t">Probe + plan</text>
+    <text x="262" y="460" class="d">adapter checks tools,</text>
+    <text x="262" y="477" class="d">builds the RunPlan</text>
+    <text x="262" y="494" class="d" font-weight="700">--dry-run stops here</text>
+    <text x="262" y="528" class="s">adapters/bpf_test_run.py</text>
+
+    <rect x="460" y="415" width="190" height="125" rx="10" class="slate"/>
+    <text x="472" y="438" class="t">Safety check</text>
+    <text x="472" y="460" class="d">CAP_BPF, CAP_PERFMON,</text>
+    <text x="472" y="477" class="d">opt-in flags, plan sanity;</text>
+    <text x="472" y="494" class="d">never calls sudo itself</text>
+    <text x="472" y="528" class="s">safety.py</text>
+
+    <rect x="670" y="415" width="190" height="125" rx="10" class="slate"/>
+    <text x="682" y="438" class="t">Pin CPU + snapshot</text>
+    <text x="682" y="460" class="d">--cpu N affinity;</text>
+    <text x="682" y="477" class="d">kernel, CPU, governor,</text>
+    <text x="682" y="494" class="d">tool versions recorded</text>
+    <text x="682" y="528" class="s">environment.py, fsread.py</text>
+
+    <rect x="880" y="415" width="250" height="125" rx="10" class="amber"/>
+    <text x="892" y="438" class="t">× 5 fresh loads (ADR-0011)</text>
+    <text x="892" y="460" class="d">mkdir /sys/fs/bpf/netbench-&lt;id&gt;</text>
+    <text x="892" y="477" class="d">bpftool prog loadall obj.o</text>
+    <text x="892" y="494" class="d">warm-up, then samples:</text>
+    <text x="892" y="511" class="d">bpftool prog run … repeat N</text>
+    <text x="892" y="528" class="s">→ ns/packet + XDP action check</text>
+
+    <rect x="1150" y="415" width="190" height="125" rx="10" class="slate"/>
+    <text x="1162" y="438" class="t">Cleanup (LIFO)</text>
+    <text x="1162" y="460" class="d">remove only what this run</text>
+    <text x="1162" y="477" class="d">created; idempotent; also</text>
+    <text x="1162" y="494" class="d">on Ctrl-C and SIGTERM</text>
+    <text x="1162" y="528" class="s">resources.py (tracker)</text>
+
+    <rect x="1360" y="415" width="200" height="125" rx="10" class="blue"/>
+    <text x="1372" y="438" class="t">Stats + result</text>
+    <text x="1372" y="460" class="d">median, IQR, CV, seeded</text>
+    <text x="1372" y="477" class="d">bootstrap CI over loads;</text>
+    <text x="1372" y="494" class="d">atomic write of JSON</text>
+    <text x="1372" y="528" class="s">stats.py, results/io.py</text>
+  </g>
+  <line x1="230" y1="477" x2="248" y2="477" class="ln" marker-end="url(#arr)"/>
+  <line x1="440" y1="477" x2="458" y2="477" class="ln" marker-end="url(#arr)"/>
+  <line x1="650" y1="477" x2="668" y2="477" class="ln" marker-end="url(#arr)"/>
+  <line x1="860" y1="477" x2="878" y2="477" class="ln" marker-end="url(#arr)"/>
+  <line x1="1130" y1="477" x2="1148" y2="477" class="ln" marker-end="url(#arr)"/>
+  <line x1="1340" y1="477" x2="1358" y2="477" class="ln" marker-end="url(#arr)"/>
+  <!-- loop arrow over loads box -->
+  <path d="M1110,415 C1110,402 900,402 900,413" fill="none" stroke="#b45309" stroke-width="1.6" marker-end="url(#arrR)"/>
+
+  <rect x="40" y="560" width="1520" height="64" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.2"/>
+  <text x="56" y="586" class="d"><tspan font-weight="700">If anything fails after setup:</tspan> cleanup still runs, and the result is still written with status failed or interrupted. A signal only interrupts inside an adapter call, so it can never skip cleanup.</text>
+  <text x="56" y="608" class="d">Exit code precedence: 130 interrupted &gt; 6 cleanup failed &gt; 70 internal &gt; 4 backend &gt; 3 environment &gt; 2 input &gt; 0.  Under sudo, files written in the user's directories are given back to the user.</text>
+
+  <!-- ============ Section 3: architecture ============ -->
+  <rect x="20" y="655" width="770" height="470" rx="14" class="panel"/>
+  <text x="40" y="685" class="sec">3 · Architecture (layers, top calls down)</text>
+
+  <rect x="40" y="700" width="560" height="40" rx="8" class="box"/>
+  <text x="56" y="725" class="t">User / CI job <tspan class="d" font-weight="400">(GitHub Actions, self-hosted runner, terminal)</tspan></text>
+  <line x1="320" y1="740" x2="320" y2="756" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="40" y="758" width="560" height="52" rx="8" class="blue"/>
+  <text x="56" y="780" class="c">cli.py <tspan class="d" font-family="Inter, Segoe UI, Arial, sans-serif" font-weight="400">argparse · main(argv) -&gt; int</tspan></text>
+  <text x="56" y="799" class="d">thin: parse → call services → render → the only place mapping errors to exit codes</text>
+  <line x1="320" y1="810" x2="320" y2="826" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="40" y="828" width="560" height="112" rx="8" class="violet"/>
+  <text x="56" y="850" class="t">Services (pure Python, testable without root)</text>
+  <g class="d">
+    <text x="56" y="873"><tspan class="c" font-size="12.5">runner</tspan>  run / ab lifecycle</text>
+    <text x="56" y="893"><tspan class="c" font-size="12.5">scenario</tspan>  YAML models, hashes</text>
+    <text x="56" y="913"><tspan class="c" font-size="12.5">safety · resources</tspan>  opt-ins, LIFO</text>
+    <text x="56" y="933"><tspan class="c" font-size="12.5">doctor · environment</tspan>  host facts</text>
+    <text x="330" y="873"><tspan class="c" font-size="12.5">stats</tspan>  median, CV, bootstrap</text>
+    <text x="330" y="893"><tspan class="c" font-size="12.5">compare/</tspan>  compatibility, verdicts</text>
+    <text x="330" y="913"><tspan class="c" font-size="12.5">report/</tspan>  text, Markdown, CSV</text>
+    <text x="330" y="933"><tspan class="c" font-size="12.5">results/ · baselines</tspan>  JSON I/O</text>
+  </g>
+  <line x1="320" y1="940" x2="320" y2="956" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="40" y="958" width="275" height="56" rx="8" class="amber"/>
+  <text x="54" y="980" class="c">adapters/bpf_test_run</text>
+  <text x="54" y="1000" class="d">built: plan, probe, run, parse</text>
+  <rect x="325" y="958" width="275" height="56" rx="8" class="dash"/>
+  <text x="339" y="980" class="c">adapters/lab_veth + lab/</text>
+  <text x="339" y="1000" class="d">M5, in progress: netns, veth, pktgen</text>
+  <line x1="320" y1="1014" x2="320" y2="1030" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="40" y="1032" width="560" height="40" rx="8" class="slate"/>
+  <text x="56" y="1057" class="c">procs.py <tspan class="d" font-family="Inter, Segoe UI, Arial, sans-serif" font-weight="400">the only subprocess entry: arg list, timeout, no shell, minimal env</tspan></text>
+  <line x1="320" y1="1072" x2="320" y2="1084" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="40" y="1086" width="560" height="30" rx="8" fill="#0f172a"/>
+  <text x="56" y="1106" class="w">bpftool · ip · xdp-tools  →  Linux kernel: bpf(), BPF_PROG_TEST_RUN, bpffs, netns</text>
+
+  <!-- data store -->
+  <rect x="620" y="758" width="150" height="182" rx="8" class="green"/>
+  <text x="632" y="780" class="c">.netbench/</text>
+  <text x="632" y="804" class="d">results/</text>
+  <text x="640" y="820" class="s">&lt;scenario&gt;-&lt;ts&gt;.json</text>
+  <text x="632" y="844" class="d">baselines/</text>
+  <text x="640" y="860" class="s">main.json</text>
+  <text x="632" y="884" class="d">runs/&lt;run_id&gt;/</text>
+  <text x="640" y="900" class="s">packets, raw stdout</text>
+  <text x="632" y="928" class="s">no DB, no daemon</text>
+  <rect x="620" y="958" width="150" height="128" rx="8" class="box"/>
+  <text x="632" y="980" class="c">fsread.py</text>
+  <text x="632" y="1002" class="d">reads /proc, /sys</text>
+  <text x="632" y="1020" class="d">with injectable root</text>
+  <text x="632" y="1038" class="s">tests use fake trees;</text>
+  <text x="632" y="1054" class="s">returns Unavailable,</text>
+  <text x="632" y="1072" class="s">never guesses</text>
+
+  <!-- ============ Section 4: compare ============ -->
+  <rect x="810" y="655" width="770" height="470" rx="14" class="panel"/>
+  <text x="830" y="685" class="sec">4 · How <tspan class="c" font-size="17">compare</tspan> decides (compare/)</text>
+
+  <rect x="830" y="700" width="350" height="44" rx="8" class="blue"/>
+  <text x="846" y="727" class="d"><tspan font-weight="700">Inputs:</tspan> baseline JSON + current JSON</text>
+  <line x1="1005" y1="744" x2="1005" y2="760" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="830" y="762" width="350" height="62" rx="8" class="slate"/>
+  <text x="846" y="784" class="t">a. Compatibility first</text>
+  <text x="846" y="803" class="d">same scenario hash? kernel, CPU, tools,</text>
+  <text x="846" y="818" class="d">backend version; severity per field</text>
+  <line x1="1005" y1="824" x2="1005" y2="840" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="830" y="842" width="350" height="62" rx="8" class="amber"/>
+  <text x="846" y="864" class="t">b. Noise gate (ADR-0012)</text>
+  <text x="846" y="883" class="d">spread inside the loads (CV) too high?</text>
+  <text x="846" y="898" class="d">→ inconclusive, unless clearly beyond (4b)</text>
+  <line x1="1005" y1="904" x2="1005" y2="920" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="830" y="922" width="350" height="62" rx="8" class="violet"/>
+  <text x="846" y="944" class="t">c. Delta vs threshold</text>
+  <text x="846" y="963" class="d">seeded bootstrap CI of the median delta;</text>
+  <text x="846" y="978" class="d">whole CI past threshold → regression</text>
+  <line x1="1005" y1="984" x2="1005" y2="1000" class="ln" marker-end="url(#arr)"/>
+
+  <rect x="830" y="1002" width="350" height="54" rx="8" class="box"/>
+  <text x="846" y="1024" class="t">d. Overall verdict</text>
+  <text x="846" y="1043" class="d">error &gt; regression &gt; inconclusive &gt; pass</text>
+
+  <text x="830" y="1085" class="s">Same inputs always give the same verdict (seeded resampling).</text>
+  <text x="830" y="1103" class="s">Verdicts are pinned byte for byte by tests (T3.6).</text>
+
+  <!-- exit code table -->
+  <text x="1210" y="722" class="t">Exit codes (the CI gate)</text>
+  <g font-size="13">
+    <rect x="1210" y="735" width="350" height="34" rx="6" fill="#dcfce7"/>
+    <text x="1224" y="757" class="c" fill="#166534">0</text><text x="1270" y="757" class="d">pass: no regression</text>
+    <rect x="1210" y="773" width="350" height="34" rx="6" fill="#fee2e2"/>
+    <text x="1224" y="795" class="c" fill="#991b1b">1</text><text x="1270" y="795" class="d">regression found → fail the PR</text>
+    <rect x="1210" y="811" width="350" height="34" rx="6" fill="#fef3c7"/>
+    <text x="1224" y="833" class="c" fill="#92400e">5</text><text x="1270" y="833" class="d">inconclusive: too noisy / incompatible</text>
+    <rect x="1210" y="849" width="350" height="34" rx="6" fill="#f1f5f9"/>
+    <text x="1224" y="871" class="c">2</text><text x="1270" y="871" class="d">input error (args, scenario, JSON)</text>
+    <rect x="1210" y="887" width="350" height="34" rx="6" fill="#f1f5f9"/>
+    <text x="1224" y="909" class="c">3</text><text x="1270" y="909" class="d">environment (tool, kernel, privilege)</text>
+    <rect x="1210" y="925" width="350" height="34" rx="6" fill="#f1f5f9"/>
+    <text x="1224" y="947" class="c">4</text><text x="1270" y="947" class="d">backend (bpftool failed, bad output)</text>
+    <rect x="1210" y="963" width="350" height="34" rx="6" fill="#f1f5f9"/>
+    <text x="1224" y="985" class="c">6</text><text x="1270" y="985" class="d">cleanup failed (with a manual hint)</text>
+    <rect x="1210" y="1001" width="350" height="34" rx="6" fill="#f1f5f9"/>
+    <text x="1224" y="1023" class="c">70</text><text x="1270" y="1023" class="d">internal error (crash log path)</text>
+    <rect x="1210" y="1039" width="350" height="34" rx="6" fill="#f1f5f9"/>
+    <text x="1224" y="1061" class="c">130</text><text x="1270" y="1061" class="d">interrupted (Ctrl-C / SIGTERM)</text>
+  </g>
+
+  <!-- ============ Footer: golden rules ============ -->
+  <rect x="20" y="1140" width="1560" height="104" rx="14" fill="#0f172a"/>
+  <text x="40" y="1170" font-size="16" font-weight="700" fill="#ffffff">Design rules</text>
+  <g font-size="13" fill="#cbd5e1">
+    <text x="40" y="1196">• Never fabricate a measurement: missing = status + reason, never 0</text>
+    <text x="40" y="1220">• Never change the host silently: plan first, opt-in, --dry-run</text>
+    <text x="560" y="1196">• No shell strings: every command is an argument list with a timeout</text>
+    <text x="560" y="1220">• Clean up only what this run created (LIFO, safe to run twice)</text>
+    <text x="1080" y="1196">• Canonical, versioned JSON (Pydantic)</text>
+    <text x="1080" y="1220">• No network, no telemetry, no daemon</text>
+  </g>
+</svg>

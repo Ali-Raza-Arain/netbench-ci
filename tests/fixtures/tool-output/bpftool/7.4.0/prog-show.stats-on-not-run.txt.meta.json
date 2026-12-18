@@ -1,0 +1,19 @@
+{
+  "tool_version": "7.4.0",
+  "kernel": "6.8.0-147-generic",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "captured_at": "2026-12-19T17:02:45Z",
+  "argv": [
+    "bpftool",
+    "-j",
+    "prog",
+    "show",
+    "id",
+    "530"
+  ],
+  "wrapped_in": [
+    "sudo"
+  ],
+  "exit_code": 0,
+  "note": "kernel.bpf_stats_enabled=1, program loaded, never run"
+}

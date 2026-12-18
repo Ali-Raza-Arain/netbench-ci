@@ -1,0 +1,21 @@
+{
+  "tool_version": "6.1.0",
+  "kernel": "6.8.0-147-generic",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "captured_at": "2026-12-19T17:02:46Z",
+  "argv": [
+    "ip",
+    "-n",
+    "nbccccccd",
+    "-j",
+    "-s",
+    "link",
+    "show",
+    "dev",
+    "nbccccccb"
+  ],
+  "wrapped_in": [
+    "sudo"
+  ],
+  "exit_code": 0
+}

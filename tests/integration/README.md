@@ -23,6 +23,7 @@ Afterwards check that nothing is left: `sudo ls -A /sys/fs/bpf` shows no `netben
 | `test_run_command_privileged.py` | Under `sudo`, `netbench run` gives the files it wrote back to the user and changes no other owner | 2026-12-05 |
 | `test_stale_privileged.py` | `cleanup --stale` lists stale pins and removes them with `--yes` | 2026-12-05 |
 | `test_lab_topology_privileged.py` | The lab topology: both veth ends only in their namespaces, native XDP on the DUT end, the NAPI kthread pinned and still there after traffic from another CPU; cleanup removes it all and can run twice; a wrong program name still cleans up | 2026-12-14 (VM `nblab`, 4 vCPU, 13 runs) |
+| `test_lab_counters_privileged.py` | The lab counters: a window counts the pings on both veths and in the program, and the program costs less than its NAPI kthread; with BPF stats off only the program cost is missing, with a reason | 2026-12-19 (VM `nblab`, 11 runs) |
 | `test_ab_privileged.py` | `netbench ab`: an A/A run is not a regression; the slow sample is a regression | 2026-12-05 |
 | `test_sudo_outputs_privileged.py` | Under `sudo`, `--log-file`, `compare`/`report --output` and the crash log go to the user; outside the user's tree they stay root's | 2026-12-05 |
 

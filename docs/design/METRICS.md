@@ -48,13 +48,14 @@ Caveats (also in BENCHMARK_METHODOLOGY):
 Measured per sample as deltas over the window: counters are read right before pktgen starts and right after it
 returns. Interface counters of the namespaced veths come from `ip -n <ns> -j -s link show` (the host's
 `/sys/class/net` shows only the host namespace). The DUT veth runs with threaded NAPI, its kthread pinned to
-`dut_cpus` (ADR-0013).
+`dut_cpus` (ADR-0013). The window is the time from the end of the first read to the start of the second, so reading
+the counters is not in it (`lab/counters.py`, T5.2).
 
 | Metric | Unit | Direction | Derived | Method |
 |---|---|---|---|---|
 | `dut_rx_pps` | pps | higher_is_better (max rate) / informational (fixed rate) | no | Δ`rx_packets` of the DUT veth ÷ window. XDP_DROP still counts here, not in `rx_dropped` |
 | `dut_napi_ns_per_packet` | ns | lower_is_better (fixed rate) / informational (max rate) | no | Δ runtime of the DUT veth's NAPI kthread (`/proc/<pid>/schedstat`, first field) ÷ Δ`rx_packets` |
-| `prog_run_ns_per_packet` | ns | lower_is_better (fixed rate) / informational (max rate) | no | Δ`run_time_ns` ÷ Δ`run_cnt` from bpf stats (`bpftool -j prog show`). Needs bpf stats enabled (`--allow-sysctl`). Otherwise `unavailable` |
+| `prog_run_ns_per_packet` | ns | lower_is_better (fixed rate) / informational (max rate) | no | Δ`run_time_ns` ÷ Δ`run_cnt` from bpf stats (`bpftool -j prog show`). Needs bpf stats enabled (`--allow-sysctl`). Otherwise `unavailable`: bpftool keeps printing old totals with stats off, so the sysctl is checked on every read. `invalid` if the attached program's ID changed |
 | `dut_xdp_action_pps` | pps | informational | no | Per-action counters, if the program exposes them via a map. Otherwise `unsupported` |
 | `dut_rx_dropped_pps` | pps | lower_is_better | no | Δ`rx_dropped` ÷ window |
 | `gen_tx_pps` | pps | informational | no | Packets pktgen sent (its result), cross-checked with Δ`tx_packets` of the generator veth |

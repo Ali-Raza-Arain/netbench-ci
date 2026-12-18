@@ -10,6 +10,9 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Internal, not yet reachable from the CLI (lab mode, M5, ADR-0013): the lab topology manager. It creates two
   namespaces and a veth pair with this run's names, attaches the program natively to the DUT end, turns on threaded
   NAPI there and pins its kernel thread to the DUT's CPUs, and cleans up through the run's tracker.
+- Internal, not yet reachable from the CLI (lab mode, M5, ADR-0013): the lab counters. Packet counts of both veth
+  ends, the runtime of the DUT's NAPI kernel thread and the program's BPF stats, as the change over one sample. A
+  counter that cannot be read keeps its reason and is never 0.
 
 ## [0.2.1] - 2026-12-14
 

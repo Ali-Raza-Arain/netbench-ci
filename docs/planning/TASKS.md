@@ -423,8 +423,9 @@ for the owner.
   pinned to `dut_cpus`, new `dut_napi_ns_per_packet`; softirq metrics dropped.
 - [x] **T5.1** Topology manager: netns + veth, owned names ≤ 15 characters, threaded NAPI on the DUT veth with its
   kthread pinned and checked, cleanup (FR-LAB-001, FR-LAB-003).
-- [ ] **T5.2** Collectors: namespaced interface stats (`ip -n <ns> -j -s link show`), NAPI kthread runtime
-  (`/proc/<pid>/schedstat`), bpf stats, optional `/proc/stat` busy time; deltas per window (FR-LAB-002).
+- [x] **T5.2** Collectors (`lab/counters.py`): namespaced interface stats (`ip -n <ns> -j -s link show`), NAPI
+  kthread runtime (`/proc/<pid>/schedstat`), bpf stats; deltas per window (FR-LAB-002). The optional `/proc/stat`
+  busy time was left out: unreliable in the VM (ADR-0013) and not in METRICS.
 - [ ] **T5.3** `lab_veth` adapter: pktgen driver (proc writes in the generator netns, newline-terminated, read
   back; module load/unload owned), CPU separation validation (FR-LAB-003), bpf stats under `--allow-sysctl` with
   restore, `doctor` check for the pktgen module.

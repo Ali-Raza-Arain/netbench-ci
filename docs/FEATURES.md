@@ -45,7 +45,7 @@ that lands the feature.
 | F-31 | CSV export | M4 | Implemented (T4.2) | Never replaces canonical JSON |
 | F-32 | `chown` outputs to `SUDO_UID`/`SUDO_GID` under sudo | M2 | Implemented for `run` and `ab` (T2.9, verified in a VM 2026-12-05); for `--log-file`, `compare`/`ab`/`report --output` and the crash log (2026-12-05; privileged test passed in a VM) | Avoids root-owned files in the user's tree |
 | F-33 | Lab mode: netns/veth topology manager | M5 | Implemented, internal (T5.1; reachable once `lab_veth` lands, T5.3) | Owned, prefixed resources. Threaded NAPI on the DUT veth, kthread pinned to `dut_cpus` |
-| F-34 | Counter collectors (namespaced interface stats, NAPI thread runtime, bpf stats, CPU busy) | M5 | Planned (design: ADR-0013, T5.0) | Delta-based. Softirq counters see nothing under threaded NAPI (ADR-0013) |
+| F-34 | Counter collectors (namespaced interface stats, NAPI thread runtime, bpf stats) | M5 | Implemented, internal (T5.2; reachable once `lab_veth` lands, T5.3) | Delta-based. Softirq counters see nothing under threaded NAPI (ADR-0013) |
 | F-35 | Lab traffic adapter (pktgen; xdp-trafficgen deferred, ADR-0013) + per-program bpf stats | M5 | Planned (design: ADR-0013, T5.0) | Enabling bpf stats changes global state → opt-in + restore |
 | F-36 | Multiple packets per scenario (packet mix) with per-packet metrics | M3 | Implemented (T1.5, T2.8, T3.4, T4.1; pinned in T3.8) | Avoids optimistic single-packet hot-cache numbers |
 | F-37 | Compatibility matrix of tested environments | M6 | Planned | Only tested combinations |

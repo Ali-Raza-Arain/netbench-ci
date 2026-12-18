@@ -277,7 +277,9 @@ Outline per [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md); details la
 5. Optional, only with `--allow-sysctl`: enable `kernel.bpf_stats_enabled`, record the old value,
    register a restore.
 6. Per sample: snapshot counters → `start` pktgen in a child with a timeout → snapshot counters →
-   check the NAPI kthread's affinity and last CPU → compute deltas.
+   check the NAPI kthread's affinity and last CPU → compute deltas. The counters are `LabCounters.snapshot`,
+   `window` and `dut_values` in `lab/counters.py` (done in T5.2); the program's ID comes from the DUT veth's own
+   `ip` output.
 7. Cleanup: deleting the namespaces removes the veths, the XDP attachment and the namespace's pktgen
    devices. Restore sysctls. Unload `pktgen` only if this run loaded it.
 

@@ -19,7 +19,9 @@ from netbench_ci.exit_codes import ExitCode, most_severe
 
 logger = logging.getLogger(__name__)
 
-ResourceKind = Literal["bpffs_pin_dir", "netns", "veth", "sysctl", "tempdir"]
+ResourceKind = Literal["bpffs_pin_dir", "netns", "veth", "sysctl", "kernel_module", "tempdir"]
+_GLOBAL_KINDS = ("sysctl", "kernel_module")
+"""Not named for a run: the caller registers one only if this run changed it."""
 CleanupStatus = Literal["removed", "restored", "already_gone"]
 _DONE_STATUSES: tuple[CleanupStatus, ...] = ("removed", "restored", "already_gone")
 _ABORTED = "cleanup aborted by a third signal"
@@ -103,7 +105,7 @@ class ResourceTracker:
             raise ValueError(f"resource {resource.ident} was registered during cleanup")
         if not resource.manual_hint:
             raise ValueError(f"resource {resource.ident} needs a manual hint")
-        if resource.kind != "sysctl" and not self._owned(resource.ident):
+        if resource.kind not in _GLOBAL_KINDS and not self._owned(resource.ident):
             raise ValueError(
                 f"resource {resource.ident} does not carry this run's prefix "
                 f"({' or '.join(self._prefixes)}), so NetBench may not clean it up"

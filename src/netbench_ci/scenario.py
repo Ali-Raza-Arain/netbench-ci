@@ -27,10 +27,17 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from importlib import resources
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Annotated, Any, Literal, Protocol
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    ValidationError,
+    model_serializer,
+)
 
 from netbench_ci import packets
 from netbench_ci.errors import HostEnvironmentError
@@ -39,9 +46,22 @@ from netbench_ci.issues import DocumentError, Issue, dedupe_sorted, issue_from_p
 MAX_FILE_BYTES = 1024 * 1024
 SCHEMA_VERSION = 1
 ELF_MAGIC = b"\x7fELF"
-REQUIRED_SECTIONS = {"bpf_test_run": ("program", "packets")}
+LAB_BACKEND = "lab_veth"
+REQUIRED_SECTIONS = {
+    "bpf_test_run": ("program", "packets"),
+    LAB_BACKEND: ("program", "lab", "traffic"),
+}
 """Sections a backend needs (SCENARIO_SPEC § 2: "backend-dependent")."""
-PLANNED_KEYS = {"lab", "traffic"}
+UNUSED_SECTIONS = {"bpf_test_run": ("lab", "traffic"), LAB_BACKEND: ("packets",)}
+"""Sections a backend would ignore: refused, so nobody believes they did something."""
+PROG_RUN_METRIC = "prog_run_ns_per_packet"
+"""Selecting it turns BPF run-time stats on (``--allow-sysctl``)."""
+LAB_CASE = "default"
+"""The one case of a lab run (RESULT_SCHEMA § 4)."""
+LAB_PACKET_FIELDS = ("src_port", "dst_port")
+"""``traffic.packet.fields`` pktgen can set. The addresses belong to the lab's own veths."""
+LAB_MIN_SIZE = 60  # the shortest Ethernet frame; pktgen also needs 16 bytes of payload
+TIMEOUT_MARGIN_S = 5.0
 DEFAULT_LOADS = 5
 """``run.loads`` when neither the scenario nor ``--loads`` sets it, capped at ``run.samples``."""
 
@@ -58,6 +78,10 @@ class MetricLike(Protocol):
     def derived(self) -> bool: ...  # noqa: D102
     @property
     def direction(self) -> str: ...  # noqa: D102
+    @property
+    def gates_at(self) -> str | None: ...  # noqa: D102
+    @property
+    def on_request(self) -> bool: ...  # noqa: D102
 
 
 class BackendLike(Protocol):
@@ -106,6 +130,9 @@ class Run(_Strict):
     order: Literal["round_robin", "sequential"] = "round_robin"
 
 
+Cpu = Annotated[int, Field(ge=0, le=8191)]
+
+
 class Threshold(_Strict):
     """One entry of ``thresholds``."""
 
@@ -127,6 +154,32 @@ class Safety(_Strict):
     allow_live_interface: bool = False
 
 
+class Lab(_Strict):
+    """``lab``: where the generator and the DUT run (SCENARIO_SPEC § 5, ADR-0013)."""
+
+    topology: Literal["veth_pair"] = "veth_pair"
+    xdp_mode: Literal["native"] = "native"
+    dut_cpus: list[Cpu] = Field(min_length=1, max_length=64)
+    generator_cpus: list[Cpu] = Field(min_length=1, max_length=1)
+    duration_s: float = Field(10.0, ge=1, le=600)
+
+
+class TrafficPacket(_Strict):
+    """``traffic.packet``: the one packet pktgen repeats."""
+
+    template: Literal["ipv4_udp"] = "ipv4_udp"
+    size: int = Field(packets.MIN_DEFAULT_SIZE, ge=LAB_MIN_SIZE, le=packets.MAX_FRAME)
+    fields: dict[str, Any] = Field(default_factory=dict)  # Any: values checked by packets.validate
+
+
+class Traffic(_Strict):
+    """``traffic``: what the generator sends. ``rate_pps`` null means as fast as it can."""
+
+    generator: Literal["pktgen"] = "pktgen"
+    packet: TrafficPacket = Field(default_factory=TrafficPacket)
+    rate_pps: int | None = Field(None, ge=1_000, le=10_000_000)
+
+
 class Scenario(_Strict):
     """A scenario file as written (SCENARIO_SPEC § 2)."""
 
@@ -136,6 +189,8 @@ class Scenario(_Strict):
     backend: str
     program: Program | None = None
     packets: list[Packet] | None = Field(None, min_length=1, max_length=16)
+    lab: Lab | None = None
+    traffic: Traffic | None = None
     run: Run = Field(default_factory=Run)
     metrics: list[str] | None = Field(None, min_length=1)
     thresholds: dict[str, Threshold] | None = None
@@ -164,11 +219,26 @@ class NormalizedScenario(_Strict):
     backend: str
     program: NormalizedProgram | None
     packets: list[NormalizedPacket]
+    lab: Lab | None = None
+    traffic: Traffic | None = None
     run: Run
     metrics: list[str]
     thresholds: dict[str, Threshold]
     noise: Noise
     safety: Safety
+
+    @model_serializer(mode="wrap")
+    def _only_what_the_backend_uses(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """No lab keys in a micro scenario, so its hashes stay what 0.2 wrote into baselines.
+
+        A lab scenario has no ``run.repeat``: pktgen sends for ``lab.duration_s``.
+        """
+        document: dict[str, Any] = handler(self)
+        if self.lab is None:
+            del document["lab"], document["traffic"]
+        else:
+            del document["run"]["repeat"]
+        return document
 
 
 # --- results and errors -------------------------------------------------------------------------
@@ -482,6 +552,9 @@ def _section_keys(loc: Sequence[int | str]) -> list[str]:
         (): Scenario,
         ("program",): Program,
         ("packets",): Packet,
+        ("lab",): Lab,
+        ("traffic",): Traffic,
+        ("traffic", "packet"): TrafficPacket,
         ("run",): Run,
         ("noise",): Noise,
         ("safety",): Safety,
@@ -507,11 +580,15 @@ def _issue_from_pydantic(error: Mapping[str, Any]) -> Issue:
     issue = issue_from_pydantic(error)
     kind = error["type"]
     if kind == "extra_forbidden":
-        if issue.path in PLANNED_KEYS:
-            hint = "lab mode is planned for M5; v1 scenarios use backend bpf_test_run"
-        else:
-            hint = f"allowed keys: {', '.join(_section_keys(error['loc']))}"
-        return replace(issue, hint=hint)
+        return replace(issue, hint=f"allowed keys: {', '.join(_section_keys(error['loc']))}")
+    if issue.path == "lab.xdp_mode" and error.get("input") == "generic":
+        return replace(
+            issue,
+            hint="in generic mode veth has no NAPI, so the DUT would run on the generator's CPU "
+            "(ADR-0013)",
+        )
+    if issue.path == "lab.generator_cpus" and kind == "too_long":
+        return replace(issue, hint="pktgen sends from one CPU")
     if kind == "string_pattern_mismatch":
         rule = _NAME_RULES.get(re.sub(r"\[\d+\]", "", issue.path))
         return replace(issue, problem=f"{error['input']!r} is not a valid name", hint=rule)
@@ -538,9 +615,24 @@ def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _primary_metrics(info: BackendLike) -> list[str]:
-    """Default ``metrics``: the backend's measured, non-informational metrics."""
-    return [m.name for m in info.metrics if not m.derived and m.direction != "informational"]
+def _is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _primary_metrics(info: BackendLike, rate_pps: object = None) -> list[str]:
+    """Default ``metrics``: what the backend measures without an opt-in and can gate on.
+
+    In lab mode the rate decides: cost at a fixed rate, throughput at max rate (ADR-0013).
+    """
+    mode = "max_rate" if rate_pps is None else "fixed_rate"
+    return [
+        m.name
+        for m in info.metrics
+        if not m.derived
+        and m.direction != "informational"
+        and not m.on_request
+        and m.gates_at in (None, mode)
+    ]
 
 
 def _semantic_issues(
@@ -574,6 +666,13 @@ def _semantic_issues(
                 for section in REQUIRED_SECTIONS.get(backend, ())
                 if section not in doc
             ]
+            issues += [
+                Issue(section, f"not used by backend {backend}", "remove it")
+                for section in UNUSED_SECTIONS.get(backend, ())
+                if section in doc
+            ]
+    if backend == LAB_BACKEND:
+        issues += _lab_issues(doc)
 
     program = doc.get("program")
     if isinstance(program, dict) and isinstance(program.get("object"), str) and program["object"]:
@@ -597,7 +696,10 @@ def _semantic_issues(
 
     if info is not None:
         known = [m.name for m in info.metrics]
-        selected = _primary_metrics(info)
+        traffic = doc.get("traffic")
+        selected = _primary_metrics(
+            info, traffic.get("rate_pps") if isinstance(traffic, dict) else None
+        )
         metrics = doc.get("metrics")
         if isinstance(metrics, list):
             selected = [m for m in metrics if isinstance(m, str) and m in known]
@@ -621,6 +723,73 @@ def _semantic_issues(
                 for key in thresholds
                 if key != "default" and key not in selected
             ]
+    return issues
+
+
+def _lab_issues(doc: Mapping[str, Any]) -> list[Issue]:
+    """What the models cannot see: rules between fields of a lab scenario (SCENARIO_SPEC § 5)."""
+    issues: list[Issue] = []
+    lab = doc.get("lab")
+    lab = lab if isinstance(lab, dict) else {}
+    cpus = {}
+    for key in ("dut_cpus", "generator_cpus"):
+        listed = lab.get(key)
+        cpus[key] = [cpu for cpu in listed if _is_int(cpu)] if isinstance(listed, list) else []
+        if len(set(cpus[key])) != len(cpus[key]):
+            issues.append(Issue(f"lab.{key}", "names a CPU more than once"))
+    shared = sorted(set(cpus["dut_cpus"]) & set(cpus["generator_cpus"]))
+    if shared:
+        issues.append(
+            Issue(
+                "lab.generator_cpus",
+                f"CPU {', '.join(map(str, shared))} is also in lab.dut_cpus",
+                "the generator must not run on the CPUs it measures (FR-LAB-003)",
+            )
+        )
+
+    run = doc.get("run")
+    run = run if isinstance(run, dict) else {}
+    if "repeat" in run:
+        issues.append(
+            Issue("run.repeat", "not used by backend lab_veth", "set lab.duration_s instead")
+        )
+    if run.get("cpu") is not None:
+        issues.append(
+            Issue(
+                "run.cpu",
+                "not used by backend lab_veth",
+                "set lab.dut_cpus and lab.generator_cpus instead",
+            )
+        )
+    duration = lab.get("duration_s", Lab.model_fields["duration_s"].default)
+    timeout = run.get("sample_timeout_s", Run.model_fields["sample_timeout_s"].default)
+    if _is_number(duration) and _is_number(timeout) and timeout < duration + TIMEOUT_MARGIN_S:
+        issues.append(
+            Issue(
+                "run.sample_timeout_s",
+                f"{timeout:g} is too short for lab.duration_s {duration:g}",
+                f"at least {duration + TIMEOUT_MARGIN_S:g}",
+            )
+        )
+
+    traffic = doc.get("traffic")
+    packet = traffic.get("packet") if isinstance(traffic, dict) else None
+    fields = packet.get("fields") if isinstance(packet, dict) else None
+    if isinstance(fields, dict):
+        for name in fields:
+            if name not in LAB_PACKET_FIELDS:
+                issues.append(
+                    Issue(
+                        f"traffic.packet.fields.{name}",
+                        "cannot be set in lab mode",
+                        f"allowed: {', '.join(LAB_PACKET_FIELDS)}",
+                    )
+                )
+        known = {name: fields[name] for name in LAB_PACKET_FIELDS if name in fields}
+        issues += [
+            Issue(f"traffic.packet.{error.field}", error.problem)
+            for error in packets.validate("ipv4_udp", None, known)
+        ]
     return issues
 
 
@@ -749,7 +918,9 @@ def compute_hashes(normalized: NormalizedScenario) -> tuple[str, str]:
 
     ``config_sha256`` covers everything except ``description``. ``comparability_sha256`` covers
     only what must match for two results to be comparable: backend, program name and type,
-    packet names, bytes and expected actions, ``run.repeat`` and ``run.order``. It excludes the
+    packet names, bytes and expected actions, ``run.repeat`` and ``run.order``. In lab mode also
+    the topology, the XDP mode, the rate and whether BPF stats are on, which cost time on every
+    packet; ``run.repeat`` is not used there. It excludes the
     program object (that is what changes between baseline and candidate), thresholds, noise
     settings, sample counts and labels.
     """
@@ -763,6 +934,17 @@ def compute_hashes(normalized: NormalizedScenario) -> tuple[str, str]:
         ],
         "run": {"repeat": normalized.run.repeat, "order": normalized.run.order},
     }
+    if normalized.lab is not None and normalized.traffic is not None:
+        comparable["run"] = {"order": normalized.run.order}
+        comparable["lab"] = {
+            "topology": normalized.lab.topology,
+            "xdp_mode": normalized.lab.xdp_mode,
+            "traffic": {
+                "generator": normalized.traffic.generator,
+                "rate_pps": normalized.traffic.rate_pps,
+            },
+            "bpf_stats": PROG_RUN_METRIC in normalized.metrics,
+        }
     if normalized.program is not None:
         comparable["program"] = {"name": normalized.program.name, "type": normalized.program.type}
     return _sha256(canonical_json(config)), _sha256(canonical_json(comparable))
@@ -773,6 +955,35 @@ def _with_loads(run: Run) -> Run:
     if "loads" in run.model_fields_set:
         return run
     return run.model_copy(update={"loads": min(DEFAULT_LOADS, run.samples)})
+
+
+def _lab_packet(packet: TrafficPacket) -> tuple[NormalizedPacket, bytes]:
+    """The traffic packet as the run's one case, and the frame that stands for it.
+
+    pktgen builds its own frames: the MAC addresses are the veths', and the payload starts with a
+    sequence number and a time. The frame here has everything else the same, so its hash changes
+    exactly when the scenario's packet does.
+    """
+    fields = {
+        **packets.defaults(packet.template),
+        "src_ip": packets.LAB_GEN_IP,
+        "dst_ip": packets.LAB_DUT_IP,
+        "ttl": packets.LAB_TTL,
+        **packet.fields,
+    }
+    data = packets.build(packet.template, packet.size, fields)
+    described = {key: value for key, value in fields.items() if not key.endswith("_mac")}
+    del described["payload_byte"]
+    return (
+        NormalizedPacket(
+            name=LAB_CASE,
+            template=packet.template,
+            size=packet.size,
+            fields=described,
+            sha256=_sha256(data),
+        ),
+        data,
+    )
 
 
 def _normalize(
@@ -809,6 +1020,16 @@ def _normalize(
             )
         )
 
+    traffic = scenario.traffic
+    if traffic is not None:
+        lab_packet, data = _lab_packet(traffic.packet)
+        packet_bytes[LAB_CASE] = data
+        normalized_packets.append(lab_packet)
+        ports = {name: lab_packet.fields[name] for name in LAB_PACKET_FIELDS}
+        traffic = traffic.model_copy(
+            update={"packet": traffic.packet.model_copy(update={"fields": ports})}
+        )
+
     thresholds = {"default": Threshold(), **(scenario.thresholds or {})}
     normalized = NormalizedScenario(
         schema_version=scenario.schema_version,
@@ -817,8 +1038,11 @@ def _normalize(
         backend=scenario.backend,
         program=program,
         packets=normalized_packets,
+        lab=scenario.lab,
+        traffic=traffic,
         run=_with_loads(scenario.run),
-        metrics=scenario.metrics or _primary_metrics(info),
+        metrics=scenario.metrics
+        or _primary_metrics(info, None if traffic is None else traffic.rate_pps),
         thresholds=thresholds,
         noise=scenario.noise,
         safety=scenario.safety,

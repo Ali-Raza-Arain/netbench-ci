@@ -765,11 +765,19 @@ def _validation_text(loaded: "LoadedScenario") -> str:
         for p in n.packets
     )
     lines.append(f"  packets:   {packets}")
+    if n.lab is not None and n.traffic is not None:
+        rate = "max rate" if n.traffic.rate_pps is None else f"{n.traffic.rate_pps} pps"
+        lines.append(
+            f"  lab:       {n.lab.topology}, {n.lab.xdp_mode} XDP, DUT on CPU "
+            f"{','.join(map(str, n.lab.dut_cpus))}, {n.traffic.generator} on CPU "
+            f"{n.lab.generator_cpus[0]}, {rate}, {n.lab.duration_s:g} s per sample"
+        )
+    repeat = "" if n.lab is not None else f"repeat {n.run.repeat}, "
     cpu = f", cpu {n.run.cpu}" if n.run.cpu is not None else ""
     lines.append(
         f"  run:       {n.run.warmup_samples} warm-up + {n.run.samples} samples "
         f"over {n.run.loads} load{'' if n.run.loads == 1 else 's'}, "
-        f"repeat {n.run.repeat}, order {n.run.order}{cpu}"
+        f"{repeat}order {n.run.order}{cpu}"
     )
     lines.append(f"  metrics:   {', '.join(n.metrics)}")
     lines.append(f"  config_sha256:        {loaded.config_sha256}")

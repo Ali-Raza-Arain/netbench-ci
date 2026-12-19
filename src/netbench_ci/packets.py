@@ -44,6 +44,10 @@ TCP_FLAG_BITS = {
     "C": 0x80,
 }
 
+LAB_GEN_IP = "198.18.0.1"  # RFC 2544 benchmarking range: never routed, and alone in its namespace
+LAB_DUT_IP = "198.18.0.2"
+LAB_TTL = 32  # what pktgen sends; it has no setting for it
+
 _MAC = re.compile(r"[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}")
 _IP_DEFAULTS = {4: ("10.0.0.1", "10.0.0.2"), 6: ("fd00::1", "fd00::2")}
 

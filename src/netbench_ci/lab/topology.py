@@ -26,13 +26,14 @@ from typing import Protocol
 from netbench_ci.errors import BackendError, HostEnvironmentError, InputError
 from netbench_ci.fsread import Unavailable, list_dir, read_text
 from netbench_ci.issues import short_and_printable
+from netbench_ci.packets import LAB_DUT_IP, LAB_GEN_IP
 from netbench_ci.procs import ProcessRunner, ProcResult
 from netbench_ci.resources import CleanupStatus, Resource, ResourceTracker, short_prefix
 
 logger = logging.getLogger(__name__)
 
-GEN_ADDR = "198.18.0.1"  # RFC 2544 benchmarking range: never routed, and alone in its namespace
-DUT_ADDR = "198.18.0.2"
+GEN_ADDR = LAB_GEN_IP
+DUT_ADDR = LAB_DUT_IP
 PREFIX_LEN = 30
 COMMAND_TIMEOUT_S = 30.0
 NAPI_WAIT_S = 2.0

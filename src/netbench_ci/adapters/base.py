@@ -22,6 +22,9 @@ if TYPE_CHECKING:
 ValueStatus = Literal["available", "unsupported", "unavailable", "invalid", "error"]
 
 
+RateMode = Literal["fixed_rate", "max_rate"]
+
+
 class Direction(StrEnum):
     """Which way a metric is better."""
 
@@ -45,6 +48,10 @@ class MetricSpec:
     """The smallest step the source can report, in ``unit``; None if it is fine enough to ignore.
 
     A spread below one step is not noise anyone can see (BENCHMARK_METHODOLOGY § 4.2 rule 4)."""
+    gates_at: RateMode | None = None
+    """The traffic rate at which this metric gates; informational at the other one (ADR-0013)."""
+    on_request: bool = False
+    """Never a default of ``metrics``: measuring it needs an opt-in, so a scenario must name it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +125,10 @@ class Adapter(ABC):
     """Base class of every backend. ``info`` is declared on the class."""
 
     info: ClassVar[AdapterInfo]
+
+    def metrics_for(self, scenario: "LoadedScenario") -> tuple[MetricSpec, ...]:
+        """The metrics of a run of ``scenario``. A backend may adapt their direction to it."""
+        return self.info.metrics
 
     @abstractmethod
     def probe(self, ctx_root: Path, procs: ProcessRunner) -> list["CheckResult"]:

@@ -801,7 +801,9 @@ class _Measurement:
         self._phase = "setup"
         normalized = prepared.scenario.normalized
         self._specs = [
-            spec for spec in prepared.adapter.info.metrics if _wanted(spec, normalized.metrics)
+            spec
+            for spec in prepared.adapter.metrics_for(prepared.scenario)
+            if _wanted(spec, normalized.metrics)
         ]
         self.samples: list[Sample] = []
         self.taken: dict[str, list[_Taken]] = {packet.name: [] for packet in normalized.packets}
@@ -1074,7 +1076,9 @@ def _cases_and_warnings(
         taken = measurement.taken[packet.name]
         metrics = [_metric(spec, taken, no_samples) for spec in specs]
         for spec, metric in zip(specs, metrics, strict=True):
-            if metric.summary is not None:
+            # An informational metric never gates, so its spread is nobody's problem: 0 drops per
+            # second is what a healthy lab run shows.
+            if metric.summary is not None and spec.direction != "informational":
                 summary = summarize(cast(list[float], metric.values))
                 warnings += [
                     ResultWarning(

@@ -233,11 +233,15 @@ def window(before: Snapshot, after: Snapshot) -> Window:
     )
 
 
-def dut_values(win: Window) -> tuple[MeasuredValue, ...]:
-    """The DUT's metrics for one window (METRICS § 4). The generator's come from pktgen."""
+def dut_values(win: Window, traffic_ns: int) -> tuple[MeasuredValue, ...]:
+    """The DUT's metrics for one window (METRICS § 4).
+
+    ``traffic_ns`` is how long pktgen sent. The window is longer, since it also holds the start and
+    the end of the process that drives pktgen: dividing by it would give rates that are too low.
+    """
     return (
-        _per_second("dut_rx_pps", win.dut_rx_packets, win.duration_ns),
-        _per_second("dut_rx_dropped_pps", win.dut_rx_dropped, win.duration_ns),
+        _per_second("dut_rx_pps", win.dut_rx_packets, traffic_ns),
+        _per_second("dut_rx_dropped_pps", win.dut_rx_dropped, traffic_ns),
         _per_packet(
             "dut_napi_ns_per_packet",
             win.napi_runtime_ns,

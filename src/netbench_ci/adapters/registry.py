@@ -2,10 +2,12 @@
 
 from netbench_ci.adapters.base import Adapter
 from netbench_ci.adapters.bpf_test_run import BpfTestRunAdapter
+from netbench_ci.adapters.lab_veth import LabVethAdapter
 from netbench_ci.errors import InputError
 
 _REGISTRY: dict[str, type[Adapter]] = {
     BpfTestRunAdapter.info.name: BpfTestRunAdapter,
+    LabVethAdapter.info.name: LabVethAdapter,
 }
 
 

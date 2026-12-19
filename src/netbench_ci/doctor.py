@@ -417,6 +417,26 @@ def _bpf_stats(ctx: CheckContext) -> Finding:
     return Finding("ok", f"enabled (bpf_stats_enabled={value}): adds overhead to every BPF program")
 
 
+def _pktgen(ctx: CheckContext) -> Finding:
+    """The generator of lab mode (ADR-0013). Only looks: a run loads the module itself."""
+    if not isinstance(fsread.list_dir("sys/module/pktgen", ctx.root), Unavailable):
+        return Finding("ok", "loaded")
+    release = fsread.read_text("proc/sys/kernel/osrelease", ctx.root)
+    if isinstance(release, Unavailable):
+        return _cannot_read("the kernel release", release)
+    modules = fsread.read_text(f"lib/modules/{release.strip()}/modules.dep", ctx.root)
+    if isinstance(modules, Unavailable):
+        return _cannot_read("the list of kernel modules", modules)
+    if re.search(r"(?:^|/)pktgen\.ko[.a-z0-9]*:", modules, re.MULTILINE):
+        return Finding("ok", "available; a lab run loads it, and unloads it afterwards")
+    return Finding(
+        "fail",
+        f"this kernel ({release.strip()}) has no pktgen module",
+        "install the kernel's full set of modules (on Ubuntu cloud kernels: "
+        "linux-modules-extra-$(uname -r))",
+    )
+
+
 _BPF_BACKENDS = frozenset({"bpf_test_run", "lab_veth"})
 
 CHECKS: tuple[Check, ...] = (
@@ -429,7 +449,8 @@ CHECKS: tuple[Check, ...] = (
     Check("tools.bpftool", "bpftool installed", _BPF_BACKENDS, _tools_bpftool),
     Check("tools.clang", "clang installed (only to build programs)", frozenset(), _tools_clang),
     Check("tools.ip", "iproute2 installed", frozenset({"lab_veth"}), _tools_ip),
-    Check("tools.xdp_tools", "xdp-tools installed", frozenset({"lab_veth"}), _tools_xdp_tools),
+    Check("tools.xdp_tools", "xdp-tools installed", frozenset(), _tools_xdp_tools),
+    Check("kernel.pktgen", "pktgen available", frozenset({"lab_veth"}), _pktgen),
     Check("tools.ethtool", "ethtool installed", frozenset(), _tools_ethtool),
     Check("cpu.governor", "CPU governor is performance", frozenset(), _cpu_governor),
     Check("cpu.boost", "Turbo/boost state", frozenset(), _cpu_boost),

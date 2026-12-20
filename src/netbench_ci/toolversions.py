@@ -8,6 +8,7 @@ import json
 import logging
 import re
 
+from netbench_ci.errors import HostEnvironmentError
 from netbench_ci.procs import ProcessRunner
 
 logger = logging.getLogger(__name__)
@@ -16,8 +17,16 @@ VERSION_TIMEOUT_S = 5
 
 
 def probe(procs: ProcessRunner, argv: list[str]) -> str | None:
-    """Run a version command; return its stdout, or None if it failed or timed out."""
-    result = procs.run(argv, timeout=VERSION_TIMEOUT_S)
+    """Run a version command; return its stdout, or None if it failed, timed out or cannot start.
+
+    A tool can be on ``PATH`` and still not start, for example one built for another CPU. That must
+    not stop a run that does not need it.
+    """
+    try:
+        result = procs.run(argv, timeout=VERSION_TIMEOUT_S)
+    except HostEnvironmentError as err:
+        logger.debug("version probe %s failed: %s", argv, err.message)
+        return None
     if result.timed_out or result.returncode != 0:
         logger.debug("version probe %s failed: rc=%s", argv, result.returncode)
         return None
@@ -28,7 +37,7 @@ def parse_bpftool_version(output: str) -> tuple[str, str | None] | None:
     """``(version, libbpf_version)`` from ``bpftool -j version`` (JSON or the text form)."""
     try:
         data = json.loads(output)
-    except ValueError:
+    except (ValueError, RecursionError):
         data = None
     if isinstance(data, dict) and isinstance(data.get("version"), str):
         libbpf = data.get("libbpf_version")

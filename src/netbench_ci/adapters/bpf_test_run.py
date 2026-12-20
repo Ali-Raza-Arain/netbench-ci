@@ -82,7 +82,7 @@ def parse_prog_run_json(text: str) -> ProgRun | ProgRunError:
     """
     try:
         document = json.loads(text)
-    except (json.JSONDecodeError, RecursionError) as err:
+    except (ValueError, RecursionError) as err:  # ValueError: also a number with too many digits
         raise UnreadableOutputError("it is not JSON") from err
     if not isinstance(document, dict):
         raise UnreadableOutputError(f"it is a JSON {type(document).__name__}, not an object")
@@ -183,10 +183,7 @@ class BpfTestRunAdapter(Adapter):
 
     def tool_versions(self, procs: ProcessRunner) -> dict[str, str | None]:
         """``bpftool`` and its ``libbpf`` version; ``None`` when they cannot be read."""
-        try:
-            output = toolversions.probe(procs, ["bpftool", "-j", "version"])
-        except HostEnvironmentError:  # bpftool is not installed
-            output = None
+        output = toolversions.probe(procs, ["bpftool", "-j", "version"])
         parsed = toolversions.parse_bpftool_version(output) if output is not None else None
         bpftool, libbpf = parsed if parsed else (None, None)
         return {"bpftool": bpftool, "libbpf": libbpf}
@@ -244,7 +241,7 @@ class BpfTestRunAdapter(Adapter):
         """Write the packets, make the pin dir, load the program and find its pin.
 
         Raises:
-            HostEnvironmentError: exit 3: a file or the pin dir cannot be made.
+            HostEnvironmentError: exit 3: a file or the pin dir cannot be made or read.
             BackendError: exit 4: the program does not load, or its pin is not there.
         """
         name, object_path = self._program(scenario)
@@ -266,7 +263,12 @@ class BpfTestRunAdapter(Adapter):
                 ),
                 hint=f"the whole output is in {saved.with_suffix('.stderr')}",
             )
-        pins = sorted(entry.name for entry in _below(ctx.fs_root, pin_dir).iterdir())
+        try:
+            pins = sorted(entry.name for entry in _below(ctx.fs_root, pin_dir).iterdir())
+        except OSError as err:
+            raise HostEnvironmentError(
+                f"cannot read {pin_dir} after loading: {err.strerror or err}"
+            ) from err
         if name not in pins:
             raise BackendError(
                 short_and_printable(

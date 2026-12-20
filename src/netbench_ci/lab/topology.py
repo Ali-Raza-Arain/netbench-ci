@@ -268,7 +268,7 @@ class VethTopology:
         done = self._ip("-n", ns, "-j", "link", "show", "dev", dev)
         try:
             address = json.loads(done.stdout)[0]["address"]
-        except (ValueError, LookupError, TypeError) as err:
+        except (ValueError, LookupError, TypeError, RecursionError) as err:
             raise BackendError(
                 f"cannot read the MAC address of {dev} from ip: "
                 f"{short_and_printable(done.stdout, _MAX_ERROR)}"

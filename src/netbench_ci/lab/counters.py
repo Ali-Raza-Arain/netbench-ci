@@ -160,7 +160,7 @@ class LabCounters:
             return Unavailable("error", f"{command} failed (exit code {done.returncode}): {detail}")
         try:
             output: object = json.loads(done.stdout)
-        except ValueError:
+        except (ValueError, RecursionError):
             return Unavailable("invalid", f"{command} gave no JSON: {_shown(done.stdout)!r}")
         return output
 
@@ -301,7 +301,7 @@ def _gain(what: str, old: int | Unavailable, new: int | Unavailable) -> int | Un
 
 def _per_second(metric: str, count: int | Unavailable, duration_ns: int) -> MeasuredValue:
     if isinstance(count, Unavailable):
-        return _missing(metric, count)
+        return missing(metric, count)
     return MeasuredValue(metric, count * _NS_PER_S / duration_ns, "available")
 
 
@@ -309,15 +309,16 @@ def _per_packet(
     metric: str, time_ns: int | Unavailable, packets: int | Unavailable, if_none: str
 ) -> MeasuredValue:
     if isinstance(time_ns, Unavailable):
-        return _missing(metric, time_ns)
+        return missing(metric, time_ns)
     if isinstance(packets, Unavailable):
-        return _missing(metric, packets)
+        return missing(metric, packets)
     if packets == 0:
         return MeasuredValue(metric, None, "unavailable", if_none)
     return MeasuredValue(metric, time_ns / packets, "available")
 
 
-def _missing(metric: str, why: Unavailable) -> MeasuredValue:
+def missing(metric: str, why: Unavailable) -> MeasuredValue:
+    """No value, with the reason. A command that failed is an ``error``, never just unavailable."""
     return MeasuredValue(metric, None, _STATUS[why.kind], why.reason)
 
 

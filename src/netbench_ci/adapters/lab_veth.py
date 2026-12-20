@@ -23,7 +23,7 @@ from netbench_ci.adapters.base import (
 from netbench_ci.errors import HostEnvironmentError, InputError, NetbenchError
 from netbench_ci.fsread import Unavailable
 from netbench_ci.lab import bpfstats
-from netbench_ci.lab.counters import LabCounters, Window, dut_values, window
+from netbench_ci.lab.counters import LabCounters, Window, dut_values, missing, window
 from netbench_ci.lab.pktgen import Pktgen, Sent, Stream, load_module, traffic_argv
 from netbench_ci.lab.topology import Topology, TopologyNames, VethTopology
 from netbench_ci.procs import ProcessRunner
@@ -147,15 +147,12 @@ class LabVethAdapter(Adapter):
 
     def tool_versions(self, procs: ProcessRunner) -> dict[str, str | None]:
         """``bpftool`` with its ``libbpf``, and ``iproute2``, which loads the program here."""
-
-        def output(*argv: str) -> str | None:
-            try:
-                return toolversions.probe(procs, list(argv))
-            except HostEnvironmentError:  # not installed
-                return None
-
-        bpftool = toolversions.parse_bpftool_version(output("bpftool", "-j", "version") or "")
-        iproute2 = toolversions.parse_iproute2_version(output("ip", "-V") or "")
+        bpftool = toolversions.parse_bpftool_version(
+            toolversions.probe(procs, ["bpftool", "-j", "version"]) or ""
+        )
+        iproute2 = toolversions.parse_iproute2_version(
+            toolversions.probe(procs, ["ip", "-V"]) or ""
+        )
         return {
             "bpftool": bpftool[0] if bpftool else None,
             "iproute2": iproute2[0] if iproute2 else None,
@@ -290,7 +287,10 @@ class LabVethAdapter(Adapter):
             return failed(f"pktgen failed: {done.stderr.strip() or f'exit {done.returncode}'}")
         try:
             text = state.pktgen.read_device()
-            _save(stdout, text)
+        except NetbenchError as err:
+            return failed(err.message)
+        _save(stdout, text)  # outside: a full disk is the host's failure, not the backend's
+        try:
             sent = state.pktgen.result(text, lab.duration_s)
             state.maker.check_cpus(state.topology)
         except NetbenchError as err:
@@ -312,14 +312,14 @@ def generator_values(win: Window, sent: Sent) -> tuple[MeasuredValue, ...]:
     def per_second(metric: str, count: int) -> MeasuredValue:
         return MeasuredValue(metric, count * _NS_PER_S / sent.duration_ns, "available")
 
-    def missing(metric: str, reason: str) -> MeasuredValue:
+    def unavailable(metric: str, reason: str) -> MeasuredValue:
         return MeasuredValue(metric, None, "unavailable", reason)
 
     seen = win.gen_tx_packets
     if isinstance(seen, Unavailable):
-        sent_rate = missing("gen_tx_pps", seen.reason)
+        sent_rate = missing("gen_tx_pps", seen)
     elif seen < sent.packets * (1 - _CROSS_CHECK):
-        sent_rate = missing(
+        sent_rate = unavailable(
             "gen_tx_pps", f"pktgen counted {sent.packets} packets sent, its veth only {seen}"
         )
     else:
@@ -328,9 +328,9 @@ def generator_values(win: Window, sent: Sent) -> tuple[MeasuredValue, ...]:
     received = win.dut_rx_packets
     ratio = "offered_vs_received_pct"
     if isinstance(received, Unavailable):
-        share = missing(ratio, received.reason)
+        share = missing(ratio, received)
     elif sent.offered == 0:
-        share = missing(ratio, "pktgen offered no packets")
+        share = unavailable(ratio, "pktgen offered no packets")
     else:
         share = MeasuredValue(ratio, received * 100 / sent.offered, "available")
     return sent_rate, per_second("gen_tx_errors_pps", sent.errors), share

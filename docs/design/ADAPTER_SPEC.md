@@ -36,6 +36,8 @@ class MetricSpec:
     derive: Callable[[float], float] | None = None   # computed by the runner, per sample
     resolution: float | None = None    # smallest step the source reports, in unit; recorded in the
                                        # result, used by compare's noise rule (METHODOLOGY § 4.2 rule 4)
+    gates_at: str | None = None        # "fixed_rate" | "max_rate": informational at the other (§ 4)
+    on_request: bool = False           # never a default of `metrics`: measuring it needs an opt-in
 
 
 @dataclass(frozen=True)
@@ -95,6 +97,9 @@ class SampleOutcome:
 
 class Adapter(ABC):
     info: ClassVar[AdapterInfo]
+
+    def metrics_for(self, scenario: "LoadedScenario") -> tuple[MetricSpec, ...]:
+        """The metrics of a run of this scenario; info.metrics unless overridden."""
 
     @abstractmethod
     def probe(self, ctx_root: Path, procs: "ProcessRunner") -> list["CheckResult"]:
@@ -259,9 +264,10 @@ Captured in a VM on 2026-11-03: bpftool 7.4.0, libbpf 1.4, kernel 6.8.0-147, Ubu
 | `duration` not a whole number > 0 | `prog_ns_per_packet` `invalid`. `retval` not 0 to 4: `xdp_action` `invalid`. Run `failed` |
 | `retval` ≠ `expect_action` | check `fail`, run `failed` (exit 4), numbers kept but not comparable |
 
-## 4. `lab_veth` adapter (M5, draft)
+## 4. `lab_veth` adapter
 
-Outline per [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md); details land with T5.1–T5.3.
+Implemented in T5.1–T5.3 (`adapters/lab_veth.py` with the parts in `lab/`), per
+[ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md). Once per load:
 1. Create namespaces `nb<id6>g` and `nb<id6>d`, and a veth pair `nb<id6>a` ↔ `nb<id6>b` (names
    ≤ 15 characters), each registered first.
 2. Bring links up. Assign addresses. Attach the program to the DUT veth in native mode
@@ -271,17 +277,23 @@ Outline per [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md); details la
    threaded until then, and detaching it removes the kthread (T5.1). Writes inside a namespace go through
    `ip netns exec <ns> <python> -I -B -m netbench_ci.lab.nsfile write <path> <value>`, which accepts only the
    lab's own files (`lab/topology.py`, done in T5.1).
-4. Load `pktgen` if it is not loaded (register an unload). In the generator namespace, clear the
-   `kpktgend_<generator_cpus[0]>` thread, wait until it lists no device, `add_device nb<id6>a`, then
-   configure count, size, addresses and `ratep` (fixed rate). Every write ends in a newline and is read back.
-5. Optional, only with `--allow-sysctl`: enable `kernel.bpf_stats_enabled`, record the old value,
-   register a restore.
-6. Per sample: snapshot counters → `start` pktgen in a child with a timeout → snapshot counters →
-   check the NAPI kthread's affinity and last CPU → compute deltas. The counters are `LabCounters.snapshot`,
-   `window` and `dut_values` in `lab/counters.py` (done in T5.2); the program's ID comes from the DUT veth's own
-   `ip` output.
-7. Cleanup: deleting the namespaces removes the veths, the XDP attachment and the namespace's pktgen
-   devices. Restore sysctls. Unload `pktgen` only if this run loaded it.
+4. Give `nb<id6>a` to the generator namespace's `kpktgend_<generator_cpus[0]>` thread and configure packet, addresses
+   and `ratep` (`lab/pktgen.py`), then read all of it back. The namespace is new, so its pktgen has no device to clear.
+5. Only when `metrics` names `prog_run_ns_per_packet`, with `--allow-sysctl`: set `kernel.bpf_stats_enabled` to 1 and
+   register the restore. Left alone if it was on already.
+6. Per sample: snapshot counters (`lab/counters.py`) → `nsfile traffic <duration_s>` in a child with a timeout: it
+   starts pktgen, stops it after that time and waits for it → snapshot counters → read pktgen's result → check the NAPI
+   kthread's affinity and last CPU → compute deltas. The program's ID comes from the DUT veth's own `ip` output. The
+   sample fails if pktgen did not start, stopped early, or missed a fixed rate by more than 2 %.
+7. Cleanup: restore the sysctl, delete the namespaces (which removes the veths, the XDP attachment and the pktgen
+   device), then unload `pktgen` if this run loaded it.
+
+Before step 1 the run loads `pktgen` if `/sys/module/pktgen` is missing, and registers the unload first. In `netbench ab`
+both sides have a lab at once; the first side owns the module and the sysctl, and is cleaned up last.
+
+`metrics_for(scenario)` gives each metric its direction for the scenario's rate: a metric whose
+`MetricSpec.gates_at` is the other rate mode is `informational`. `MetricSpec.on_request` keeps a metric that needs an
+opt-in out of the default `metrics`.
 
 ## 5. Fake adapter (tests)
 

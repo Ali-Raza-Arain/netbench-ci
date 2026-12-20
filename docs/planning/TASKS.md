@@ -426,10 +426,11 @@ for the owner.
 - [x] **T5.2** Collectors (`lab/counters.py`): namespaced interface stats (`ip -n <ns> -j -s link show`), NAPI
   kthread runtime (`/proc/<pid>/schedstat`), bpf stats; deltas per window (FR-LAB-002). The optional `/proc/stat`
   busy time was left out: unreliable in the VM (ADR-0013) and not in METRICS.
-- [ ] **T5.3** `lab_veth` adapter: pktgen driver (proc writes in the generator netns, newline-terminated, read
-  back; module load/unload owned), CPU separation validation (FR-LAB-003), bpf stats under `--allow-sysctl` with
-  restore, `doctor` check for the pktgen module.
-- [ ] **T5.4** Lab scenarios, 🔒 lab tests, docs, METRICS § 4 finalized.
+- [x] **T5.3** `lab_veth` adapter: scenario sections `lab` and `traffic`, pktgen driver (`lab/pktgen.py`: proc writes in
+  the generator netns, read back; module load/unload owned), CPU separation validation (FR-LAB-003), bpf stats under
+  `--allow-sysctl` with restore, `doctor` check `kernel.pktgen`. Done 2026-12-19, `run` and `ab` verified in `nblab`.
+- [ ] **T5.4** Built-in lab scenarios, user docs (README, CI_INTEGRATION), an A/A and sensitivity check of lab mode,
+  and `cleanup --stale` for a `kernel.bpf_stats_enabled` left on by a killed run (SECURITY_MODEL T10).
 
 ## M6 — Hardening → 0.3.0 (outline)
 

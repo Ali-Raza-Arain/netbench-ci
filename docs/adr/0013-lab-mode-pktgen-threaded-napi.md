@@ -82,3 +82,16 @@ sources and how veth behaves. The T5.0 spike (Ubuntu 24.04, kernel 6.8.0-147-gen
   micro benchmarks. Fixed-rate cost metrics are the intended CI gate.
 - Revisit if threaded NAPI behaves differently on other kernels (T6.2 matrix), or if a packaged xdp-trafficgen
   gains a rate option.
+
+## Amendment (2026-12-19, T5.3)
+Found while building the adapter (a VM, kernel 6.8). The first two were chosen
+by the owner in the prompt:
+- `dut_rx_dropped_pps` is informational. It is 0 in a healthy run, and a baseline of 0 gives `inconclusive`
+  (METHODOLOGY § 4.2 rule 5), so as a gate it would leave every comparison open.
+- BPF stats are turned on only when the scenario's `metrics` names `prog_run_ns_per_packet`; it is not a default metric.
+- Rates divide by the time pktgen sent (its `started` and `stopped`), not by the window between the counter reads, which
+  is 0.1–0.3 s longer.
+- `offered_vs_received_pct` is received ÷ (sent + errors). veth refuses a packet its ring cannot take, so loss shows in
+  pktgen's errors and sent always equals received.
+- A sample ends by writing `stop` after `duration_s` (`count 0`), and fails if a fixed rate is missed by more than 2 %.
+- The generator namespace is new, so there is no device to remove before `add_device`.

@@ -13,7 +13,7 @@ through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) and has no packet
 the kernel's `BPF_PROG_TEST_RUN`. Where it has run: Ubuntu 24.04 (kernel 6.8, bpftool 7.4) in a VM and on GitHub-hosted
 runners; the method validation (A/A and sensitivity runs) passed on a GitHub runner
 ([compatibility](docs/engineering/COMPATIBILITY.md)). Other setups are untested.
-Lab mode (veth pairs and network namespaces) is planned, not built.
+Lab mode (veth pairs and network namespaces) is in development and not in a release yet.
 
 ## Requirements
 
@@ -143,7 +143,7 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](docs/en
 
 ## Not yet, and known limits
 
-- Lab mode: veth pairs, network namespaces and traffic generators (planned, M5).
+- Lab mode: veth pairs, network namespaces and the kernel's pktgen (in development for 0.3.0).
 - Support claims beyond the one tested setup above ([compatibility](docs/engineering/COMPATIBILITY.md)).
 - Programs of a few nanoseconds in a VM are often too noisy to judge (CV over 5 %, verdict `inconclusive`): pin the
   CPU with `--cpu`, use `ab`, and prefer a quiet host. [CI integration](docs/engineering/CI_INTEGRATION.md) has a

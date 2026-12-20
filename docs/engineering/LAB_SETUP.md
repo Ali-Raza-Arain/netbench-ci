@@ -23,7 +23,7 @@ sudo apt install -y clang llvm libbpf-dev libelf-dev zlib1g-dev pkg-config make 
                     iproute2 ethtool
 # bpftool (Ubuntu ships it in linux-tools; some releases also have a standalone package)
 sudo apt install -y linux-tools-common linux-tools-$(uname -r) || sudo apt install -y bpftool
-# xdp-tools (needed for lab mode, M5)
+# xdp-tools (optional: only for the manual walkthrough below)
 sudo apt install -y xdp-tools
 ```
 
@@ -77,7 +77,10 @@ sudo rm -rf /sys/fs/bpf/nbmanual
 
 Save the captured files under `tests/fixtures/tool-output/bpftool/<version>/` with a `.meta.json`.
 
-## 5. Manual veth lab walkthrough (what `lab_veth` will automate, M5)
+## 5. Manual veth lab walkthrough
+
+The `lab_veth` backend does this for you, with the kernel's pktgen and the DUT on its own CPUs (SCENARIO_SPEC § 5). By
+hand, with xdp-trafficgen:
 
 ```bash
 P=nbman

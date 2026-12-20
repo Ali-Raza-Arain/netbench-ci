@@ -21,7 +21,7 @@ Status: Draft v1.
 | Distros | Ubuntu 22.04, Ubuntu 24.04 | Debian 12 and Fedora are candidates |
 | bpftool | the version shipped with the tested distros | Parser fixtures per version |
 | clang | ≥ 14 | Only to build the sample programs |
-| xdp-tools | ≥ 1.4 (M5) | Lab mode only. Confirm in the M5 ADR |
+| pktgen (kernel module) | any target kernel | Lab mode only (ADR-0013). Tested on 6.8; xdp-tools are not needed |
 
 ## 3. Result schema compatibility
 

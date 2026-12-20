@@ -78,15 +78,15 @@ noise:
 | `schema_version` | int | yes | — | Must be `1` |
 | `name` | str | yes | — | `^[a-z0-9][a-z0-9._-]{0,63}$` |
 | `description` | str | no | `""` | ≤ 500 characters. Excluded from hashes |
-| `backend` | str | yes | — | A registered adapter name (`bpf_test_run`; later `lab_veth`) |
-| `program` | object | backend-dependent | — | Required for `bpf_test_run` |
-| `packets` | list | backend-dependent | — | 1–16 entries. Names unique |
+| `backend` | str | yes | — | A registered adapter name (`bpf_test_run`, `lab_veth`) |
+| `program` | object | backend-dependent | — | Required for `bpf_test_run` and `lab_veth` |
+| `packets` | list | backend-dependent | — | 1–16 entries. Names unique. Required for `bpf_test_run`, refused for `lab_veth` |
 | `run` | object | no | defaults below | |
-| `metrics` | list[str] | no | all primary metrics of the backend | Each must be declared by the backend |
+| `metrics` | list[str] | no | all primary metrics of the backend (lab mode: § 5) | Each must be declared by the backend |
 | `thresholds` | map | no | `default: {regression_pct: 5.0}` | Keys: `default` or a selected metric name |
 | `noise` | object | no | defaults below | |
 | `safety` | object | no | defaults below | |
-| `lab` | object | lab only | — | M5, see § 5 |
+| `lab`, `traffic` | object | lab only | — | Required for `lab_veth`, refused for `bpf_test_run`. See § 5 |
 
 ### `program`
 
@@ -202,7 +202,7 @@ aliases can build a value of billions of entries, so write repeated values out. 
 create Python objects (`!!python/...`) are refused by the safe loader. Problems with the file as a whole are
 listed without a path, for example `YAML: line 5, column 18: mapping values are not allowed here`.
 
-## 5. Lab mode (M5, draft per [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md))
+## 5. Lab mode (backend `lab_veth`, [ADR-0013](../adr/0013-lab-mode-pktgen-threaded-napi.md))
 
 ```yaml
 schema_version: 1
@@ -216,19 +216,45 @@ lab:
   xdp_mode: native             # native only (ADR-0013); generic is a validation error
   dut_cpus: [2]
   generator_cpus: [4]
-  duration_s: 10               # measurement window per sample
+  duration_s: 10               # traffic per sample
 traffic:
   generator: pktgen            # pktgen only (ADR-0013)
-  packet: { template: ipv4_udp, size: 64 }
-  rate_pps: null               # null = max rate; number = fixed offered load
+  packet: { template: ipv4_udp, size: 64, fields: { dst_port: 9 } }
+  rate_pps: 200000             # fixed offered load; null = as fast as the generator can
 run:
   warmup_samples: 1
-  samples: 5
-metrics: [dut_rx_pps, prog_run_ns_per_packet, dut_napi_ns_per_packet]
+  samples: 10
+metrics: [dut_napi_ns_per_packet, prog_run_ns_per_packet]   # prog_run_… needs --allow-sysctl
 ```
 
-Validation: `dut_cpus` and `generator_cpus` must not overlap (FR-LAB-003). `xdp_mode: generic` is refused:
-veth has no NAPI in generic mode, so the DUT cannot run on its own CPUs (ADR-0013).
+### `lab`
+
+| Field | Type | Req | Default | Rules |
+|---|---|---|---|---|
+| `topology` | str | no | `veth_pair` | `veth_pair` only |
+| `xdp_mode` | str | no | `native` | `native` only: veth has no NAPI in generic mode, so the DUT could not run on its own CPUs |
+| `dut_cpus` | list[int] | yes | — | 1–64 CPUs, each once |
+| `generator_cpus` | list[int] | yes | — | Exactly one CPU (pktgen sends from one), not in `dut_cpus` (FR-LAB-003) |
+| `duration_s` | float | no | `10` | 1–600. `run.sample_timeout_s` must be at least 5 s longer |
+
+### `traffic`
+
+| Field | Type | Req | Default | Rules |
+|---|---|---|---|---|
+| `generator` | str | no | `pktgen` | `pktgen` only |
+| `packet.template` | str | no | `ipv4_udp` | `ipv4_udp` only |
+| `packet.size` | int | no | `64` | 60–1514, without FCS |
+| `packet.fields` | map | no | `src_port: 12345`, `dst_port: 9` | These two only. The addresses are the lab's own veths |
+| `rate_pps` | int or null | no | `null` | 1,000–10,000,000, or null for max rate. A run whose generator misses a fixed rate by more than 2 % fails |
+
+- `run.repeat`, `run.cpu`, `--repeat` and `--cpu` are refused: `lab.duration_s` and the two CPU lists take their place.
+- **What gates** depends on the rate: at a fixed rate the cost per packet, at max rate `dut_rx_pps`
+  ([METRICS § 4](METRICS.md)). Default `metrics`: `dut_napi_ns_per_packet` or `dut_rx_pps`.
+- `prog_run_ns_per_packet` is measured only when `metrics` names it. The run then turns on
+  `kernel.bpf_stats_enabled`, which needs `--allow-sysctl`, and restores it (owner, 2026-12-19).
+- The normalized scenario lists the traffic packet in `packets` as the one case, `default`. Its `sha256` is of a frame
+  built from the template: pktgen's own frames differ from it in the MAC addresses and the payload (a sequence number
+  and a time).
 
 ## 6. Built-in scenarios
 

@@ -7,12 +7,19 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 ## [Unreleased]
 
 ### Added
-- Internal, not yet reachable from the CLI (lab mode, M5, ADR-0013): the lab topology manager. It creates two
-  namespaces and a veth pair with this run's names, attaches the program natively to the DUT end, turns on threaded
-  NAPI there and pins its kernel thread to the DUT's CPUs, and cleans up through the run's tracker.
-- Internal, not yet reachable from the CLI (lab mode, M5, ADR-0013): the lab counters. Packet counts of both veth
-  ends, the runtime of the DUT's NAPI kernel thread and the program's BPF stats, as the change over one sample. A
-  counter that cannot be read keeps its reason and is never 0.
+- Lab mode: backend `lab_veth` for `run`, `ab`, `validate` and `doctor` (ADR-0013). A scenario with `lab` and `traffic`
+  sections measures a program under real packet flow: the kernel's pktgen sends from one network namespace over a veth
+  pair to the program in another, each on its own CPUs, all made by the run and removed after it. At a fixed rate the
+  CPU cost per packet gates (`dut_napi_ns_per_packet`, `prog_run_ns_per_packet`); at max rate, packets per second
+  (`dut_rx_pps`). Needs root.
+- `--allow-sysctl` is now used: naming `prog_run_ns_per_packet` in a lab scenario turns on `kernel.bpf_stats_enabled` for
+  the run, and restores it.
+- `doctor`: check `kernel.pktgen`, required for `lab_veth`.
+
+### Changed
+- `doctor`: `tools.xdp_tools` is optional. Lab mode does not use xdp-tools.
+- `netbench schema scenario` has the new optional sections. Hashes of existing scenarios, the result schema and results of
+  `bpf_test_run` do not change.
 
 ## [0.2.1] - 2026-12-14
 

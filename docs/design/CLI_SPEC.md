@@ -4,8 +4,9 @@ Status: Draft v1. Implemented: `--version` (from package metadata), `python -m n
 bare `netbench` → help and exit 2 (T0.3), the logging options (T0.7), `doctor` (T1.1, T1.2),
 `validate` (T1.6), `schema` (T1.7), `run` (T2.9), `builtin:` scenarios (T2.10; in the wheel since T4.7), `baseline` (T3.2), `compare` (T3.5),
 `report` (T4.1, T4.2), `cleanup --stale` (T4.6) and `ab` (T4.3). `run` and `ab` ran on a real kernel in a VM
-(T2.10, T4.3, 2026-12-05). Every command and option here is implemented. `--allow-live-interface` and
-`--allow-sysctl` are accepted and checked, but no backend plans such an action until lab mode (M5).
+(T2.10, T4.3, 2026-12-05). Every command and option here is implemented. `--allow-sysctl` is
+used by lab mode (T5.3: `kernel.bpf_stats_enabled`). `--allow-live-interface` is accepted and checked, but no backend
+plans such an action yet.
 
 ## 1. Conventions
 
@@ -68,7 +69,8 @@ Checks (ids are stable):
 | `tools.bpftool` | present + version + libbpf version | bpf_test_run, lab_veth |
 | `tools.clang` | present + version (only to build programs) | optional |
 | `tools.ip` | iproute2 present + version | lab_veth |
-| `tools.xdp_tools` | `xdp-loader`/`xdp-bench`/`xdp-trafficgen` present + version | lab_veth |
+| `tools.xdp_tools` | `xdp-loader`/`xdp-bench`/`xdp-trafficgen` present + version (lab mode sends with the kernel's pktgen, ADR-0013) | optional |
+| `kernel.pktgen` | the pktgen module is loaded, or listed in `/lib/modules/<release>/modules.dep` (warn if that cannot be read) | lab_veth |
 | `tools.ethtool` | present | optional |
 | `cpu.governor` | warn if any online CPU is not `performance` | informational |
 | `cpu.boost` | report turbo/boost state | informational |
@@ -101,7 +103,7 @@ How a status is decided (T1.1):
   some backend needs it (FR-DIAG-004).
 - Checks that only make sense on Linux are `skip` on other systems.
 - A check that crashes is reported as `warn` ("check could not run …"), never as a doctor crash.
-- `--backend` accepts the registered backends: `bpf_test_run` now, `lab_veth` from M5. An unknown
+- `--backend` accepts the registered backends: `bpf_test_run` and `lab_veth`. An unknown
   name exits 2 with `error: unknown backend '…'` and the list of names (FR-EXT-003).
 
 - Values that cannot be read (missing permission, I/O error) give `warn` with the reason. A

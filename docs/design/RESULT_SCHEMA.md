@@ -239,9 +239,11 @@ encoded as UTF-8, then SHA-256 in hex.
     "program": {"name": "...", "type": "..."},
     "packets": [{"name": "...", "sha256": "...", "expect_action": "..."}],
     "run": {"repeat": 1000000, "order": "round_robin"},
-    "lab": { "...": "lab-only fields: topology, xdp_mode, traffic (M5)" }
+    "lab": {"topology": "...", "xdp_mode": "...", "traffic": {"generator": "...", "rate_pps": 200000}, "bpf_stats": true}
   }
   ```
+  `lab` is there only for `lab_veth`, and `run` then has no `repeat`. `bpf_stats` says whether the run turns on
+  `kernel.bpf_stats_enabled`, which adds time to every packet. CPU lists and `duration_s` are left out.
   It deliberately **excludes** the program object content and path (that is what changes between
   baseline and candidate), thresholds, noise settings, sample counts and labels. `program` is
   omitted when a scenario has none. A template packet and a file with the same bytes and name are

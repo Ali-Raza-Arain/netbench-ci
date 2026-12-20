@@ -21,12 +21,12 @@ from netbench_ci.adapters.base import (
     SampleOutcome,
 )
 from netbench_ci.errors import HostEnvironmentError, InputError, NetbenchError
-from netbench_ci.fsread import Unavailable, read_int
-from netbench_ci.lab.counters import BPF_STATS_SYSCTL, LabCounters, Window, dut_values, window
+from netbench_ci.fsread import Unavailable
+from netbench_ci.lab import bpfstats
+from netbench_ci.lab.counters import LabCounters, Window, dut_values, window
 from netbench_ci.lab.pktgen import Pktgen, Sent, Stream, load_module, traffic_argv
 from netbench_ci.lab.topology import Topology, TopologyNames, VethTopology
 from netbench_ci.procs import ProcessRunner
-from netbench_ci.resources import CleanupStatus, Resource
 
 if TYPE_CHECKING:
     from netbench_ci.results.models import CheckResult
@@ -34,7 +34,6 @@ if TYPE_CHECKING:
 
 NAME = "lab_veth"
 PROG_RUN = "prog_run_ns_per_packet"
-_STATS_NAME = "kernel.bpf_stats_enabled"
 _STATE = "lab_veth"
 _NS_PER_S = 1_000_000_000
 _CROSS_CHECK = 0.01
@@ -199,7 +198,12 @@ class LabVethAdapter(Adapter):
         ]
         if _wants_bpf_stats(scenario):
             actions.append(
-                change("sysctl", f"{_STATS_NAME}=1 for {PROG_RUN}, then restore", "--allow-sysctl")
+                change(
+                    "sysctl",
+                    f"{bpfstats.SYSCTL_NAME}=1 for {PROG_RUN}, then restore "
+                    f"(marker in {bpfstats.MARKER_DIR} meanwhile)",
+                    "--allow-sysctl",
+                )
             )
         actions += [
             PlannedAction(
@@ -244,7 +248,7 @@ class LabVethAdapter(Adapter):
             )
         )
         if _wants_bpf_stats(scenario):
-            _enable_bpf_stats(ctx)
+            bpfstats.enable(ctx.run_id, ctx.tracker, ctx.fs_root)
         counters = LabCounters(topology, ctx.procs, root=ctx.fs_root)
         ctx.state[_STATE] = _Lab(maker, topology, pktgen, counters)
 
@@ -342,32 +346,6 @@ def _parts(scenario: "LoadedScenario") -> _Parts:
 
 def _wants_bpf_stats(scenario: "LoadedScenario") -> bool:
     return PROG_RUN in scenario.normalized.metrics
-
-
-def _enable_bpf_stats(ctx: RunContext) -> None:
-    """Turn BPF run-time stats on, and register putting the old value back.
-
-    Raises:
-        HostEnvironmentError: the sysctl cannot be read or written.
-    """
-    path = ctx.fs_root / BPF_STATS_SYSCTL.lstrip("/")
-    old = read_int(BPF_STATS_SYSCTL, ctx.fs_root)
-    if isinstance(old, Unavailable):
-        raise HostEnvironmentError(f"cannot turn on BPF run-time stats: {old.reason}")
-    if old != 0:
-        return  # on already, and not this run's to turn off
-
-    def restore() -> CleanupStatus:
-        path.write_text(f"{old}\n", encoding="ascii")
-        return "restored"
-
-    ctx.tracker.register(
-        Resource("sysctl", _STATS_NAME, restore, manual_hint=f"sudo sysctl -w {_STATS_NAME}={old}")
-    )
-    try:
-        path.write_text("1\n", encoding="ascii")
-    except OSError as err:
-        raise HostEnvironmentError(f"cannot set {_STATS_NAME}: {err.strerror or err}") from err
 
 
 def _save(path: Path, text: str) -> None:

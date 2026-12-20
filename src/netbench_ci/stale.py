@@ -1,7 +1,8 @@
 """Find and remove what crashed runs left behind (FR-SAFE-008).
 
 Only names exactly as a run creates them count: ``nb*`` would hit somebody's own ``nb-lab``
-(it removes only what a run created). Listing only reads directories. Only removal changes anything.
+(it removes only what a run created). BPF run-time stats have no name, so a run's marker file counts
+instead. Listing only reads directories. Only removal changes anything.
 """
 
 import os
@@ -13,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from netbench_ci.errors import HostEnvironmentError, NetbenchError
 from netbench_ci.fsread import Unavailable, list_dir, read_text
 from netbench_ci.issues import printable, short_and_printable
+from netbench_ci.lab import bpfstats
 from netbench_ci.procs import ProcessRunner, SubprocessRunner
 from netbench_ci.resources import CleanupOutcome, CleanupStatus, ResourceKind
 
@@ -45,7 +47,7 @@ class Host:
 
 @dataclass(frozen=True, slots=True)
 class StaleResource:
-    """Something with a name only a run would give it."""
+    """Something with a name, or a marker, that only a run would give it."""
 
     kind: ResourceKind
     ident: str
@@ -87,13 +89,15 @@ def find_stale(host: Host) -> Found:
     """Look around. Changes nothing. A directory that does not exist holds nothing."""
     unreadable = []
 
-    def names_in(directory: str) -> list[str]:
-        listed = list_dir(directory, host.root)
+    def readable(listed: list[str] | Unavailable) -> list[str]:
         if not isinstance(listed, Unavailable):
             return listed
         if listed.kind != "missing":
             unreadable.append(printable(listed.reason))
         return []
+
+    def names_in(directory: str) -> list[str]:
+        return readable(list_dir(directory, host.root))
 
     def is_real_dir(name: str) -> bool:
         path = host.root / _PIN_DIRS.lstrip("/") / name
@@ -114,6 +118,9 @@ def find_stale(host: Host) -> Found:
         for name in names_in(_INTERFACES)
         if _VETH.fullmatch(name)
     ]
+    if markers := readable(bpfstats.markers(host.root)):
+        hint = bpfstats.manual_hint(markers)
+        resources.append(StaleResource("sysctl", bpfstats.SYSCTL_NAME, hint))
     return Found(tuple(resources), tuple(unreadable), _runs_in_progress(host))
 
 
@@ -155,6 +162,9 @@ def _remove(resource: StaleResource, host: Host) -> CleanupStatus:
         return _remove_by_command(("ip", "netns", "delete", resource.ident), host)
     if resource.kind == "veth":
         return _remove_by_command(("ip", "link", "delete", resource.ident), host)
+    if resource.kind == "sysctl":
+        markers = bpfstats.markers(host.root)
+        return bpfstats.restore([] if isinstance(markers, Unavailable) else markers, host.root)
     try:
         shutil.rmtree(host.root / resource.ident.lstrip("/"))  # does not follow links
     except FileNotFoundError:
@@ -196,7 +206,12 @@ def render_found(found: Found, *, removing: bool) -> str:
 
 def render_outcomes(outcomes: list[CleanupOutcome]) -> str:
     """What removing did, one line each, ending in a newline."""
-    words = {"removed": "removed", "already_gone": "already gone", "failed": "failed"}
+    words = {
+        "removed": "removed",
+        "restored": "restored",
+        "already_gone": "already gone",
+        "failed": "failed",
+    }
     lines = []
     for outcome in outcomes:
         line = f"{words[outcome.status]:<8} {outcome.id}"

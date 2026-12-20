@@ -137,8 +137,8 @@ def test_render_lists_every_noise_row() -> None:
     summary = {
         "date": "2026-12-05",
         "settings": {"n": 20},
-        "aa": {"verdicts": {"pass": 20}},
-        "sensitivity": {"verdicts": {"regression": 20}},
+        "aa": {"verdicts": {"pass": 20}, "metric_verdicts": {"m": {"pass": 20}}},
+        "sensitivity": {"verdicts": {"regression": 20}, "metric_verdicts": {}},
         "aa_shift_pct": [6.5],
         "aa_shift_signs": {"b_worse": 1},
         "aa_cv_pct": {},
@@ -149,6 +149,7 @@ def test_render_lists_every_noise_row() -> None:
     }
     text = mv.render(summary)
     assert "| s | 1 | None |" in text
+    assert "A/A verdicts per metric: {'m': {'pass': 20}}" in text
     assert text.rstrip().endswith("| x |")
 
 
@@ -188,3 +189,37 @@ def test_with_several_loads_the_spread_inside_them_decides() -> None:
 
     assert row["quiet"]
     assert (row["cv_pct"], row["stdev"]) == (0.0, 0.0)
+
+
+def test_verdicts_are_counted_per_gating_metric() -> None:
+    counts = mv.metric_verdicts([REGRESSION, None, REGRESSION])
+
+    gating = [row for row in REGRESSION["metrics"] if row["gating"]]
+    assert sum(sum(verdicts.values()) for verdicts in counts.values()) == 2 * len(gating)
+    assert set(counts) == {row["name"] for row in gating}
+
+
+def test_lab_mode_brings_its_scenarios_and_flags_and_no_cpu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(mv, "netbench", lambda argv, log: calls.append(list(argv)) or 4)
+    monkeypatch.setattr(mv.os, "geteuid", lambda: 0)
+    fast = tmp_path / "x.o"
+    fast.touch()
+    objects = ["--fast", str(fast), "--slow", str(fast)]
+
+    code = mv.main(["--lab", "--n", "1", "--out", str(tmp_path / "out"), *objects])
+
+    assert code == 2  # nothing was measured
+    assert [call[1] for call in calls[:2]] == ["builtin:lab-xdp-parse-drop"] * 2
+    assert {call[1] for call in calls[2:]} == {f"builtin:{n}" for n in mv.LAB_NOISE_SCENARIOS}
+    for call in calls:
+        assert "--cpu" not in call
+        assert {"--allow-sysctl", "--yes"} <= set(call)
+
+
+@pytest.mark.parametrize("where", [[], ["--lab", "--cpu", "1"]])
+def test_a_run_is_either_pinned_or_in_lab_mode(where: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        mv.main([*where, "--out", "unused"])

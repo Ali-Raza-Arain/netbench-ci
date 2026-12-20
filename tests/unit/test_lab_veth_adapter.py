@@ -195,6 +195,9 @@ def test_a_result_longer_than_the_sample_is_refused(tmp_path: Path, bench: Bench
     scenario = loaded(tmp_path, metrics=COST)
     bench.adapter.setup(scenario, bench.ctx)
     assert bench.sysctl.read_text() == "1\n"
+    assert [p.name for p in (bench.root / "run/netbench").iterdir()] == [
+        f"bpf-stats-{bench.ctx.run_id[:8]}"
+    ]
 
     outcome = bench.adapter.run_sample(scenario, bench.ctx, 0, "measure", "default")
 
@@ -236,6 +239,7 @@ def test_cleanup_undoes_everything_in_reverse(tmp_path: Path, bench: Bench) -> N
         ("kernel_module", "removed"),
     ]
     assert bench.sysctl.read_text() == "0\n"
+    assert not (bench.root / "run/netbench").exists()
 
 
 def test_stats_that_were_on_are_not_turned_off(tmp_path: Path) -> None:
@@ -243,6 +247,7 @@ def test_stats_that_were_on_are_not_turned_off(tmp_path: Path) -> None:
     bench.ctx.procs = bench  # type: ignore[assignment]
     bench.adapter.setup(loaded(tmp_path, metrics=COST), bench.ctx)
 
+    assert not (bench.root / "run/netbench").exists()  # nothing for a later cleanup to turn off
     assert "sysctl" not in {outcome.kind for outcome in bench.ctx.tracker.cleanup_all()}
     assert bench.sysctl.read_text() == "1\n"
 

@@ -1,4 +1,4 @@
-# Covers: FR-LAB-001, FR-LAB-002, FR-LAB-003, FR-SAFE-003, FR-SAFE-005
+# Covers: FR-LAB-001, FR-LAB-002, FR-LAB-003, FR-SAFE-003, FR-SAFE-005, FR-SAFE-008
 """Lab mode end to end on a real kernel, through the CLI (T5.3).
 
 Root only, 2 or more CPUs: use a disposable VM. Loads pktgen, sends traffic between two namespaces
@@ -152,3 +152,32 @@ def test_an_interrupt_during_traffic_cleans_up(tmp_path: Path) -> None:
 
     assert child.wait(timeout=30) == ExitCode.INTERRUPTED
     assert host_state() == before
+
+
+def test_what_a_killed_run_leaves_is_found_and_cleaned(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = host_state()
+    if before[0] or before[2] != "0\n":
+        pytest.skip("cleanup --stale would remove what was here before this test")
+    path = scenario(tmp_path, RATE, ["prog_run_ns_per_packet"], loads=1)
+    argv = [sys.executable, "-m", "netbench_ci", "run", str(path), "--allow-sysctl", "--yes"]
+    child = subprocess.Popen([*argv, "--workdir", str(tmp_path / "work")])  # noqa: S603
+    deadline = time.monotonic() + 20
+    while not list(tmp_path.glob("work/runs/*/samples/*.stdout")):  # the first sample is done
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+
+    child.kill()
+    child.wait(timeout=30)
+    time.sleep(1.5)  # the traffic child of the killed run ends by itself
+
+    assert STATS.read_text() == "1\n"
+    assert cli.main(["cleanup", "--stale"]) == ExitCode.OK
+    assert "kernel.bpf_stats_enabled" in capsys.readouterr().out
+    assert cli.main(["cleanup", "--stale", "--yes"]) == ExitCode.OK
+    namespaces, _, stats = host_state()  # pktgen stays loaded: nobody knows whose it is
+    assert (namespaces, stats) == ([], "0\n")
+    assert not Path("/run/netbench").exists()
+    if not before[1]:
+        subprocess.run(["modprobe", "-r", "pktgen"], check=True, timeout=30)  # noqa: S607

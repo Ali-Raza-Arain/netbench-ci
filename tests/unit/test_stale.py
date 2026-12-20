@@ -15,6 +15,8 @@ from netbench_ci.exit_codes import ExitCode
 PIN = "netbench-1a2b3c4d"
 NETNS = "nb1a2b3cg"
 VETH = "nb1a2b3ca"
+MARKER = "bpf-stats-1a2b3c4d"
+STATS = "kernel.bpf_stats_enabled"
 OWN_PID = 4242
 
 
@@ -51,6 +53,20 @@ def add_veth(root: Path, name: str = VETH) -> None:
 def add_process(root: Path, pid: int, *argv: str) -> None:
     (root / "proc" / str(pid)).mkdir()
     (root / "proc" / str(pid) / "cmdline").write_bytes("\0".join(argv).encode() + b"\0")
+
+
+def add_stats_marker(root: Path, name: str = MARKER, *, stats: str = "1\n") -> Path:
+    directory = root / "run/netbench"
+    directory.mkdir(exist_ok=True)
+    (directory / name).touch()
+    return set_stats(root, stats)
+
+
+def set_stats(root: Path, value: str) -> Path:
+    sysctl = root / "proc/sys/kernel/bpf_stats_enabled"
+    sysctl.parent.mkdir(parents=True, exist_ok=True)
+    sysctl.write_text(value, encoding="ascii")
+    return sysctl
 
 
 def fill(root: Path) -> None:
@@ -490,3 +506,85 @@ def test_a_tool_that_is_missing_is_a_failed_removal(
     use_host(monkeypatch, host_of(tree, procs=procs))
 
     assert cli.main(["cleanup", "--stale", "--yes"]) == ExitCode.CLEANUP_FAILED
+
+
+# --- BPF run-time stats, known by the marker a run leaves -----------------------------------------
+
+
+def test_stats_a_killed_run_left_on_are_listed_and_turned_off(
+    tree: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sysctl = add_stats_marker(tree)
+    use_host(monkeypatch, host_of(tree))
+
+    assert cli.main(["cleanup", "--stale"]) == ExitCode.OK
+    assert f"sysctl        {STATS}" in capsys.readouterr().out
+    assert sysctl.read_text() == "1\n"  # listing changes nothing
+
+    assert cli.main(["cleanup", "--stale", "--yes"]) == ExitCode.OK
+    assert f"restored {STATS}" in capsys.readouterr().out
+    assert sysctl.read_text() == "0\n"
+    assert not (tree / "run/netbench").exists()
+
+
+@pytest.mark.parametrize("name", [None, "bpf-stats-1A2B3C4D", "bpf-stats-1a2b3c4d.bak", "other"])
+def test_stats_without_a_runs_marker_are_somebody_elses(tree: Path, name: str | None) -> None:
+    set_stats(tree, "1\n")
+    if name is not None:
+        add_stats_marker(tree, name)
+
+    assert stale.find_stale(host_of(tree)).resources == ()
+
+
+def test_only_the_markers_of_runs_are_removed(
+    tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    add_stats_marker(tree)
+    add_stats_marker(tree, "bpf-stats-00000000")
+    sysctl = add_stats_marker(tree, "other")
+    use_host(monkeypatch, host_of(tree))
+
+    assert cli.main(["cleanup", "--stale", "--yes"]) == ExitCode.OK
+
+    assert "Stale resources: 1" in capsys.readouterr().out  # one sysctl, whoever turned it on
+    assert [p.name for p in (tree / "run/netbench").iterdir()] == ["other"]
+    assert sysctl.read_text() == "0\n"
+
+
+def test_stats_that_are_off_again_only_lose_their_marker(
+    tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    add_stats_marker(tree, stats="0\n")
+    use_host(monkeypatch, host_of(tree))
+
+    assert cli.main(["cleanup", "--stale", "--yes"]) == ExitCode.OK
+
+    assert f"already gone {STATS}" in capsys.readouterr().out
+    assert not (tree / "run/netbench").exists()
+
+
+def test_stats_that_cannot_be_turned_off_keep_their_marker(
+    tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sysctl = add_stats_marker(tree)
+    sysctl.unlink()
+    sysctl.mkdir()  # cannot be written, even by root
+    use_host(monkeypatch, host_of(tree))
+
+    assert cli.main(["cleanup", "--stale", "--yes"]) == ExitCode.CLEANUP_FAILED
+
+    assert (
+        f"sudo sysctl -w {STATS}=0 && sudo rm -f /run/netbench/{MARKER}" in capsys.readouterr().err
+    )
+    assert (tree / "run/netbench" / MARKER).exists()
+
+
+def test_the_stats_of_a_run_in_progress_are_left_on(
+    tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sysctl = add_stats_marker(tree)
+    add_process(tree, 77, "netbench", "run", "lab.yaml")
+    use_host(monkeypatch, host_of(tree))
+
+    assert cli.main(["cleanup", "--stale", "--yes"]) == ExitCode.ENVIRONMENT
+    assert sysctl.read_text() == "1\n"

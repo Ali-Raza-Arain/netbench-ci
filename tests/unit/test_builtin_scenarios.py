@@ -17,7 +17,9 @@ import pytest
 
 import netbench_ci
 from netbench_ci import cli, scenario
+from netbench_ci.adapters.base import Direction
 from netbench_ci.adapters.bpf_test_run import BpfTestRunAdapter
+from netbench_ci.adapters.lab_veth import LabVethAdapter
 from netbench_ci.errors import HostEnvironmentError
 from netbench_ci.exit_codes import ExitCode
 from netbench_ci.scenario import (
@@ -33,10 +35,12 @@ from netbench_ci.scenario import (
 )
 
 REPO = Path(__file__).parents[2]
-NAMES = ["micro-xdp-drop", "micro-xdp-parse-drop", "micro-xdp-pass"]
-LISTED = "available: micro-xdp-drop, micro-xdp-parse-drop, micro-xdp-pass"
+MICRO = ["micro-xdp-drop", "micro-xdp-parse-drop", "micro-xdp-pass"]
+LAB = ["lab-xdp-drop", "lab-xdp-parse-drop", "lab-xdp-parse-drop-max"]
+NAMES = [*LAB, *MICRO]
+LISTED = f"available: {', '.join(NAMES)}"
 STAND_IN = REPO / "tests/fixtures/scenarios/objects/xdp_dummy.bpf.o"
-BACKENDS = {"bpf_test_run": BpfTestRunAdapter.info}
+BACKENDS = {"bpf_test_run": BpfTestRunAdapter.info, "lab_veth": LabVethAdapter.info}
 
 
 def make_root(path: Path) -> Path:
@@ -306,8 +310,7 @@ def test_a_shipped_scenario_is_valid_and_portable(root: Path, name: str) -> None
     assert loaded.source == f"builtin:{name}"
     assert loaded.builtin_root == root
     assert loaded.warnings == ()
-    # A CPU number may not exist on every host: users pin with --cpu.
-    assert n.run.cpu is None
+    assert n.run.cpu is None  # it may not exist on every host: users pin with --cpu
     assert n.program is not None
     assert n.program.object == f"../bpf/build/{n.program.name}.bpf.o"
     assert loaded.object_path == (root / "bpf/build" / f"{n.program.name}.bpf.o").resolve()
@@ -331,7 +334,7 @@ def expected_action(program: str, template: str, fields: dict[str, object]) -> s
     return "XDP_DROP" if is_udp and fields["dst_port"] == DROP_PORT else "XDP_PASS"
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", MICRO)
 def test_every_packet_expects_what_the_program_does(root: Path, name: str) -> None:
     # A wrong expect_action is exit 4 at run time; the VM run (T2.10) proves the real objects.
     loaded = load_builtin(name, root)
@@ -353,6 +356,31 @@ def test_parse_drop_has_a_packet_for_each_decision(root: Path) -> None:
     }
 
     assert actions == {"XDP_DROP", "XDP_PASS"}
+
+
+@pytest.mark.parametrize(
+    ("name", "rate", "gating"),
+    [
+        ("lab-xdp-drop", 200_000, {"dut_napi_ns_per_packet"}),
+        ("lab-xdp-parse-drop", 200_000, {"dut_napi_ns_per_packet", "prog_run_ns_per_packet"}),
+        ("lab-xdp-parse-drop-max", None, {"dut_rx_pps"}),
+    ],
+)
+def test_a_lab_scenario_gates_on_what_its_rate_can_show(
+    root: Path, name: str, rate: int | None, gating: set[str]
+) -> None:
+    loaded = load_builtin(name, root)
+    n = loaded.normalized
+    assert n.lab is not None
+    assert n.traffic is not None
+
+    assert n.backend == "lab_veth"
+    assert (n.lab.generator_cpus, n.lab.dut_cpus) == ([1], [2])  # CPU 0 is left to the system
+    assert n.traffic.rate_pps == rate
+    assert n.traffic.packet.fields["dst_port"] == DROP_PORT  # so that every program drops it
+    directions = {m.name: m.direction for m in LabVethAdapter().metrics_for(loaded)}
+    assert set(n.metrics) == gating
+    assert Direction.INFORMATIONAL not in {directions[metric] for metric in gating}
 
 
 # --- through the command line -------------------------------------------------------------------

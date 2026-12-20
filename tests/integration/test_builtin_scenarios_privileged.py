@@ -29,7 +29,8 @@ from netbench_ci.exit_codes import ExitCode
 REPO = Path(__file__).parents[2]
 BUILD = REPO / "bpf" / "build"
 BPFFS = Path("/sys/fs/bpf")
-NAMES = sorted(path.stem for path in (REPO / "scenarios").glob("*.yaml"))
+NAMES = sorted(path.stem for path in (REPO / "scenarios").glob("micro-*.yaml"))
+LAB = sorted(path.stem for path in (REPO / "scenarios").glob("lab-*.yaml"))
 SHORT = ["--warmup", "1", "--samples", "3", "--repeat", "100000"]
 
 pytestmark = [
@@ -161,3 +162,22 @@ def test_sigint_mid_run_is_exit_130_and_leaves_nothing(tmp_path: Path) -> None:
     assert "xdp_parse_drop" not in loaded_xdp_programs()
     (saved,) = (tmp_path / "work" / "results").glob("*.json")
     assert json.loads(saved.read_text(encoding="utf-8"))["run"]["status"] == "interrupted"
+
+
+@pytest.mark.skipif(
+    not {1, 2} <= os.sched_getaffinity(0), reason="the built-in lab scenarios use CPUs 1 and 2"
+)
+@pytest.mark.parametrize("name", LAB)
+def test_a_lab_scenario_runs_as_shipped(tmp_path: Path, root: Path, name: str) -> None:
+    output = tmp_path / "result.json"
+    argv = ["run", f"builtin:{name}", "--samples", "2", "--loads", "1", "--allow-sysctl", "--yes"]
+
+    code = cli.main([*argv, "--workdir", str(tmp_path / "work"), "--output", str(output)])
+
+    document = json.loads(output.read_text(encoding="utf-8"))
+    assert code == ExitCode.OK, document["run"]
+    assert document["scenario"]["file"] == f"builtin:{name}"
+    (case,) = document["cases"]
+    gating = {m["name"]: m["status"] for m in case["metrics"] if m["direction"] != "informational"}
+    assert gating == dict.fromkeys(document["scenario"]["normalized"]["metrics"], "available")
+    assert document["cleanup"]["status"] == "ok"

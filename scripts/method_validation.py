@@ -12,6 +12,10 @@ checkout where ``make -C bpf`` has been run::
 
     sudo .venv/bin/python scripts/method_validation.py --cpu 1 --out validation
 
+With ``--lab`` the same three parts run in lab mode (T5.4): the built-in lab scenarios, whose CPUs
+are in the files, so there is no ``--cpu``. It loads pktgen, creates network namespaces and turns
+``kernel.bpf_stats_enabled`` on (``--allow-sysctl``): use a disposable VM.
+
 Everything goes to ``--out``: every comparison and result, each command's stderr, ``summary.json``
 and ``summary.md`` (with a row for COMPATIBILITY.md). Exit 0 when every acceptance criterion is
 met, 1 when one is not, 2 when the script cannot start or a run did not produce its document.
@@ -39,6 +43,8 @@ SCENARIO = "builtin:micro-xdp-parse-drop"
 FAST = BUILD / "xdp_parse_drop.bpf.o"
 SLOW = BUILD / "xdp_parse_drop_slow.bpf.o"
 NOISE_SCENARIOS = ("micro-xdp-pass", "micro-xdp-drop", "micro-xdp-parse-drop")
+LAB_SCENARIO = "builtin:lab-xdp-parse-drop"
+LAB_NOISE_SCENARIOS = ("lab-xdp-drop", "lab-xdp-parse-drop", "lab-xdp-parse-drop-max")
 SENSITIVITY_SHARE = 0.95  # METHODOLOGY § 10: at least 19 of 20
 TIMEOUT_S = 1800
 
@@ -62,6 +68,15 @@ def gating_rows(comparison: Document) -> list[Document]:
 def tally(comparisons: Iterable[Document | None]) -> Counter[str]:
     """Overall verdicts. A run that left no comparison counts as ``missing``."""
     return Counter("missing" if doc is None else str(doc["verdict"]) for doc in comparisons)
+
+
+def metric_verdicts(comparisons: Iterable[Document | None]) -> dict[str, dict[str, int]]:
+    """How often each gating metric got each verdict, over every case and comparison."""
+    counts: dict[str, Counter[str]] = {}
+    for doc in comparisons:
+        for row in gating_rows(doc or {}):
+            counts.setdefault(str(row["name"]), Counter())[str(row["verdict"])] += 1
+    return {name: dict(verdicts) for name, verdicts in counts.items()}
 
 
 def cv_values(comparisons: Iterable[Document | None]) -> list[float]:
@@ -241,7 +256,8 @@ def run_all(args: argparse.Namespace) -> int:
     for sub in ("ab", "noise", "logs"):
         (out / sub).mkdir(parents=True, exist_ok=True)
     work = ["--workdir", str(out / "work")]
-    common = ["--cpu", str(args.cpu), *work]
+    mode = ["--allow-sysctl", "--yes"] if args.lab else ["--cpu", str(args.cpu)]
+    common = [*mode, *work]
 
     found: dict[str, list[Document | None]] = {"aa": [], "sens": []}
     codes: dict[str, list[int]] = {"aa": [], "sens": []}
@@ -263,7 +279,7 @@ def run_all(args: argparse.Namespace) -> int:
 
     noise: list[dict[str, Any]] = []
     environment: Document | None = None
-    for scenario in NOISE_SCENARIOS:
+    for scenario in LAB_NOISE_SCENARIOS if args.lab else NOISE_SCENARIOS:
         for attempt in (1, 2):
             target = out / "noise" / f"{scenario}-{attempt}.json"
             code = netbench(
@@ -292,8 +308,16 @@ def run_all(args: argparse.Namespace) -> int:
             "max_cv_pct": args.max_cv,
             "python": platform.python_version(),
         },
-        "aa": {"verdicts": dict(aa), "exit_codes": codes["aa"]},
-        "sensitivity": {"verdicts": dict(sens), "exit_codes": codes["sens"]},
+        "aa": {
+            "verdicts": dict(aa),
+            "metric_verdicts": metric_verdicts(found["aa"]),
+            "exit_codes": codes["aa"],
+        },
+        "sensitivity": {
+            "verdicts": dict(sens),
+            "metric_verdicts": metric_verdicts(found["sens"]),
+            "exit_codes": codes["sens"],
+        },
         "aa_shift_pct": shifts,
         "aa_shift_signs": shift_signs(shifts),
         "aa_cv_pct": distribution(cv_values(found["aa"])),
@@ -320,6 +344,8 @@ def render(summary: Mapping[str, Any]) -> str:
         "",
         f"- A/A verdicts (n={n}): {summary['aa']['verdicts']}",
         f"- Sensitivity verdicts (n={n}): {summary['sensitivity']['verdicts']}",
+        f"- A/A verdicts per metric: {summary['aa']['metric_verdicts']}",
+        f"- Sensitivity verdicts per metric: {summary['sensitivity']['metric_verdicts']}",
         f"- A/A shift of B vs A, % worse (per comparison): {summary['aa_shift_pct']}",
         f"- A/A shift signs: {summary['aa_shift_signs']}",
         f"- A/A CV % (both sides, every case): {summary['aa_cv_pct']}",
@@ -342,15 +368,20 @@ def render(summary: Mapping[str, Any]) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     """Check the arguments and the host, then run everything (see the module docstring)."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--cpu", type=int, required=True, help="CPU to pin every run to")
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--cpu", type=int, help="CPU to pin every run to")
+    where.add_argument("--lab", action="store_true", help="validate lab mode (lab_veth)")
     parser.add_argument("--out", type=Path, required=True, help="directory for every output")
     parser.add_argument("--n", type=int, default=20, help="comparisons per test (default 20)")
     parser.add_argument("--pairs", type=int, default=10, help="ab --pairs (default 10)")
     parser.add_argument("--max-cv", type=float, default=5.0, help="noise check CV limit, %%")
-    parser.add_argument("--scenario", default=SCENARIO)
+    parser.add_argument(
+        "--scenario", help=f"for A/A and sensitivity (default {SCENARIO}, or {LAB_SCENARIO})"
+    )
     parser.add_argument("--fast", type=Path, default=FAST, help="object for A/A and side A")
     parser.add_argument("--slow", type=Path, default=SLOW, help="object for side B")
     args = parser.parse_args(argv)
+    args.scenario = args.scenario or (LAB_SCENARIO if args.lab else SCENARIO)
     if os.geteuid() != 0:
         print("method_validation: run as root (it loads BPF programs); use a VM", file=sys.stderr)
         return 2

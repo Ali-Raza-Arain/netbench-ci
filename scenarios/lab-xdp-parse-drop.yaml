@@ -1,0 +1,44 @@
+# Built-in lab scenario: netbench run builtin:lab-xdp-parse-drop (SCENARIO_SPEC § 6).
+# Needs --allow-sysctl: prog_run_ns_per_packet turns kernel.bpf_stats_enabled on for the run.
+# Use a disposable VM or a dedicated host with CPUs 0 to 2 online: CPU 1 sends, CPU 2 runs the
+# program, CPU 0 is left to the system. For other CPUs, copy this file.
+schema_version: 1
+name: lab-xdp-parse-drop
+description: Parse Ethernet/IPv4/UDP and drop UDP to port 9, at 200 kpps.
+backend: lab_veth
+
+program:
+  object: ../bpf/build/xdp_parse_drop.bpf.o   # relative to this file
+  name: xdp_parse_drop
+  type: xdp
+
+lab:
+  generator_cpus: [1]
+  dut_cpus: [2]
+  duration_s: 2
+
+traffic:
+  packet:
+    template: ipv4_udp
+    size: 64
+    fields:
+      dst_port: 9
+  rate_pps: 200000
+
+run:
+  warmup_samples: 1
+  samples: 10
+  sample_timeout_s: 30
+
+metrics:
+  - dut_napi_ns_per_packet
+  - prog_run_ns_per_packet   # the program alone; the NAPI cost includes it
+
+thresholds:
+  default:
+    regression_pct: 5.0
+    improvement_pct: 5.0
+
+noise:
+  max_cv_pct: 5.0
+  min_samples: 5

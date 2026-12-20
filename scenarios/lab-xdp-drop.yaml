@@ -1,0 +1,42 @@
+# Built-in lab scenario: netbench run builtin:lab-xdp-drop (SCENARIO_SPEC § 6).
+# Use a disposable VM or a dedicated host with CPUs 0 to 2 online: CPU 1 sends, CPU 2 runs the
+# program, CPU 0 is left to the system. For other CPUs, copy this file.
+schema_version: 1
+name: lab-xdp-drop
+description: Drop every packet at 200 kpps. What the receive path costs around a program that does nothing.
+backend: lab_veth
+
+program:
+  object: ../bpf/build/xdp_drop.bpf.o   # relative to this file
+  name: xdp_drop
+  type: xdp
+
+lab:
+  generator_cpus: [1]
+  dut_cpus: [2]
+  duration_s: 2
+
+traffic:
+  packet:
+    template: ipv4_udp
+    size: 64
+    fields:
+      dst_port: 9
+  rate_pps: 200000
+
+run:
+  warmup_samples: 1
+  samples: 10
+  sample_timeout_s: 30
+
+metrics:
+  - dut_napi_ns_per_packet
+
+thresholds:
+  default:
+    regression_pct: 5.0
+    improvement_pct: 5.0
+
+noise:
+  max_cv_pct: 5.0
+  min_samples: 5

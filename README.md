@@ -5,7 +5,8 @@
 NetBench CI runs repeatable benchmarks of XDP programs, records how and where each run happened,
 compares a result with a baseline using explicit thresholds and noise checks, and returns
 CI-friendly output: canonical JSON and documented exit codes. It is an orchestrator: it measures
-through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) and has no packet generator of its own.
+through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) or, in lab mode, the kernel's pktgen, and has no packet
+generator of its own.
 
 ## Status
 
@@ -13,7 +14,8 @@ through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) and has no packet
 the kernel's `BPF_PROG_TEST_RUN`. Where it has run: Ubuntu 24.04 (kernel 6.8, bpftool 7.4) in a VM and on GitHub-hosted
 runners; the method validation (A/A and sensitivity runs) passed on a GitHub runner
 ([compatibility](docs/engineering/COMPATIBILITY.md)). Other setups are untested.
-Lab mode (veth pairs and network namespaces) is in development and not in a release yet.
+[Lab mode](#lab-mode-real-packet-flow) (real packet flow over a veth pair) is in this repository, not in a release yet:
+it comes with 0.3.0.
 
 ## Requirements
 
@@ -75,7 +77,7 @@ Under `sudo`, the files NetBench writes in your own directories are given back t
 Results go to `.netbench/` unless `--output` says otherwise; `--workdir DIR` moves that directory.
 
 Built-in scenarios: `micro-xdp-pass`, `micro-xdp-drop`, `micro-xdp-parse-drop`. They do not pin
-a CPU, so pass `--cpu N` yourself.
+a CPU, so pass `--cpu N` yourself. Lab mode has its own, below.
 
 ## Benchmark your own program
 
@@ -100,6 +102,37 @@ packets:
 netbench validate my-filter.yaml
 sudo .venv/bin/netbench run my-filter.yaml --cpu 1
 ```
+
+## Lab mode: real packet flow
+
+*Not in a release yet (0.3.0). Until then: a source checkout, see [Development](#development).*
+
+`BPF_PROG_TEST_RUN` measures the program alone. Lab mode (backend `lab_veth`) runs it where packets arrive: the kernel's
+pktgen sends from one network namespace over a veth pair to the program in another, each on its own CPU.
+
+```bash
+netbench doctor --backend lab_veth                       # read-only: is this host ready?
+netbench run builtin:lab-xdp-drop --dry-run              # the plan: everything it would create
+sudo .venv/bin/netbench run builtin:lab-xdp-drop
+sudo .venv/bin/netbench run builtin:lab-xdp-parse-drop --allow-sysctl
+```
+
+| Built-in | Traffic | Judged on |
+|---|---|---|
+| `lab-xdp-drop` | 200,000 packets/s | CPU time of the whole receive path per packet (`dut_napi_ns_per_packet`) |
+| `lab-xdp-parse-drop` | 200,000 packets/s | the same, and the program alone (`prog_run_ns_per_packet`) |
+| `lab-xdp-parse-drop-max` | as fast as pktgen can send | packets received per second (`dut_rx_pps`) |
+
+- **Use a disposable VM or a dedicated host.** A run loads the `pktgen` module and creates two namespaces and a veth pair;
+  with `--allow-sysctl` it also turns `kernel.bpf_stats_enabled` on. It undoes all of it after each load. It never
+  touches your own interfaces.
+- The built-ins send from CPU 1 and run the program on CPU 2, so they need at least 3 CPUs. For other CPUs, copy the file and change
+  `lab.generator_cpus` and `lab.dut_cpus`; `--cpu` is not for lab mode.
+- **The program is a small part of the receive path.** In our test VM the receive path took about 950 ns per packet and the
+  sample program 23 ns of it, so a program twice as slow moves the first number by only a few percent. To judge a change in your program, use
+  `prog_run_ns_per_packet`.
+- `run`, `baseline`, `compare`, `ab` and `report` work as above. Your own lab scenario:
+  [scenario format § 5](docs/design/SCENARIO_SPEC.md).
 
 ## Exit codes
 
@@ -143,7 +176,7 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](docs/en
 
 ## Not yet, and known limits
 
-- Lab mode: veth pairs, network namespaces and the kernel's pktgen (in development for 0.3.0).
+- Lab mode in a release (0.3.0). It measures a veth pair, not a network card: native XDP, one IPv4 UDP flow.
 - Support claims beyond the one tested setup above ([compatibility](docs/engineering/COMPATIBILITY.md)).
 - Programs of a few nanoseconds in a VM are often too noisy to judge (CV over 5 %, verdict `inconclusive`): pin the
   CPU with `--cpu`, use `ab`, and prefer a quiet host. [CI integration](docs/engineering/CI_INTEGRATION.md) has a

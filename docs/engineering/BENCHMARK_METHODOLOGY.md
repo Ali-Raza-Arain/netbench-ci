@@ -310,6 +310,7 @@ test 2 without the method being wrong (2026-12-06 VM row).
 `scripts/method_validation.py` runs 1 and 2 with `netbench ab` (the two tests alternate in ABBA blocks), plus a
 two-run noise check of each built-in scenario, and writes a summary with the COMPATIBILITY.md row. Run it as root
 in a VM or on a dedicated host: `sudo .venv/bin/python scripts/method_validation.py --cpu N --out DIR`.
+`--lab` instead of `--cpu N` does the same for lab mode, with the built-in lab scenarios (T5.4).
 Limit: the slow sample costs about ten times the fast one, so test 2 shows that a large regression is found,
 not how small a change can be (T6.5). The summary also gives each A/A comparison's shift (how much worse B is,
 in %) and how often B came out worse: always worse points to load order, a random sign with a steady size to an

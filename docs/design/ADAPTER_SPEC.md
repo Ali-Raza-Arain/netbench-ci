@@ -280,7 +280,8 @@ Implemented in T5.1–T5.3 (`adapters/lab_veth.py` with the parts in `lab/`), pe
 4. Give `nb<id6>a` to the generator namespace's `kpktgend_<generator_cpus[0]>` thread and configure packet, addresses
    and `ratep` (`lab/pktgen.py`), then read all of it back. The namespace is new, so its pktgen has no device to clear.
 5. Only when `metrics` names `prog_run_ns_per_packet`, with `--allow-sysctl`: set `kernel.bpf_stats_enabled` to 1 and
-   register the restore. Left alone if it was on already.
+   register the restore. A marker file in `/run/netbench`, there as long as the stats are on, lets `cleanup --stale` undo
+   it after a SIGKILL (`lab/bpfstats.py`). Left alone if it was on already.
 6. Per sample: snapshot counters (`lab/counters.py`) → `nsfile traffic <duration_s>` in a child with a timeout: it
    starts pktgen, stops it after that time and waits for it → snapshot counters → read pktgen's result → check the NAPI
    kthread's affinity and last CPU → compute deltas. The program's ID comes from the DUT veth's own `ip` output. The

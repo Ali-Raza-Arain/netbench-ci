@@ -430,6 +430,7 @@ Only names exactly as a run creates them count, since a wider match could hit so
 | Pin dir | `/sys/fs/bpf` (a real directory, not a link) | `netbench-` + 8 hex |
 | Network namespace | `/run/netns` | `nb` + 6 hex + `g` or `d` |
 | Veth | `/sys/class/net` | `nb` + 6 hex + `a` or `b` |
+| BPF run-time stats (`sysctl`) | `/run/netbench` | a marker file, `bpf-stats-` + 8 hex |
 
 ```
 Stale resources: 3
@@ -442,6 +443,12 @@ With nothing found it prints `No stale resources found.` (or `… found in what 
 Exit: 0 nothing left, or all removed · 2 no `--stale` · 3 not root with `--yes`, a run in progress with `--yes`, or a place
 that could not be read · 6 a removal failed, with the command to do it by hand; the others are still attempted.
 
+- **BPF run-time stats have no name**, so the value 1 does not say who set it. A run that turns `kernel.bpf_stats_enabled`
+  on first leaves a marker file in `/run/netbench`, and removes it when it restores the value. Only a run killed with
+  SIGKILL leaves one. With a marker, `--yes` sets the sysctl back to 0 (a run marks only what it changed from 0) and removes
+  the marker; without one the stats are somebody else's and are not listed. A reboot clears both (T5.4).
+- **The `pktgen` module is not listed.** A killed lab run can leave it loaded. It does nothing by itself, and nothing says
+  who loaded it: `sudo modprobe -r pktgen`.
 - **Unreadable is not empty.** A normal user usually cannot read `/sys/fs/bpf`: that is exit 3, and it never says nothing was found.
 - **A live run is not stale.** With a `netbench run` or `ab` in `/proc`, the list says so and `--yes` refuses. A PID namespace or
   `hidepid` can hide a run from this check.

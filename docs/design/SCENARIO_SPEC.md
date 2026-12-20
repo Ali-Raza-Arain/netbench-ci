@@ -301,9 +301,20 @@ sudo netbench run builtin:micro-xdp-pass
    `program.object_sha256` identify exactly what ran.
 6. **Everything else is unchanged.** Validation, normalization, hashes, CLI overrides and safety
    rules apply exactly as for a scenario file.
-7. **No `run.cpu`.** The built-in files do not pin a CPU: a CPU number may not exist on every
+7. **CPUs.** The micro files do not set `run.cpu`: a CPU number may not exist on every
    host. Pass `--cpu N` for stable numbers ([METHODOLOGY § 2](../engineering/BENCHMARK_METHODOLOGY.md#2-sources-of-noise-and-how-netbench-handles-them)).
 
+   Lab scenarios must name theirs: `generator_cpus: [1]`, `dut_cpus: [2]`, so they need CPUs 1 and 2, and
+   CPU 0 is left to the system (owner, 2026-12-19). For other CPUs, copy the file and change the two lists.
+
 The built-in scenarios are `micro-xdp-pass`, `micro-xdp-drop` and `micro-xdp-parse-drop` (the
-§ 1 example without `run.cpu`). In a source checkout, `builtin:<name>` works after `make -C bpf`,
+§ 1 example without `run.cpu`), and for lab mode (§ 5):
+
+| Name | Traffic | Gates on | Needs |
+|---|---|---|---|
+| `lab-xdp-drop` | 200 kpps | `dut_napi_ns_per_packet` | — |
+| `lab-xdp-parse-drop` | 200 kpps | `dut_napi_ns_per_packet`, `prog_run_ns_per_packet` | `--allow-sysctl` |
+| `lab-xdp-parse-drop-max` | max rate | `dut_rx_pps` | — |
+
+In a source checkout, `builtin:<name>` works after `make -C bpf`,
 as do the files themselves: `netbench validate scenarios/micro-xdp-pass.yaml`.

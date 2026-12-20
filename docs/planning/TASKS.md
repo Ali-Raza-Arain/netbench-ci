@@ -429,8 +429,9 @@ for the owner.
 - [x] **T5.3** `lab_veth` adapter: scenario sections `lab` and `traffic`, pktgen driver (`lab/pktgen.py`: proc writes in
   the generator netns, read back; module load/unload owned), CPU separation validation (FR-LAB-003), bpf stats under
   `--allow-sysctl` with restore, `doctor` check `kernel.pktgen`. Done 2026-12-19, `run` and `ab` verified in `nblab`.
-- [ ] **T5.4** Built-in lab scenarios, user docs (README, CI_INTEGRATION), an A/A and sensitivity check of lab mode,
+- [x] **T5.4** Built-in lab scenarios, user docs (README, CI_INTEGRATION), an A/A and sensitivity check of lab mode,
   and `cleanup --stale` for a `kernel.bpf_stats_enabled` left on by a killed run (SECURITY_MODEL T10).
+  Done 2026-12-19 in `nblab`: A/A 0 of 20, sensitivity 20 of 20, on a busy laptop (14 of 20 A/A `inconclusive`).
 
 ## M6 — Hardening → 0.3.0 (outline)
 

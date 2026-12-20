@@ -45,6 +45,22 @@ Fill in only from real runs. Copy the row template.
 | 2026-12-06 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (2 vCPU) | KVM VM (Multipass) on a laptop, run pinned to CPU 1, qemu on P-cores | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 16 of 20 (**not met**) | `scripts/method_validation.py` |
 | 2026-12-14 | Ubuntu 24.04 | 7.0.0-1018-aws | Intel Xeon 6975P-C (2 logical) | GitHub-hosted runner `ubuntu-24.04` (AWS VM), **reference host**, run pinned to CPU 1 | 3.12 | 7.7.0 / 1.7 | 0 of 20 | 20 of 20 | `method-validation.yml` |
 
+Lab mode (backend `lab_veth`, `method_validation.py --lab`, unreleased):
+
+| Date | Distro | Kernel | CPU | Host type | Python | bpftool / libbpf | A/A FP (n=20) | Sensitivity (n=20) | By |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-19 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (4 vCPU) | KVM VM (Multipass) on a laptop in use, generator on CPU 1, DUT on CPU 2 | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 20 of 20 | `scripts/method_validation.py --lab` |
+
+Notes on the 2026-12-19 lab row:
+- Scenario `lab-xdp-parse-drop`. All four criteria met, but **A/A gave only 6 `pass` and 14 `inconclusive`**: the laptop was in
+  use and 77.5 % of the A/A sides had a CV over 5 % (median 9.3 %). This shows that noise does not become a false
+  regression (one A/A pair differed by 20 % and was `inconclusive`). It does not show that lab mode usually reaches a verdict.
+- All 20 sensitivity verdicts come from `prog_run_ns_per_packet`. `dut_napi_ns_per_packet` alone was a regression in 4 of 20.
+- Two-run noise check: all 8 rows quiet (CV ≤ 3.4 %), at about half the speed of the same scenarios an hour earlier
+  (program 47 ns against 23 ns). The laptop was on battery when checked right after the run, the likely
+  cause. Results of two sessions on such a host are not comparable: use `ab`.
+- No run on the reference host: it has 2 CPUs, and the built-in lab scenarios need 3.
+
 Notes on the 2026-12-06 GitHub row, the reference host (BENCHMARK_METHODOLOGY § 10):
 - Run #5 of `method-validation` (commit `8d1bcff`), the method of 0.2.0 (ADR-0011, ADR-0012). A/A: 20 pass, no
   regression, no improvement; shift of B −2.1..+2.2 %, 16 of 20 exactly 0. CV median 1.3 % (A/A), 1.0 %

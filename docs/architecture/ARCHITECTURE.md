@@ -69,7 +69,8 @@ netbench-ci/
 │   │   ├── topology.py           # netns + veth, native XDP on the DUT veth, threaded NAPI pinned (T5.1)
 │   │   ├── nsfile.py             # writes one allowlisted file inside a netns (run via ip netns exec)
 │   │   ├── counters.py           # T5.2: namespaced link stats, NAPI runtime, bpf stats (deltas)
-│   │   └── pktgen.py             # T5.3: pktgen driver
+│   │   ├── pktgen.py             # T5.3: pktgen driver
+│   │   └── bpfstats.py           # T5.4: bpf stats on and off, with a marker for cleanup --stale
 │   ├── results/
 │   │   ├── models.py             # Result, BaselineEnvelope, Comparison, DoctorReport, ValidationReport, Environment
 │   │   └── io.py                 # atomic save, load+validate, version handling, default result path
@@ -94,7 +95,10 @@ netbench-ci/
 ├── scenarios/                    # built-in scenarios, packaged as netbench_ci/_builtin/scenarios/
 │   ├── micro-xdp-pass.yaml
 │   ├── micro-xdp-drop.yaml
-│   └── micro-xdp-parse-drop.yaml
+│   ├── micro-xdp-parse-drop.yaml
+│   ├── lab-xdp-drop.yaml         # lab mode: cost per packet at a fixed rate
+│   ├── lab-xdp-parse-drop.yaml   # … and of the program alone (--allow-sysctl)
+│   └── lab-xdp-parse-drop-max.yaml  # lab mode: packets per second at max rate
 ├── tests/
 │   ├── unit/
 │   ├── integration/              # @pytest.mark.privileged / @pytest.mark.lab

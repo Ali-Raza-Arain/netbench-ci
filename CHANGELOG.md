@@ -15,6 +15,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - `--allow-sysctl` is now used: naming `prog_run_ns_per_packet` in a lab scenario turns on `kernel.bpf_stats_enabled` for
   the run, and restores it.
 - `doctor`: check `kernel.pktgen`, required for `lab_veth`.
+- Built-in lab scenarios `lab-xdp-drop`, `lab-xdp-parse-drop` (needs `--allow-sysctl`) and `lab-xdp-parse-drop-max`. They
+  use CPUs 1 and 2.
+- `cleanup --stale` finds `kernel.bpf_stats_enabled` left on by a killed run, through the marker file the run keeps in
+  `/run/netbench`, and turns it off with `--yes`.
 
 ### Changed
 - `doctor`: `tools.xdp_tools` is optional. Lab mode does not use xdp-tools.

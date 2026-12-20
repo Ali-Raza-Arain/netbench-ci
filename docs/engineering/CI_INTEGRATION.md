@@ -150,6 +150,34 @@ job, and `netbench compare` them. `netbench ab` ran on a real kernel in a VM (T4
 a comment-only change was `inconclusive` (exit 5, CV over 5 % on 5–6 ns programs), the ~10× slower build a
 `regression` (exit 1), and the artifact held the comparison, both results and the raw logs.
 
+#### Lab mode in the same job (backend `lab_veth`, unreleased: 0.3.0)
+
+Lab mode measures under real packet flow. The workflow stays the same; only the benchmark step changes:
+
+```yaml
+      - name: Benchmark (A/B, lab mode)
+        run: |
+          sudo .venv/bin/netbench doctor --backend lab_veth
+          sudo .venv/bin/netbench ab scenarios/lab-xdp-parse-drop.yaml \
+               --a "$RUNNER_TEMP/base/bpf/build/xdp_parse_drop.bpf.o" \
+               --b bpf/build/xdp_parse_drop.bpf.o \
+               --allow-sysctl --yes \
+               --output .netbench/comparison.json
+```
+
+- **Runner:** a fresh VM per job with at least 3 CPUs, `iproute2`, and a kernel that has the `pktgen` module (on Ubuntu cloud
+  images: `linux-modules-extra-$(uname -r)` if `doctor` says it is missing). The run needs root, loads `pktgen` and creates
+  network namespaces, so a container job does not work unless it is privileged.
+- **One lab per host at a time.** Two jobs at once would share the CPUs, the `pktgen` module and the sysctl. Give the
+  runner one job slot.
+- **CPUs are in the scenario** (`lab.generator_cpus`, `lab.dut_cpus`), not in `--cpu`. Keep them off CPU 0.
+- **Which metric gates:** `prog_run_ns_per_packet` for a change in the program. It needs `--allow-sysctl`. Without it, only the
+  cost of the whole receive path gates, where a small change in the program does not show. Use fixed-rate
+  scenarios for gating; max-rate throughput is noisier in a VM.
+- **If a job is killed** (a runner timeout ends in SIGKILL), the next one on the same host should start with
+  `sudo .venv/bin/netbench cleanup --stale --yes`.
+- This step has not run in a CI job yet. The same commands ran in a VM (T5.4).
+
 ### B.3 Stored-baseline flow (main branch history)
 - On every push to `main`: `netbench run …` → `netbench baseline save … --name main-<runner>` →
   upload as an artifact (`include-hidden-files: true`, as `.netbench/` is hidden), or commit to a `perf-baselines` branch.

@@ -1,0 +1,13 @@
+schema_version: 1
+name: lab-fixed-rate
+backend: lab_veth
+program:
+  object: ../objects/xdp_dummy.bpf.o
+  name: xdp_drop
+lab:
+  dut_cpus: [2]
+  generator_cpus: [1]
+traffic:
+  packet: { size: 128, fields: { dst_port: 53 } }
+  rate_pps: 200000
+metrics: [dut_napi_ns_per_packet, prog_run_ns_per_packet]

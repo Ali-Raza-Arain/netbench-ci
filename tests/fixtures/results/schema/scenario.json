@@ -1,6 +1,59 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "Lab": {
+      "additionalProperties": false,
+      "description": "``lab``: where the generator and the DUT run (SCENARIO_SPEC § 5, ADR-0013).",
+      "properties": {
+        "topology": {
+          "const": "veth_pair",
+          "default": "veth_pair",
+          "title": "Topology",
+          "type": "string"
+        },
+        "xdp_mode": {
+          "const": "native",
+          "default": "native",
+          "title": "Xdp Mode",
+          "type": "string"
+        },
+        "dut_cpus": {
+          "items": {
+            "maximum": 8191,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Dut Cpus",
+          "type": "array"
+        },
+        "generator_cpus": {
+          "items": {
+            "maximum": 8191,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Generator Cpus",
+          "type": "array"
+        },
+        "duration_s": {
+          "default": 10.0,
+          "maximum": 600,
+          "minimum": 1,
+          "title": "Duration S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "dut_cpus",
+        "generator_cpus"
+      ],
+      "title": "Lab",
+      "type": "object"
+    },
     "Noise": {
       "additionalProperties": false,
       "description": "``noise``: when a comparison is inconclusive.",
@@ -241,6 +294,63 @@
       },
       "title": "Threshold",
       "type": "object"
+    },
+    "Traffic": {
+      "additionalProperties": false,
+      "description": "``traffic``: what the generator sends. ``rate_pps`` null means as fast as it can.",
+      "properties": {
+        "generator": {
+          "const": "pktgen",
+          "default": "pktgen",
+          "title": "Generator",
+          "type": "string"
+        },
+        "packet": {
+          "$ref": "#/$defs/TrafficPacket"
+        },
+        "rate_pps": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 1000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rate Pps"
+        }
+      },
+      "title": "Traffic",
+      "type": "object"
+    },
+    "TrafficPacket": {
+      "additionalProperties": false,
+      "description": "``traffic.packet``: the one packet pktgen repeats.",
+      "properties": {
+        "template": {
+          "const": "ipv4_udp",
+          "default": "ipv4_udp",
+          "title": "Template",
+          "type": "string"
+        },
+        "size": {
+          "default": 64,
+          "maximum": 1514,
+          "minimum": 60,
+          "title": "Size",
+          "type": "integer"
+        },
+        "fields": {
+          "additionalProperties": true,
+          "title": "Fields",
+          "type": "object"
+        }
+      },
+      "title": "TrafficPacket",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -292,6 +402,28 @@
       ],
       "default": null,
       "title": "Packets"
+    },
+    "lab": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Lab"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "traffic": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Traffic"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "run": {
       "$ref": "#/$defs/Run"

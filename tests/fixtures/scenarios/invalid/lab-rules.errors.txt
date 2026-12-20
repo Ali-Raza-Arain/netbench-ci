@@ -1,0 +1,18 @@
+<fixtures>/invalid/lab-rules.yaml: 10 errors
+  lab.dut_cpus: names a CPU more than once
+  lab.generator_cpus: CPU 1 is also in lab.dut_cpus
+      hint: the generator must not run on the CPUs it measures (FR-LAB-003)
+  lab.xdp_mode: 'generic' is not one of native
+      hint: in generic mode veth has no NAPI, so the DUT would run on the generator's CPU (ADR-0013)
+  packets: not used by backend lab_veth
+      hint: remove it
+  run.cpu: not used by backend lab_veth
+      hint: set lab.dut_cpus and lab.generator_cpus instead
+  run.repeat: not used by backend lab_veth
+      hint: set lab.duration_s instead
+  run.sample_timeout_s: 30 is too short for lab.duration_s 60
+      hint: at least 65
+  traffic.packet.fields.dst_port: 70000 is not a port number (0-65535)
+  traffic.packet.fields.src_ip: cannot be set in lab mode
+      hint: allowed: src_port, dst_port
+  traffic.packet.size: 42 is less than the minimum of 60

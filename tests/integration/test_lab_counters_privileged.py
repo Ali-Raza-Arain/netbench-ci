@@ -70,7 +70,7 @@ def test_a_window_counts_the_traffic_and_its_cost(topology: Topology, bpf_stats:
     assert PINGS <= win.gen_tx_packets <= PINGS + 50
     assert isinstance(win.prog_run_cnt, int)
     assert PINGS <= win.prog_run_cnt <= PINGS + 50
-    values = {value.metric: value for value in dut_values(win)}
+    values = {value.metric: value for value in dut_values(win, win.duration_ns)}
     assert {value.status for value in values.values()} == {"available"}
     program, napi = values["prog_run_ns_per_packet"].value, values["dut_napi_ns_per_packet"].value
     assert isinstance(program, float)
@@ -87,7 +87,8 @@ def test_without_bpf_stats_only_the_program_cost_is_missing(
 
     before = counters.snapshot()
     ping(topology)
-    values = {value.metric: value for value in dut_values(window(before, counters.snapshot()))}
+    win = window(before, counters.snapshot())
+    values = {value.metric: value for value in dut_values(win, win.duration_ns)}
 
     program = values.pop("prog_run_ns_per_packet")
     assert (program.value, program.status) == (None, "unavailable")

@@ -1,0 +1,19 @@
+Params: count 0  min_pkt_size: 64  max_pkt_size: 64
+     frags: 0  delay: 5000  clone_skb: 0  ifname: nbcccccca
+     flows: 0 flowlen: 0
+     queue_map_min: 0  queue_map_max: 0
+     dst_min: 198.18.0.2  dst_max: 198.18.0.2
+     src_min: 198.18.0.1  src_max: 198.18.0.1
+     src_mac: 7e:60:96:9d:58:34 dst_mac: 5a:74:a0:aa:ee:97
+     udp_src_min: 12345  udp_src_max: 12345  udp_dst_min: 9  udp_dst_max: 9
+     src_mac_count: 0  dst_mac_count: 0
+     Flags: SHARED  
+Current:
+     pkts-sofar: 0  errors: 0
+     started: 0us  stopped: 0us idle: 0us
+     seq_num: 0  cur_dst_mac_offset: 0  cur_src_mac_offset: 0
+     cur_saddr: 198.18.0.1  cur_daddr: 198.18.0.2
+     cur_udp_dst: 0  cur_udp_src: 12345
+     cur_queue_map: 0
+     flows: 0
+Result: OK: rate=200000

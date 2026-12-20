@@ -1,0 +1,19 @@
+{
+  "tool_version": "kernel 6.8.0",
+  "kernel": "6.8.0-147-generic",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "captured_at": "2026-12-19T17:17:53Z",
+  "argv": [
+    "cat",
+    "/proc/net/pktgen/nbcccccca"
+  ],
+  "wrapped_in": [
+    "sudo",
+    "ip",
+    "netns",
+    "exec",
+    "nbccccccg"
+  ],
+  "exit_code": 0,
+  "note": "after 1 s at max rate"
+}

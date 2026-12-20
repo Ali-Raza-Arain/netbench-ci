@@ -339,6 +339,7 @@ def test_details_name_versions_and_values() -> None:
     assert checks["tools.ip"].detail == "iproute2 6.1.0 (libbpf 1.3.0) at /usr/sbin/ip"
     assert checks["tools.xdp_tools"].detail == "1.4.2 (xdp-loader, xdp-bench, xdp-trafficgen)"
     assert checks["tools.ethtool"].detail == "/usr/sbin/ethtool"
+    assert checks["kernel.pktgen"].detail.startswith("available")
     assert checks["cpu.governor"].detail == "performance on 4/4 CPUs"
     assert checks["cpu.boost"].detail == "turbo off (intel_pstate no_turbo=1)"
     assert checks["cpu.smt"].detail == "SMT active"
@@ -509,14 +510,28 @@ def test_tool_present_but_version_unreadable_is_a_warning(timed_out: bool) -> No
 
 
 def test_missing_xdp_tools_are_listed() -> None:
-    check = by_id(
-        run_checks(
-            make_ctx(tools=("bpftool", "clang", "ip", "ethtool", "xdp-loader")), backend="lab_veth"
-        )
-    )["tools.xdp_tools"]
-    assert check.status == "fail"
+    check = by_id(run_checks(make_ctx(tools=("bpftool", "clang", "ip", "ethtool", "xdp-loader"))))[
+        "tools.xdp_tools"
+    ]
+    assert check.status == "warn"  # optional: lab mode sends with the kernel's pktgen (ADR-0013)
     assert check.detail == "missing: xdp-bench, xdp-trafficgen"
     assert check.remediation == "sudo apt install xdp-tools"
+
+
+def test_pktgen_is_loaded_available_or_missing(tmp_path: Path) -> None:
+    root = copy_root(tmp_path)
+
+    def check() -> CheckResult:
+        return by_id(run_checks(make_ctx(root=root), backend="lab_veth"))["kernel.pktgen"]
+
+    (modules,) = root.glob("lib/modules/*/modules.dep")
+    modules.write_text("kernel/net/core/not-pktgen.ko.zst:\n")
+    assert check().status == "fail"
+    assert "modules-extra" in str(check().remediation)
+    modules.unlink()
+    assert check().status == "warn"  # cannot tell
+    (root / "sys/module/pktgen").mkdir(parents=True)
+    assert check().detail == "loaded"
 
 
 def test_doctor_on_the_real_host_never_crashes() -> None:

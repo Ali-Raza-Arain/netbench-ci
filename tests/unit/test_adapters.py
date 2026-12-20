@@ -19,7 +19,7 @@ METRICS = Path(__file__).parents[2] / "docs" / "design" / "METRICS.md"
 
 
 def test_registry_lists_the_in_tree_backends() -> None:
-    assert registry.available() == ["bpf_test_run"]
+    assert registry.available() == ["bpf_test_run", "lab_veth"]
 
 
 def test_get_adapter_returns_an_instance() -> None:
@@ -28,12 +28,12 @@ def test_get_adapter_returns_an_instance() -> None:
     assert isinstance(adapter, Adapter)
 
 
-@pytest.mark.parametrize("name", ["nope", "lab_veth", ""])
+@pytest.mark.parametrize("name", ["nope", "lab-veth", ""])
 def test_unknown_backend_is_an_input_error_listing_the_names(name: str) -> None:
     with pytest.raises(InputError) as exc:
         registry.get_adapter(name)
     assert f"unknown backend {name!r}" in exc.value.message
-    assert exc.value.hint == "available backends: bpf_test_run"
+    assert exc.value.hint == "available backends: bpf_test_run, lab_veth"
 
 
 def test_an_incomplete_adapter_cannot_be_created() -> None:
@@ -113,8 +113,10 @@ def test_registered_backends_are_known_to_the_doctor_check_table() -> None:
 def test_doctor_cli_rejects_an_unknown_backend_with_the_list(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert cli.main(["doctor", "--backend", "lab_veth"]) == 2
+    assert cli.main(["doctor", "--backend", "trex"]) == 2
 
     out, err = capsys.readouterr()
     assert out == ""
-    assert err == "error: unknown backend 'lab_veth'\nhint: available backends: bpf_test_run\n"
+    assert (
+        err == "error: unknown backend 'trex'\nhint: available backends: bpf_test_run, lab_veth\n"
+    )

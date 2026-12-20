@@ -1,6 +1,6 @@
 <fixtures>/invalid/many-errors.yaml: 4 errors
   colour: unknown key
-      hint: allowed keys: schema_version, name, description, backend, program, packets, run, metrics, thresholds, noise, safety
+      hint: allowed keys: schema_version, name, description, backend, program, packets, lab, traffic, run, metrics, thresholds, noise, safety
   packets[0].template: 'ipv4-udp' is not one of ipv4_udp, ipv6_udp, ipv4_tcp, ipv6_tcp
   run.repeats: unknown key
       hint: allowed keys: warmup_samples, samples, loads, repeat, sample_timeout_s, cpu, order

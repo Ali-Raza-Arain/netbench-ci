@@ -11,6 +11,7 @@ import pytest
 from helpers.golden import assert_golden
 
 from netbench_ci.adapters.bpf_test_run import BpfTestRunAdapter
+from netbench_ci.adapters.lab_veth import LabVethAdapter
 from netbench_ci.errors import InputError
 from netbench_ci.packets import build
 from netbench_ci.scenario import (
@@ -24,7 +25,7 @@ from netbench_ci.scenario import (
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "scenarios"
 VALID = sorted((FIXTURES / "valid").glob("*.yaml"))
 INVALID = sorted((FIXTURES / "invalid").glob("*.yaml"))
-BACKENDS = {"bpf_test_run": BpfTestRunAdapter.info}
+BACKENDS = {"bpf_test_run": BpfTestRunAdapter.info, "lab_veth": LabVethAdapter.info}
 
 
 def load(path: Path, **kwargs: object) -> object:
@@ -402,3 +403,66 @@ def test_empty_or_binary_files(tmp_path: Path, content: bytes, problem: str) -> 
     path.write_bytes(content)
     with pytest.raises(ScenarioError, match=problem):
         load_scenario(path, backends=BACKENDS)
+
+
+# --- lab mode ---------------------------------------------------------------------------------
+
+
+LAB = FIXTURES / "valid/lab-fixed-rate.yaml"
+
+
+def lab_variant(tmp_path: Path, was: str, now: str) -> Path:
+    path = copy_fixtures(tmp_path) / "valid/lab-fixed-rate.yaml"
+    text = path.read_text(encoding="utf-8")
+    assert was in text
+    path.write_text(text.replace(was, now), encoding="utf-8")
+    return path
+
+
+def test_the_traffic_packet_is_the_one_case_of_a_lab_run() -> None:
+    loaded = load_scenario(LAB, backends=BACKENDS)
+    (packet,) = loaded.normalized.packets
+
+    assert (packet.name, packet.size) == ("default", 128)
+    assert packet.fields == {
+        "src_ip": "198.18.0.1", "dst_ip": "198.18.0.2", "src_port": 12345, "dst_port": 53,
+        "ttl": 32,
+    }  # fmt: skip
+    assert len(loaded.packet_bytes["default"]) == 128
+    document = loaded.normalized.model_dump(mode="json")
+    assert document["traffic"]["packet"]["fields"] == {"src_port": 12345, "dst_port": 53}
+    assert "repeat" not in document["run"]
+
+
+def test_a_micro_scenario_shows_no_lab_keys() -> None:
+    # Its hashes are in baselines written by 0.2: a new key would make them incomparable.
+    loaded = load_scenario(FIXTURES / "valid/minimal.yaml", backends=BACKENDS)
+    assert not {"lab", "traffic"} & loaded.normalized.model_dump(mode="json").keys()
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "same"),
+    [
+        ("rate_pps: 200000", "rate_pps: 300000", False),
+        ("size: 128", "size: 256", False),
+        ("dst_port: 53", "dst_port: 54", False),
+        # BPF stats cost time on every packet, so turning them on changes the NAPI cost too.
+        (", prog_run_ns_per_packet", "", False),
+        ("dut_cpus: [2]", "dut_cpus: [3]", True),
+        ("generator_cpus: [1]", "generator_cpus: [1]\n  duration_s: 5", True),
+    ],
+)
+def test_what_makes_two_lab_results_comparable(
+    tmp_path: Path, was: str, now: str, same: bool
+) -> None:
+    before = load_scenario(LAB, backends=BACKENDS)
+    after = load_scenario(lab_variant(tmp_path, was, now), backends=BACKENDS)
+
+    assert after.config_sha256 != before.config_sha256
+    assert (after.comparability_sha256 == before.comparability_sha256) is same
+
+
+def test_repeat_and_cpu_from_the_command_line_are_refused_in_lab_mode() -> None:
+    with pytest.raises(ScenarioError) as caught:
+        load_scenario(LAB, backends=BACKENDS, overrides=Overrides(repeat=10, cpu=1))
+    assert [issue.path for issue in caught.value.issues] == ["run.cpu", "run.repeat"]

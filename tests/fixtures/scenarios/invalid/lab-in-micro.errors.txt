@@ -1,0 +1,5 @@
+<fixtures>/invalid/lab-in-micro.yaml: 2 errors
+  lab: not used by backend bpf_test_run
+      hint: remove it
+  lab.generator_cpus: has more than 1 entries
+      hint: pktgen sends from one CPU

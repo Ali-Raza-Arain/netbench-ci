@@ -1,0 +1,2 @@
+kernel/drivers/net/veth.ko.zst:
+kernel/net/core/pktgen.ko.zst:

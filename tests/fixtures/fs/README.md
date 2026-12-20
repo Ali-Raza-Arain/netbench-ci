@@ -1,6 +1,6 @@
 # Fake filesystem roots
 
-Hand-built `/proc` and `/sys` trees for doctor and environment tests. File formats match a real
+Hand-built `/proc` and `/sys` trees, with a `/lib/modules/<release>/modules.dep`, for doctor and environment tests. File formats match a real
 Ubuntu 24.04 host (checked 2026-10-30); values are generic and contain nothing from a real
 machine. Pass a case directory as `root=` to any reader.
 

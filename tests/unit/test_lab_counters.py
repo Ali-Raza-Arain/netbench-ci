@@ -93,6 +93,8 @@ AFTER = snap(
     runs=1010,
 )  # fmt: skip
 
+SENDING = 1_000_000_000
+
 
 # --- snapshot -----------------------------------------------------------------------------
 
@@ -259,11 +261,11 @@ def test_a_window_leaves_out_the_time_spent_reading() -> None:
 
 
 def test_the_dut_metrics_follow_the_catalog() -> None:
-    values = {value.metric: value.value for value in dut_values(window(BEFORE, AFTER))}
+    values = {value.metric: value.value for value in dut_values(window(BEFORE, AFTER), SENDING)}
 
     assert values == {
-        "dut_rx_pps": 500.0,
-        "dut_rx_dropped_pps": 2.0,
+        "dut_rx_pps": 1000.0,  # over the second pktgen sent, not the two of the window
+        "dut_rx_dropped_pps": 4.0,
         "dut_napi_ns_per_packet": 400.0,
         "prog_run_ns_per_packet": 20.0,
     }
@@ -276,7 +278,7 @@ def test_overlapping_snapshots_are_refused() -> None:
 
 def test_no_traffic_is_a_measured_zero_rate_but_no_cost() -> None:
     idle = replace(BEFORE, began_ns=AFTER.began_ns, ended_ns=AFTER.ended_ns)
-    values = {value.metric: value for value in dut_values(window(BEFORE, idle))}
+    values = {value.metric: value for value in dut_values(window(BEFORE, idle), SENDING)}
 
     assert values["dut_rx_pps"].value == 0.0
     for metric, why in (
@@ -299,13 +301,13 @@ def test_an_unreadable_counter_keeps_its_reason(kind: str, status: str, side: st
     before = replace(BEFORE, **broken) if side == "before" else BEFORE
     after = replace(AFTER, **broken) if side == "after" else AFTER
 
-    for value in dut_values(window(before, after)):
+    for value in dut_values(window(before, after), SENDING):
         assert (value.value, value.status, value.reason) == (None, status, "why")
 
 
 def test_a_counter_that_goes_backwards_is_invalid() -> None:
     lower = replace(AFTER, dut=LinkCounters(3, 5, 0, PROG_ID))
-    values = {value.metric: value for value in dut_values(window(BEFORE, lower))}
+    values = {value.metric: value for value in dut_values(window(BEFORE, lower), SENDING)}
 
     assert values["dut_rx_pps"].status == "invalid"
     assert "went backwards: 10, then 3" in str(values["dut_rx_pps"].reason)

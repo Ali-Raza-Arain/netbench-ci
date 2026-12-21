@@ -292,12 +292,13 @@ def test_packets_only_pktgen_saw_are_not_a_rate() -> None:
     assert values["offered_vs_received_pct"].value == 90.0
 
 
-def test_unreadable_counters_keep_their_reason() -> None:
+def test_a_counter_command_that_failed_is_an_error_with_its_reason() -> None:
     gone = Unavailable("error", "ip failed")
     values = values_of(generator_values(win(gone, gone), Sent(0, 1_000_000, 1000, 0)))
 
     for name in ("gen_tx_pps", "offered_vs_received_pct"):
-        assert (values[name].value, values[name].reason) == (None, "ip failed")
+        assert (values[name].value, values[name].status) == (None, "error")  # FR-EXT-004
+        assert values[name].reason == "ip failed"
 
 
 def test_tool_versions() -> None:

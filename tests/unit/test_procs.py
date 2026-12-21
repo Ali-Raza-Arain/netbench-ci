@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from netbench_ci.errors import HostEnvironmentError
-from netbench_ci.procs import SubprocessRunner
+from netbench_ci.procs import KILL_GRACE_S, SubprocessRunner
 
 runner = SubprocessRunner()
 
@@ -77,6 +77,20 @@ def test_timeout_kills_the_whole_process_group_quickly() -> None:
     assert result.returncode is None
     assert elapsed < 1.0
     assert_group_gone(int(result.stdout))
+
+
+def test_a_process_that_left_the_group_cannot_hold_the_run_up(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # setsid escapes the kill and keeps stdout open, so the output never ends by itself.
+    start = time.perf_counter()
+    result = runner.run(["sh", "-c", "echo lost; setsid sleep 4 & exec sleep 4"], timeout=0.3)
+    elapsed = time.perf_counter() - start
+
+    assert result.timed_out is True
+    assert result.returncode is None
+    assert elapsed < 0.3 + KILL_GRACE_S + 1.0
+    assert "a pipe stayed open after the kill" in caplog.text
 
 
 def test_interrupt_kills_the_process_group_and_reraises(monkeypatch: pytest.MonkeyPatch) -> None:

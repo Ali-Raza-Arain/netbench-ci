@@ -442,7 +442,8 @@ for the owner.
 - [x] **T6.2** Tested matrix: Ubuntu 22.04 and 24.04, at least two kernels, bare metal plus VM. Done 2026-12-21: kernels 5.15,
   6.8 and 7.0; A/A and sensitivity met on each, lab mode in VMs only ([COMPATIBILITY](../engineering/COMPATIBILITY.md#tested-matrix)).
   Ubuntu 22.04 did not work before (pins and programs are known by section there); fixed.
-- [ ] **T6.3** Verify NetBench overhead and performance NFRs.
+- [x] **T6.3** Verify NetBench overhead and performance NFRs. All met (2026-12-21); NFR-PERF-006 is new, a budget for
+  what a run costs around its commands.
 - [ ] **T6.4** Community files: issue templates, CODE_OF_CONDUCT, discussion guidelines.
 - [x] **T6.6** "Clear regression" in a noisy run: on a noisy VM, `ab` of `xdp_parse_drop` against the ~10× slower
   sample was `inconclusive` (CV within loads 20–45 %) although the CI's lower bound was +594 % (release check,

@@ -20,7 +20,8 @@ these properties:
   `ruff check` and a grep that fails on `shell=True` or `os.system(` in `src/` (NFR-SEC-005).
 - `build` job on Python 3.12: `make wheel-check` (`make build`, that is `python -m build` and `twine check`, then
   the wheel alone in a fresh venv). Then `scripts/perf_compare.py` times `netbench compare` with that wheel on the
-  NFR-PERF-002 inputs and writes a table to the run page. It gates nothing: runner speed varies.
+  NFR-PERF-002 inputs and writes a table to the run page.
+  `scripts/perf_self.py` does the same for the other NFR-PERF budgets. Neither gates anything: runner speed varies.
 - Steps call the Makefile, so CI and a local `make` run the same commands.
 - Actions are pinned to a release commit hash, with the version in a comment, for example
   `actions/checkout@<sha> # v7.0.1`. A tag can be moved to other code; a hash cannot. Update the

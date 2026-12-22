@@ -101,7 +101,7 @@ pinned to separate CPUs. Cleanup is verified.
 ## M6 — Hardening → 0.3.0
 - Compatibility matrix with tested combinations.
 - Interruption, fault-injection and timeout tests for every phase.
-- Performance of NetBench itself (overhead budget verified).
+- Performance of NetBench itself (NFR-PERF-001 to 006 verified).
 - Docs pass, issue templates, code of conduct.
 
 ## Post-0.3 candidates

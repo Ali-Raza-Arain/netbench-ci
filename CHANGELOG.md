@@ -26,6 +26,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
   `bpf_test_run` do not change.
 
 ### Fixed
+- Ubuntu 22.04: every run failed with `no program … found: xdp`, because bpftool 5.15 pins a program under its section's name.
+  Lab mode also attaches programs with iproute2 5.15 now.
 - A tool that is on `PATH` but does not start (for example a `clang` built for another CPU) no longer stops a run that does
   not need it: the environment records why its version is missing. `doctor` warns instead of reporting a bug.
 - `bpftool` or `ip` output with a number of thousands of digits or very deep nesting is a failed run (exit 4) or an unknown

@@ -48,6 +48,7 @@ netbench-ci/
 │   ├── procs.py                  # ONLY subprocess entry point: run(args, timeout, ...) -> ProcResult
 │   ├── toolversions.py           # version probes + parsers (bpftool, clang, iproute2, xdp-tools)
 │   ├── logsetup.py               # console/file log handlers, colors, run_id in log lines
+│   ├── bpfobject.py              # section of a program in an ELF object (older bpftool and ip)
 │   ├── fsread.py                 # safe readers for /proc and /sys with injectable root
 │   ├── doctor.py                 # Check model, check registry, run_checks()
 │   ├── environment.py            # EnvironmentSnapshot collector

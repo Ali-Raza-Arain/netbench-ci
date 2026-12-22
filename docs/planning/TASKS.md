@@ -439,7 +439,9 @@ for the owner.
   `tests/unit/test_fault_injection.py` breaks every command and every file change of both adapters, one at a time, through
   the real engine (1,584 runs for the commands), and the version probes of `doctor` and the environment. Found and fixed
   six bugs.
-- [ ] **T6.2** Tested matrix: Ubuntu 22.04 and 24.04, at least two kernels, bare metal plus VM.
+- [x] **T6.2** Tested matrix: Ubuntu 22.04 and 24.04, at least two kernels, bare metal plus VM. Done 2026-12-21: kernels 5.15,
+  6.8 and 7.0; A/A and sensitivity met on each, lab mode in VMs only ([COMPATIBILITY](../engineering/COMPATIBILITY.md#tested-matrix)).
+  Ubuntu 22.04 did not work before (pins and programs are known by section there); fixed.
 - [ ] **T6.3** Verify NetBench overhead and performance NFRs.
 - [ ] **T6.4** Community files: issue templates, CODE_OF_CONDUCT, discussion guidelines.
 - [x] **T6.6** "Clear regression" in a noisy run: on a noisy VM, `ab` of `xdp_parse_drop` against the ~10× slower

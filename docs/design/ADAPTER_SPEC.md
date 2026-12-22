@@ -216,8 +216,9 @@ changes nothing. Nothing needs an opt-in: the run owns all of it (ADR-0010). `×
    summary from `loader_error_summary`: the verifier's verdict, the most specific `libbpf` line and the `Error:` line.
    The hint names the saved stderr, since a verifier log runs to hundreds of lines.
 4. List `pin_dir`. Find the program pin by `program.name`. If it is missing, raise `BackendError`
-   listing the pins found. (The pin name is the function name on the version captured; other versions may
-   differ, so never hardcode it.)
+   listing the pins found. The pin has the function's name with libbpf 1.x, and its section's name (`/` as `_`) with
+   the libbpf of bpftool 5.15, so `bpfobject.py` reads the section from the object. It helps only if the program is
+   the only function in its section.
 
 ### Run one sample (one case)
 1. CPU affinity is already applied: the runner pins itself to `run.cpu` for the whole run, children
@@ -243,7 +244,7 @@ Captured in a VM on 2026-11-03: bpftool 7.4.0, libbpf 1.4, kernel 6.8.0-147, Ubu
 |---|---|
 | Do the sample programs load? | All four pass the verifier, and return the expected action for IPv4 and IPv6, UDP and TCP, ports 9 and 53 |
 | `prog loadall` into a pre-created dir | Works. A dir that does not exist is created too. The plan pre-creates it, to register it first |
-| Pin name | The whole function name, also over 15 characters. `prog show` also gives the whole name |
+| Pin name | The whole function name, also over 15 characters. bpftool 5.15 (Ubuntu 22.04): the section name, `xdp`, whatever the function is called. `prog show` also gives the whole name |
 | Which capabilities? | `CAP_BPF` + `CAP_NET_ADMIN`: `xdp_pass` and `xdp_drop` load, but the parse programs are refused: `pointer arithmetic with it prohibited for !root`. Adding `CAP_PERFMON`: all load and run. `CAP_SYS_ADMIN` alone: all load and run. `CAP_BPF` alone: none load |
 | Capabilities without uid 0 | Not enough: bpffs is mounted mode 700 for root, so `mkdir` and pinning get `Permission denied`. `doctor` reports it in `bpf.fs`. Tested with uid 0 and a bounding set, not with an unprivileged user on a bpffs opened to it |
 | `prog run -j`, success | `{"retval":2,"duration":35}`, and nothing else. `duration` is an integer, in ns |
@@ -272,7 +273,8 @@ Implemented in T5.1–T5.3 (`adapters/lab_veth.py` with the parts in `lab/`), pe
 1. Create namespaces `nb<id6>g` and `nb<id6>d`, and a veth pair `nb<id6>a` ↔ `nb<id6>b` (names
    ≤ 15 characters), each registered first.
 2. Bring links up. Assign addresses. Attach the program to the DUT veth in native mode
-   (`ip -n nb<id6>d link set dev nb<id6>b xdpdrv obj … sec …`). The generator veth gets no program.
+   (`ip -n nb<id6>d link set dev nb<id6>b xdpdrv object … section …`; `program <name>` if other
+   functions share the section, which iproute2 5.15 does not know). The generator veth gets no program.
 3. Set `threaded` = 1 on the DUT veth (inside its namespace), pin the `napi/nb<id6>b-*` kthread to
    `dut_cpus`, and read the affinity back. The program must be attached first: veth has no NAPI to make
    threaded until then, and detaching it removes the kthread (T5.1). Writes inside a namespace go through

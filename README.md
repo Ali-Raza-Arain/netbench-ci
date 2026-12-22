@@ -13,7 +13,8 @@ generator of its own.
 **0.2.1, public beta.** The first complete workflow: `run`, `baseline`, `compare`, `ab` and `report`, measured with
 the kernel's `BPF_PROG_TEST_RUN`. Where it has run: Ubuntu 24.04 (kernel 6.8, bpftool 7.4) in a VM and on GitHub-hosted
 runners; the method validation (A/A and sensitivity runs) passed on a GitHub runner
-([compatibility](docs/engineering/COMPATIBILITY.md)). Other setups are untested.
+([compatibility](docs/engineering/COMPATIBILITY.md)). It does not work on Ubuntu 22.04; the code in this repository does, and
+0.3.0 will. Other setups are untested.
 [Lab mode](#lab-mode-real-packet-flow) (real packet flow over a veth pair) is in this repository, not in a release yet:
 it comes with 0.3.0.
 

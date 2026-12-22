@@ -21,7 +21,10 @@ Status: Draft v1.
 | Distros | Ubuntu 22.04, Ubuntu 24.04 | Debian 12 and Fedora are candidates |
 | bpftool | the version shipped with the tested distros | Parser fixtures per version |
 | clang | ≥ 14 | Only to build the sample programs |
-| pktgen (kernel module) | any target kernel | Lab mode only (ADR-0013). Tested on 6.8; xdp-tools are not needed |
+| pktgen (kernel module) | any target kernel | Lab mode only (ADR-0013). Tested on 5.15 and 6.8; xdp-tools are not needed |
+
+On Ubuntu 22.04 a program must be the only function in its ELF section: bpftool 5.15 and iproute2 5.15 know programs by
+section only. Versions up to 0.2.1 do not run there at all.
 
 ## 3. Result schema compatibility
 
@@ -44,12 +47,28 @@ Fill in only from real runs. Copy the row template.
 | 2026-12-06 | Ubuntu 24.04 | 7.0.0-1020-azure | AMD EPYC 7763 (2 logical) | GitHub-hosted runner `ubuntu-24.04` (Azure VM), **reference host**, run pinned to CPU 1 | 3.12.16 | 7.7.0 / 1.7 | 0 of 20 | 20 of 20 | `method-validation.yml` |
 | 2026-12-06 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (2 vCPU) | KVM VM (Multipass) on a laptop, run pinned to CPU 1, qemu on P-cores | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 16 of 20 (**not met**) | `scripts/method_validation.py` |
 | 2026-12-14 | Ubuntu 24.04 | 7.0.0-1018-aws | Intel Xeon 6975P-C (2 logical) | GitHub-hosted runner `ubuntu-24.04` (AWS VM), **reference host**, run pinned to CPU 1 | 3.12 | 7.7.0 / 1.7 | 0 of 20 | 20 of 20 | `method-validation.yml` |
+| 2026-12-20 | Ubuntu 22.04 | 5.15.0-208-generic | Intel Core i7-12800H (4 vCPU) | KVM VM (Multipass) on a laptop, run pinned to CPU 1 | 3.12.16 | 5.15.225 / not reported | 0 of 20 | 20 of 20 | `scripts/method_validation.py` (after 0.2.1) |
+| 2026-12-21 | Ubuntu 24.04 | 7.0.0-44-generic | Intel Core i7-12800H (20 logical) | **Bare metal** (laptop), run pinned to CPU 2 | 3.12.3 | 7.7.0 / 1.7 | 0 of 20 | 20 of 20 | `scripts/method_validation.py` (after 0.2.1) |
 
 Lab mode (backend `lab_veth`, `method_validation.py --lab`, unreleased):
 
 | Date | Distro | Kernel | CPU | Host type | Python | bpftool / libbpf | A/A FP (n=20) | Sensitivity (n=20) | By |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-19 | Ubuntu 24.04 | 6.8.0-147-generic | Intel Core i7-12800H (4 vCPU) | KVM VM (Multipass) on a laptop in use, generator on CPU 1, DUT on CPU 2 | 3.12.3 | 7.4.0 / 1.4 | 0 of 20 | 20 of 20 | `scripts/method_validation.py --lab` |
+| 2026-12-20 | Ubuntu 22.04 | 5.15.0-208-generic | Intel Core i7-12800H (4 vCPU) | KVM VM (Multipass) on a quiet laptop, generator on CPU 1, DUT on CPU 2 | 3.12.16 | 5.15.225 / not reported | 0 of 20 | 20 of 20 | `scripts/method_validation.py --lab` |
+
+Notes on the 2026-12-21 bare-metal row:
+- A/A 14 `pass`, 6 `inconclusive`; 19 of 20 A/A shifts are exactly 0. Both criteria of § 10 are met.
+- **The two-run noise check was not met**: 5 of the 6 `micro-xdp-parse-drop` cases were noisy (CV 20–32 %), with slow stretches
+  of 9 to 15 ns among 5 ns that hit every case at the same time. A laptop with a desktop session is bare metal, but not a quiet
+  host. Micro mode only: lab mode has not run on bare metal.
+
+Notes on the 2026-12-20 rows:
+- They need the fix for bpftool 5.15 and iproute2 5.15 made after 0.2.1. 0.2.1 does not run on Ubuntu 22.04.
+- Micro: A/A 16 `pass`, 4 `inconclusive`. The programs take 2 to 3 ns there and the kernel reports whole ns, so a CV over 5 %
+  is common (74 % of the A/A sides) and mostly one step of the clock. All 14 cases of the two-run check are quiet.
+- Lab: A/A 19 `pass`, 1 `inconclusive`; CV median 2.0 %, 2.5 % of the sides over 5 %. On its own, `dut_napi_ns_per_packet` found
+  the slow program in 19 of 20, against 4 of 20 on the busy laptop the day before. A quiet host matters more than the kernel.
 
 Notes on the 2026-12-19 lab row:
 - Scenario `lab-xdp-parse-drop`. All four criteria met, but **A/A gave only 6 `pass` and 14 `inconclusive`**: the laptop was in
@@ -88,12 +107,6 @@ Notes on the 2026-12-05 row (one load per side, before ADR-0011 and ADR-0012; su
 - Run with the built-ins' `regression_abs: 1.0`, raised to 1.5 right after (two A/A comparisons had a single 1 ns
   step over 1.0, stopped only by the CI rule). With 1.5 those two cannot be regressions; sensitivity deltas are
   ≥ 50 ns, so its outcome does not depend on it.
-
-### Known development host (not yet validated)
-
-| Distro | Kernel | Python | Tools present | Missing |
-|---|---|---|---|---|
-| Ubuntu (owner's workstation) | 7.0.0-42-generic | 3.12.3 | bpftool, iproute2 | clang, xdp-tools |
 
 Notes on the 2026-12-14 GitHub row (T6.6, rule 4b "clear despite noise", ADR-0012 amendment):
 - Run 49340874234 (commit `4e80b6c`). A/A: 19 pass, 1 inconclusive (a noisy row stayed `inconclusive`), no

@@ -15,6 +15,13 @@ python -m pip install -e '.[dev]'
 pytest
 ```
 
+Ubuntu 22.04 has Python 3.10, and NetBench needs 3.11 or newer. One way, used for the tested matrix:
+
+```bash
+sudo apt install -y python3-pip && python3 -m pip install --user uv
+~/.local/bin/uv venv --seed --python 3.12 .venv && source .venv/bin/activate
+```
+
 ## 2. BPF toolchain
 
 ```bash

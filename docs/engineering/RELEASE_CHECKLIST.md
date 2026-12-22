@@ -60,5 +60,8 @@ and a **project-scoped** API token. Revoke the old account-wide token after the 
       (required checks, no force-push).
 - [ ] Self-hosted runners: restrict to private use or require approval for outside contributors
       **before** going public.
-- [ ] Add issue templates, CODE_OF_CONDUCT.md (Contributor Covenant), topics and description.
+- [ ] Turn on Discussions (Settings → Features) and keep the categories Q&A, Ideas and Show and tell: the issue forms and
+      CONTRIBUTING.md link to them. Private vulnerability reporting (above) is also the contact in CODE_OF_CONDUCT.md.
+- [ ] Open "New issue" once and check that both forms and both links show and work.
+- [ ] Add topics and a description. (Issue forms and CODE_OF_CONDUCT.md: done in T6.4.)
 - [ ] Flip visibility (owner).

@@ -35,7 +35,7 @@ Create modules when their task starts. Do not add empty placeholder modules.
 
 ```
 netbench-ci/
-├── README.md  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md  LICENSE
+├── README.md  CONTRIBUTING.md  CODE_OF_CONDUCT.md  SECURITY.md  CHANGELOG.md  LICENSE
 ├── pyproject.toml
 ├── Makefile                      # dev shortcuts: lint, type, test, build, bpf
 ├── src/netbench_ci/

@@ -444,7 +444,8 @@ for the owner.
   Ubuntu 22.04 did not work before (pins and programs are known by section there); fixed.
 - [x] **T6.3** Verify NetBench overhead and performance NFRs. All met (2026-12-21); NFR-PERF-006 is new, a budget for
   what a run costs around its commands.
-- [ ] **T6.4** Community files: issue templates, CODE_OF_CONDUCT, discussion guidelines.
+- [x] **T6.4** Community files: issue templates, CODE_OF_CONDUCT, discussion guidelines. Done 2026-12-21; Discussions and
+  private reporting are turned on when the repository goes public (RELEASE_CHECKLIST § 5).
 - [x] **T6.6** "Clear regression" in a noisy run: on a noisy VM, `ab` of `xdp_parse_drop` against the ~10× slower
   sample was `inconclusive` (CV within loads 20–45 %) although the CI's lower bound was +594 % (release check,
   2026-12-13). Decide by ADR whether a CI far past the threshold should outweigh the noise gate (ADR-0012), then

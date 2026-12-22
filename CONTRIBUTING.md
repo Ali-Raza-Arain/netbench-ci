@@ -3,6 +3,28 @@
 Thanks for helping. This project measures performance, so correctness and honesty about
 uncertainty matter more than features.
 
+By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Where to write
+
+| You have | Go to |
+|---|---|
+| A question, noisy numbers, or a verdict you do not understand | Discussions, Q&A |
+| An early idea | Discussions, Ideas |
+| Results or a setup worth showing | Discussions, Show and tell |
+| A bug you can reproduce, or a concrete feature request | Issues (there is a form for each) |
+| A vulnerability | A private report, see [SECURITY.md](SECURITY.md) |
+
+In Discussions:
+
+- Search first, and ask one question per discussion.
+- Say how you measured: the command, the NetBench version, the kernel, the CPU, and whether it was a VM. A number
+  without these cannot be compared with anything.
+- Read result files before you share them. They describe your machine. Remove anything private.
+- Do not compare numbers from two different machines as if they were one test. With another CPU model or kernel,
+  `netbench compare` itself answers `inconclusive`.
+- Mark the answer that helped. When a discussion turns out to be a bug, open an issue and link it.
+
 ## Development setup
 
 ```bash

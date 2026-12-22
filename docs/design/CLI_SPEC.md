@@ -109,7 +109,7 @@ How a status is decided (T1.1):
 - Values that cannot be read (missing permission, I/O error) give `warn` with the reason. A
   feature the host does not expose (no cpufreq, no boost or SMT file) gives `skip`.
 - Tool versions come from `bpftool -j version`, `clang --version`, `ip -V` and
-  `xdp-loader --version`, each with a 5 s timeout. A tool that is present but whose version cannot
+  `xdp-loader --version`, each with a 5 s timeout. A tool that is present but does not start, or whose version cannot
   be read gives `warn`.
 - `cpu.boost`, `cpu.smt` and `bpf.stats` only report a state (`ok`); `cpu.governor` warns unless
   every online CPU uses `performance`.

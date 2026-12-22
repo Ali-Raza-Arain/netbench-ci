@@ -25,6 +25,13 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - `netbench schema scenario` has the new optional sections. Hashes of existing scenarios, the result schema and results of
   `bpf_test_run` do not change.
 
+### Fixed
+- A tool that is on `PATH` but does not start (for example a `clang` built for another CPU) no longer stops a run that does
+  not need it: the environment records why its version is missing. `doctor` warns instead of reporting a bug.
+- `bpftool` or `ip` output with a number of thousands of digits or very deep nesting is a failed run (exit 4) or an unknown
+  version, not a crash (exit 70).
+- A pin directory that cannot be read after the program was loaded is exit 3, not a crash (exit 70).
+
 ## [0.2.1] - 2026-12-14
 
 ### Changed

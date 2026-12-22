@@ -263,6 +263,7 @@ Captured in a VM on 2026-11-03: bpftool 7.4.0, libbpf 1.4, kernel 6.8.0-147, Ubu
 | Unparsable output | `ok=True` (the command worked), metrics `invalid` with reason, run `failed` |
 | `duration` not a whole number > 0 | `prog_ns_per_packet` `invalid`. `retval` not 0 to 4: `xdp_action` `invalid`. Run `failed` |
 | `retval` ≠ `expect_action` | check `fail`, run `failed` (exit 4), numbers kept but not comparable |
+| A file of the run or the pin dir cannot be written or read | run `failed` (exit 3) |
 
 ## 4. `lab_veth` adapter
 
@@ -292,6 +293,11 @@ Implemented in T5.1–T5.3 (`adapters/lab_veth.py` with the parts in `lab/`), pe
 Before step 1 the run loads `pktgen` if `/sys/module/pktgen` is missing, and registers the unload first. In `netbench ab`
 both sides have a lab at once; the first side owns the module and the sysctl, and is cleaned up last.
 
+Failures: a setup command that fails or times out is exit 3; a program that does not attach, or a lab that is not as
+asked, is exit 4. In a sample, a counter command (`ip`, `bpftool`) that fails or times out gives its metrics `error`, and
+output that cannot be read `invalid`, on the generator side as on the DUT side: the run is `failed` (exit 4). A raw output
+file that cannot be written is exit 3.
+
 `metrics_for(scenario)` gives each metric its direction for the scenario's rate: a metric whose
 `MetricSpec.gates_at` is the other rate mode is `informational`. `MetricSpec.on_request` keeps a metric that needs an
 opt-in out of the default `metrics`.
@@ -302,6 +308,10 @@ opt-in out of the default `metrics`.
 failures (`fail_in="setup"|"sample:3"|"teardown"`) and a simulated Ctrl-C
 (`interrupt_at="sample:2"` raises `KeyboardInterrupt`). It records every call. It is used for runner
 lifecycle, cleanup and exit-code tests without root.
+
+The real adapters run against `tests/helpers/fault_hosts.py`: simulated hosts that remember what commands did, so a test
+can make any one command or file change fail and then ask what is left ([TESTING_STRATEGY § 5](../engineering/TESTING_STRATEGY.md)).
+A new adapter gets a simulated host and an entry in `BACKENDS` of `tests/unit/test_fault_injection.py`.
 
 ## 6. Parser versioning
 

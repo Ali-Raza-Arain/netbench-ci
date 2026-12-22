@@ -28,6 +28,7 @@ Status: Draft v1.
 | `ProcessRunner` | `SubprocessRunner` | `FakeRunner` (`tests/helpers/fake_runner.py`, import as `helpers.fake_runner`): argv prefix → canned `ProcResult`, longest prefix wins, records `calls`, unknown command → `LookupError`, validates like the real runner. Loading canned output from `tests/fixtures/tool-output/` is added with the first captured fixtures (T2.2) |
 | Filesystem root | `Path("/")` | `tests/fixtures/fs/<case>/` (fake `proc/`, `sys/`, `etc/os-release`) |
 | Adapter | registry adapters | `FakeAdapter` with scripted values and injectable failures |
+| A host with state | the machine | `SimulatedHost` (`tests/helpers/fault_hosts.py`): a `ProcessRunner` whose `ip`, `modprobe` and `bpftool` change a fake root, with `Fault` (any command) and `FileFaults` (any file change) |
 | Clock / UUID / RNG | real | fixed callables |
 | Signals | real handlers | test calls the tracker's handler directly, or `os.kill(os.getpid(), SIGINT)` in a subprocess test |
 
@@ -90,6 +91,7 @@ Rules:
 | `compare` | every pair fixture. Precedence. Allow-mismatch. Blocking fields cannot be allowed. Direction handling |
 | `results.io` | atomic write. Load with unknown minor (warn) and unknown major (reject). JSON Schema export matches models |
 | `runner` | lifecycle order. Dry-run has no side effects (fake runner records zero exec calls). Failure in each phase → result written + cleanup ran + right exit code. SIGINT in each phase → 130 + cleanup |
+| every adapter | `test_fault_injection.py`: each command of a run hangs, fails, is killed, is missing, prints nonsense, or gets a SIGINT; each file change fails; once and from then on. Always: a result, the right exit code, only true numbers, no unnamed leftover, nothing of others touched |
 | `resources` | LIFO. Idempotent. Failure recorded and continues. Exit 6 |
 | `bpf_test_run` | plan content. Parser on captured outputs. Error mapping table. Pin discovery |
 | `cli` | every command's `--help`. `--json` purity (stdout parses as JSON). Each exit code reachable |

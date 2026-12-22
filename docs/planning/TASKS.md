@@ -435,7 +435,10 @@ for the owner.
 
 ## M6 — Hardening → 0.3.0 (outline)
 
-- [ ] **T6.1** Fault injection and timeout tests for every phase and adapter.
+- [x] **T6.1** Fault injection and timeout tests for every phase and adapter. Done 2026-12-20:
+  `tests/unit/test_fault_injection.py` breaks every command and every file change of both adapters, one at a time, through
+  the real engine (1,584 runs for the commands), and the version probes of `doctor` and the environment. Found and fixed
+  six bugs.
 - [ ] **T6.2** Tested matrix: Ubuntu 22.04 and 24.04, at least two kernels, bare metal plus VM.
 - [ ] **T6.3** Verify NetBench overhead and performance NFRs.
 - [ ] **T6.4** Community files: issue templates, CODE_OF_CONDUCT, discussion guidelines.

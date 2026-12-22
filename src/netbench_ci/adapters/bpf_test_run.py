@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from netbench_ci import doctor, toolversions
+from netbench_ci import bpfobject, doctor, toolversions
 from netbench_ci.adapters.base import (
     Adapter,
     AdapterInfo,
@@ -269,7 +269,10 @@ class BpfTestRunAdapter(Adapter):
             raise HostEnvironmentError(
                 f"cannot read {pin_dir} after loading: {err.strerror or err}"
             ) from err
-        if name not in pins:
+        pin = name
+        if name not in pins:  # bpftool 5.15 pins by section, with / as _
+            pin = (bpfobject.only_program_section(object_path, name) or name).replace("/", "_")
+        if pin not in pins:
             raise BackendError(
                 short_and_printable(
                     f"no program {name} in {object_path.name}; found: {', '.join(pins) or 'none'}",
@@ -277,7 +280,7 @@ class BpfTestRunAdapter(Adapter):
                 ),
                 hint="program.name must be the name of the function in the object",
             )
-        ctx.state[_PIN_STATE] = f"{pin_dir}/{name}"
+        ctx.state[_PIN_STATE] = f"{pin_dir}/{pin}"
 
     @staticmethod
     def _write_packets(scenario: "LoadedScenario", ctx: RunContext) -> None:

@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from netbench_ci import bpfobject
 from netbench_ci.errors import BackendError, HostEnvironmentError, InputError
 from netbench_ci.fsread import Unavailable, list_dir, read_text
 from netbench_ci.issues import short_and_printable
@@ -250,9 +251,12 @@ class VethTopology:
     def _attach(self, xdp_object: Path, xdp_program: str) -> None:
         """Native mode only (ADR-0013). It goes with the namespace, so it needs no resource."""
         n = self.names
+        # Every iproute2 takes a section, only newer ones a program name.
+        section = bpfobject.only_program_section(xdp_object, xdp_program)
+        which = ("program", xdp_program) if section is None else ("section", section)
         done = self._procs.run(
             ("ip", "-n", n.dut_ns, "link", "set", "dev", n.dut_if, "xdpdrv",
-             "object", str(xdp_object), "program", xdp_program),
+             "object", str(xdp_object), *which),
             timeout=COMMAND_TIMEOUT_S,
         )  # fmt: skip
         if done.returncode not in (0, None):
@@ -260,7 +264,8 @@ class VethTopology:
             raise BackendError(
                 f"cannot attach {xdp_program} from {xdp_object.name} natively to {n.dut_if}: "
                 f"{detail}",
-                hint="program.name must be the name of the function in the object",
+                hint="program.name must be the name of the function in the object; iproute2 5.15 "
+                "also needs it to be the only function in its section",
             )
         self._checked(done)
 

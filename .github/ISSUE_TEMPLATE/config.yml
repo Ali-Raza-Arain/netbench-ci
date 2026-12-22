@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question, idea or result to share
+    url: https://github.com/Ali-Raza-Arain/netbench-ci/discussions
+    about: How to use NetBench, what a verdict means, noisy numbers, early ideas. Please ask here first.
+  - name: Security vulnerability
+    url: https://github.com/Ali-Raza-Arain/netbench-ci/security/advisories/new
+    about: Report it privately. Please do not open a public issue.

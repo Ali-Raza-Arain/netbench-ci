@@ -1,0 +1,73 @@
+name: Bug report
+description: NetBench crashed, left something behind, or reported something wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Before you paste anything, remove host names, addresses, private paths and tokens.
+        A verdict that changes between runs is often noise: please ask in Discussions first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The full command. Add the scenario file if it is not a built-in one.
+      placeholder: sudo netbench run builtin:micro-xdp-parse-drop --yes
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output and exit code
+      description: Run `echo $?` right after the command. For exit code 70, add the crash log whose path was printed.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `netbench doctor`
+      description: Run it the same way as the command that failed, with `sudo` if you used it. It changes nothing.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NetBench version
+      description: Output of `netbench --version`.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and kernel
+      placeholder: Ubuntu 24.04, kernel 6.8.0
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it run?
+      options:
+        - Bare metal
+        - Virtual machine
+        - GitHub-hosted runner
+        - Self-hosted runner
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: >-
+        For a wrong number or verdict, attach the result files. They hold no host name unless you used
+        `--record-hostname`, but they do describe your CPU, kernel and tools, so read them first.

@@ -1,0 +1,37 @@
+name: Feature request
+description: Something NetBench should do and does not.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at [the feature list](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/FEATURES.md) first: it may be planned already.
+        For an early idea, start a Discussion.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem, not the solution. What do you measure, and what decision depends on it?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should NetBench do?
+      description: A command, an option, a metric or a scenario key, with an example if you have one.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: Would it need any of these?
+      description: They need more care, because NetBench must never change a host silently.
+      options:
+        - label: Root, or a change to the host (sysctl, interfaces, CPU settings)
+        - label: A live network interface
+        - label: A new external tool or Python dependency
+        - label: A change to the result files or the exit codes

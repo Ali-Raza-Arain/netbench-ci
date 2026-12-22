@@ -1,0 +1,21 @@
+{
+  "tool_version": "5.15.0",
+  "kernel": "5.15.0-208-generic",
+  "distro": "Ubuntu 22.04.5 LTS",
+  "captured_at": "2026-12-20",
+  "argv": [
+    "ip",
+    "-n",
+    "nbfx",
+    "link",
+    "set",
+    "dev",
+    "nbfxa",
+    "xdpdrv",
+    "object",
+    "xdp_pass.bpf.o",
+    "program",
+    "xdp_pass"
+  ],
+  "exit_code": 255
+}

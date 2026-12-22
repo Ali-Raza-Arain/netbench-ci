@@ -1,0 +1,1 @@
+object file doesn't contain sec prog

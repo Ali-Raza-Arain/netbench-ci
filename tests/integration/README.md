@@ -31,6 +31,8 @@ Afterwards check that nothing is left: `sudo ls -A /sys/fs/bpf` shows no `netben
 Host of the last run: a Multipass VM, Ubuntu 24.04, kernel 6.8.0, bpftool 7.4.0, 2 vCPU, 4 GB. All 13 tests passed,
 5 runs in a row, 8–9 s each. Again 2026-12-05 with the 3 new give-back tests: 16 passed, 8.7 s. Nothing was left in `/sys/fs/bpf` afterwards.
 
+2026-12-20 on Ubuntu 22.04 (VM `nb22`: kernel 5.15.0, bpftool 5.15.225, iproute2 5.15.0, 4 vCPU): all 29 passed, nothing left.
+
 ## Two-run noise check (T2.10)
 
 Each built-in scenario run twice with `--cpu 1` in that VM. The acceptance is: in each case, CV ≤ 5 % or stdev ≤ the

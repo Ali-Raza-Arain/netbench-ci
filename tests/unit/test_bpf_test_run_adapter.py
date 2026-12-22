@@ -2,6 +2,7 @@
 # FR-SAFE-004, ADAPTER_SPEC § 3
 """The ``bpf_test_run`` adapter, replaying what real bpftool printed (T2.2). No root needed."""
 
+import dataclasses
 import json
 import os
 import stat
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from helpers.elf import elf_object
 from helpers.fake_runner import FakeRunner
 from helpers.tool_output import TOOL_OUTPUT
 
@@ -371,6 +373,26 @@ def test_a_program_that_is_not_in_the_object_names_what_is(
     assert "xdp_parse_drop" in caught.value.message
     assert "found: other, xdp_pass" in caught.value.message
     assert [outcome.status for outcome in ctx.tracker.cleanup_all()] == ["removed"]
+
+
+def test_a_pin_named_after_the_section_is_found_as_bpftool_5_15_makes_it(
+    loaded: LoadedScenario, root: Path, tmp_path: Path
+) -> None:
+    captured_5_15 = TOOL_OUTPUT / "bpftool" / "5.15.225"
+    pin = (captured_5_15 / "ls-pins.xdp_parse_drop.txt").read_text(encoding="utf-8").strip()
+    path = tmp_path / "xdp_parse_drop.bpf.o"
+    path.write_bytes(elf_object([("xdp_parse_drop", "xdp")]))
+    procs = FakeRunner()
+    procs.add(LOADALL, effect=pins_of(root, pin))
+    procs.add(PROG_RUN, stdout=(captured_5_15 / "prog-run.pass.txt").read_text(encoding="utf-8"))
+    scenario = dataclasses.replace(loaded, object_path=path)
+
+    ctx = set_up(scenario, root, tmp_path, procs)
+    outcome = BpfTestRunAdapter().run_sample(scenario, ctx, 0, "measure", "udp-64")
+
+    assert outcome.ok, outcome.error
+    assert procs.calls[-1].args[:6] == (*PROG_RUN, "pinned", f"{PIN_DIR}/xdp")
+    assert by_metric(outcome)["prog_ns_per_packet"].value == 6.0
 
 
 def test_loader_output_is_kept_on_success_too(

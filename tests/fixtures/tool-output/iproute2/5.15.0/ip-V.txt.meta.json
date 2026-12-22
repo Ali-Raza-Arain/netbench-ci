@@ -1,0 +1,11 @@
+{
+  "tool_version": "5.15.0",
+  "kernel": "5.15.0-208-generic",
+  "distro": "Ubuntu 22.04.5 LTS",
+  "captured_at": "2026-12-20",
+  "argv": [
+    "ip",
+    "-V"
+  ],
+  "exit_code": 0
+}

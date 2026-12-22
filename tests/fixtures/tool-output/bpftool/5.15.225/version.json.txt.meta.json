@@ -1,0 +1,12 @@
+{
+  "tool_version": "5.15.225",
+  "kernel": "5.15.0-208-generic",
+  "distro": "Ubuntu 22.04.5 LTS",
+  "captured_at": "2026-12-20",
+  "argv": [
+    "bpftool",
+    "-j",
+    "version"
+  ],
+  "exit_code": 0
+}

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from helpers.elf import elf_object
 from helpers.fake_runner import FakeRunner
 
 from netbench_ci.errors import BackendError, HostEnvironmentError, InputError
@@ -333,6 +334,19 @@ def test_a_bad_mac_from_ip_is_a_backend_error(root: Path) -> None:
         lab.create([2], OBJECT, "xdp_drop")
 
     assert "\x1b" not in caught.value.message
+
+
+def test_a_program_alone_in_its_section_is_attached_by_section(root: Path, tmp_path: Path) -> None:
+    # iproute2 5.15 knows no "program" (ip-link-set.program-unknown.stderr.txt).
+    path = tmp_path / "one.bpf.o"
+    path.write_bytes(elf_object([("xdp_drop", "xdp")]))
+    runner = happy_runner(root)
+    lab, _ = make(root, runner, FakeAffinity({0, 1, 2, 3}))
+
+    lab.create([2], path, "xdp_drop")
+
+    (attach,) = [args for args in commands(runner) if "xdpdrv" in args]
+    assert attach[-4:] == ("object", str(path), "section", "xdp")
 
 
 def test_a_program_the_kernel_refuses_is_a_backend_error(root: Path) -> None:

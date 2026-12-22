@@ -114,6 +114,6 @@ def test_a_program_name_not_in_the_object_cleans_up(tmp_path: Path) -> None:
     code, result = run(tmp_path, "xdp_pass", name="not_there")
 
     assert code == ExitCode.BACKEND_FAILURE
-    assert "found: xdp_pass" in result.run.error.message  # type: ignore[attr-defined]
+    assert "found: xdp" in result.run.error.message  # type: ignore[attr-defined]
     assert ours() == []
     assert "xdp_pass" not in loaded_xdp_programs()

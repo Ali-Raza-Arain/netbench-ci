@@ -68,3 +68,7 @@ jobs:
       - name: compare timing
         shell: bash
         run: build/wheel-check/bin/python -I scripts/perf_compare.py | tee -a "$GITHUB_STEP_SUMMARY"
+      # The other NFR-PERF budgets, in the same way: start-up, memory, and what a run costs around its commands.
+      - name: own cost
+        shell: bash
+        run: build/wheel-check/bin/python -I scripts/perf_self.py | tee -a "$GITHUB_STEP_SUMMARY"

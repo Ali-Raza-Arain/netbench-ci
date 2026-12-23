@@ -471,7 +471,7 @@ class _UniqueKeyLoader(yaml.SafeLoader):
     (threat T6). Scenarios are short enough to write out, so there is nothing to limit.
     """
 
-    def compose_node(self, parent: yaml.Node | None, index: Any) -> yaml.Node | None:
+    def compose_node(self, parent: yaml.Node | None, index: Any) -> yaml.Node:
         """Compose as usual, refusing an alias (Any: PyYAML passes a node or an int here)."""
         if self.check_event(yaml.events.AliasEvent):
             raise yaml.composer.ComposerError(

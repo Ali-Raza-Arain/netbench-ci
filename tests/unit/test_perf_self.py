@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parents[2] / "scripts" / "perf_self.py"
+OBJECT = Path(__file__).parents[2] / "bpf" / "build" / "xdp_parse_drop.bpf.o"
 HEAVY = {"pydantic", "yaml", "netbench_ci.runner", "netbench_ci.results"}
 
 
@@ -32,6 +33,8 @@ def test_version_imports_nothing_heavy() -> None:
 
 
 @pytest.mark.skipif(not SCRIPT.is_file(), reason="scripts/ is not shipped in the sdist")
+# The CI test job does not build bpf/; its build job runs the script with the wheel instead.
+@pytest.mark.skipif(not OBJECT.is_file(), reason="needs make -C bpf")
 def test_the_script_measures_every_budget() -> None:
     done = subprocess.run(  # noqa: S603  (an argument list, no shell)
         [sys.executable, "-I", str(SCRIPT), "--repeat", "1", "--samples", "100"],

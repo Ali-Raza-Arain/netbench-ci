@@ -151,7 +151,7 @@ job, and `netbench compare` them. `netbench ab` ran on a real kernel in a VM (T4
 a comment-only change was `inconclusive` (exit 5, CV over 5 % on 5–6 ns programs), the ~10× slower build a
 `regression` (exit 1), and the artifact held the comparison, both results and the raw logs.
 
-#### Lab mode in the same job (backend `lab_veth`, unreleased: 0.3.0)
+#### Lab mode in the same job (backend `lab_veth`, since 0.3.0)
 
 Lab mode measures under real packet flow. The workflow stays the same; only the benchmark step changes:
 

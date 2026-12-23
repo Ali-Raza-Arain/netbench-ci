@@ -12,7 +12,7 @@ Status: Draft v1.
 
 ## 2. Targets
 
-| Dimension | Target for 0.2.0 | Notes |
+| Dimension | Target for 0.3.0 | Notes |
 |---|---|---|
 | OS | Linux only | Other OSes: `doctor` exits 3 with a clear message |
 | Python | 3.11, 3.12, 3.13 | CI matrix. `requires-python = ">=3.11"` |
@@ -50,7 +50,7 @@ Fill in only from real runs. Copy the row template.
 | 2026-12-20 | Ubuntu 22.04 | 5.15.0-208-generic | Intel Core i7-12800H (4 vCPU) | KVM VM (Multipass) on a laptop, run pinned to CPU 1 | 3.12.16 | 5.15.225 / not reported | 0 of 20 | 20 of 20 | `scripts/method_validation.py` (after 0.2.1) |
 | 2026-12-21 | Ubuntu 24.04 | 7.0.0-44-generic | Intel Core i7-12800H (20 logical) | **Bare metal** (laptop), run pinned to CPU 2 | 3.12.3 | 7.7.0 / 1.7 | 0 of 20 | 20 of 20 | `scripts/method_validation.py` (after 0.2.1) |
 
-Lab mode (backend `lab_veth`, `method_validation.py --lab`, unreleased):
+Lab mode (backend `lab_veth`, `method_validation.py --lab`, since 0.3.0):
 
 | Date | Distro | Kernel | CPU | Host type | Python | bpftool / libbpf | A/A FP (n=20) | Sensitivity (n=20) | By |
 |---|---|---|---|---|---|---|---|---|---|

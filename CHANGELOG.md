@@ -6,6 +6,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 - Lab mode: backend `lab_veth` for `run`, `ab`, `validate` and `doctor` (ADR-0013). A scenario with `lab` and `traffic`
   sections measures a program under real packet flow: the kernel's pktgen sends from one network namespace over a veth

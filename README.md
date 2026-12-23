@@ -10,13 +10,11 @@ generator of its own.
 
 ## Status
 
-**0.2.1, public beta.** The first complete workflow: `run`, `baseline`, `compare`, `ab` and `report`, measured with
-the kernel's `BPF_PROG_TEST_RUN`. Where it has run: Ubuntu 24.04 (kernel 6.8, bpftool 7.4) in a VM and on GitHub-hosted
-runners; the method validation (A/A and sensitivity runs) passed on a GitHub runner
-([compatibility](docs/engineering/COMPATIBILITY.md)). It does not work on Ubuntu 22.04; the code in this repository does, and
-0.3.0 will. Other setups are untested.
-[Lab mode](#lab-mode-real-packet-flow) (real packet flow over a veth pair) is in this repository, not in a release yet:
-it comes with 0.3.0.
+**0.3.0, public beta.** `run`, `baseline`, `compare`, `ab` and `report`, measured with the kernel's `BPF_PROG_TEST_RUN`
+or, in [lab mode](#lab-mode-real-packet-flow), with real packet flow over a veth pair. Tested on Ubuntu 22.04 (kernel 5.15)
+and 24.04 (kernels 6.8 and 7.0), in VMs, on GitHub-hosted runners and on one bare-metal laptop; lab mode in VMs only. The
+method validation (A/A and sensitivity runs) passed on each ([compatibility](docs/engineering/COMPATIBILITY.md)). Other
+setups are untested. Versions up to 0.2.1 do not work on Ubuntu 22.04.
 
 ## Requirements
 
@@ -106,8 +104,6 @@ sudo .venv/bin/netbench run my-filter.yaml --cpu 1
 
 ## Lab mode: real packet flow
 
-*Not in a release yet (0.3.0). Until then: a source checkout, see [Development](#development).*
-
 `BPF_PROG_TEST_RUN` measures the program alone. Lab mode (backend `lab_veth`) runs it where packets arrive: the kernel's
 pktgen sends from one network namespace over a veth pair to the program in another, each on its own CPU.
 
@@ -177,8 +173,10 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](docs/en
 
 ## Not yet, and known limits
 
-- Lab mode in a release (0.3.0). It measures a veth pair, not a network card: native XDP, one IPv4 UDP flow.
-- Support claims beyond the one tested setup above ([compatibility](docs/engineering/COMPATIBILITY.md)).
+- Lab mode measures a veth pair, not a network card: native XDP, one IPv4 UDP flow.
+- Support claims beyond the tested setups above ([compatibility](docs/engineering/COMPATIBILITY.md)).
+- Small changes to very short programs: in our VM, micro mode found a change of 2 ns on a 5 ns program every time, but not
+  1 ns. Lab mode, or a longer program, shows smaller ones ([smallest slowdown found](docs/engineering/COMPATIBILITY.md#smallest-slowdown-found)).
 - Programs of a few nanoseconds in a VM are often too noisy to judge (CV over 5 %, verdict `inconclusive`): pin the
   CPU with `--cpu`, use `ab`, and prefer a quiet host. [CI integration](docs/engineering/CI_INTEGRATION.md) has a
   pull-request workflow, run once on a VM-backed self-hosted runner.

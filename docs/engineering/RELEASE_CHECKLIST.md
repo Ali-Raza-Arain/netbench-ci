@@ -39,7 +39,9 @@ Preferred: **Trusted Publishing** from GitHub Actions. No long-lived token.
 2. Optional dry run on TestPyPI with a separate trusted publisher.
 3. Bump the version, commit, then `git tag -a vX.Y.Z -m "vX.Y.Z"` on `main` and push the tag (owner only).
    `release.yml` refuses a tag that differs from the version in `pyproject.toml`.
-4. `release.yml` builds and publishes after the environment reviewer approves.
+4. `release.yml` runs lint, types and unit tests (3.11–3.13), builds, and publishes only if all passed, after the
+   environment reviewer approves. Before the tag, check that `ci` is green on `main` too (`gh run list --branch main`):
+   `ci` also builds the wheel and times it, and a tag does not wait for it.
 5. Create a GitHub Release from the CHANGELOG section.
 
 Fallback (manual, as done for 0.1.0): `python -m twine upload dist/*` with username `__token__`

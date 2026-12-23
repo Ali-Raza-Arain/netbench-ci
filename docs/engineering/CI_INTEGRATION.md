@@ -66,7 +66,8 @@ and uploads its summary as an artifact. It gathers evidence and gates nothing. I
 changes the script or the workflow.
 
 ### A.4 Release (`release.yml`, M4)
-On a `v*` tag: build, `twine check`, then publish with PyPI **Trusted Publishing** (OIDC,
+On a `v*` tag: lint, types and unit tests on Python 3.11–3.13 (as `ci.yml`'s test job: a tag does not wait for
+`ci.yml`), build, `twine check`, then publish only if all of them passed, with with PyPI **Trusted Publishing** (OIDC,
 `pypa/gh-action-pypi-publish`, environment `pypi` with required reviewer). No API tokens are
 stored in the repository. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 

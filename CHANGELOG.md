@@ -15,6 +15,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - `--allow-sysctl` is now used: naming `prog_run_ns_per_packet` in a lab scenario turns on `kernel.bpf_stats_enabled` for
   the run, and restores it.
 - `doctor`: check `kernel.pktgen`, required for `lab_veth`.
+- `scripts/perf_self.py`: prints what NetBench itself costs (start-up, memory, and the time a run adds per sample,
+  NFR-PERF-001 to 006); `ci.yml` runs it with the built wheel. Gates nothing.
+- `scripts/sensitivity_ladder.py` and `bpf/ladder/` (`make -C bpf ladder`): the smallest slowdown NetBench reports on a host
+  (BENCHMARK_METHODOLOGY § 10, test 4). The slower builds are not in the wheel.
 - Built-in lab scenarios `lab-xdp-drop`, `lab-xdp-parse-drop` (needs `--allow-sysctl`) and `lab-xdp-parse-drop-max`. They
   use CPUs 1 and 2.
 - `cleanup --stale` finds `kernel.bpf_stats_enabled` left on by a killed run, through the marker file the run keeps in

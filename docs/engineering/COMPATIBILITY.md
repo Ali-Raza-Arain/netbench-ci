@@ -115,3 +115,42 @@ Notes on the 2026-12-14 GitHub row (T6.6, rule 4b "clear despite noise", ADR-001
   noise check: all quiet. A/A CV median 0 %, 10.8 % of sides over 5 %.
 - The run before it on the same day (old method, commit `991648f`): A/A and sensitivity met, the two-run noise check
   not (runner noise, not a verdict rule).
+
+## Smallest slowdown found
+
+Test 4 of [BENCHMARK_METHODOLOGY § 10](BENCHMARK_METHODOLOGY.md#10-validating-the-method-required-before-020), with
+`scripts/sensitivity_ladder.py`. Host: Ubuntu 24.04, kernel 6.8, Intel Core i7-12800H (4 vCPU), KVM VM (Multipass) on a quiet
+laptop on AC power, profile `performance`. Medians over the comparisons; a slowdown is the measured one, not a target.
+
+Micro mode, `builtin:micro-xdp-parse-drop`, `--cpu 1`, 20 comparisons per build, 2026-12-23. Base 5 ns.
+
+| Measured slowdown | `regression` |
+|---|---|
+| +1 ns (+20 %) | 0 of 20 (two builds) |
+| +2 ns (+40 %) | 20 of 20 |
+| +4 ns (+80 %) | 20 of 20 |
+| +5 ns (+100 %) | 20 of 20 |
+
+- **Found from +2 ns on.** The kernel reports whole ns, and the built-in threshold is 1.5 ns (`regression_abs`), so +1 ns is
+  never a regression there. On a 5 ns program a few percent cannot be seen in micro mode; use lab mode or a longer program.
+- A first run (2026-12-21, laptop busy in 34 of 80 load records) gave 18 of 20 at +2 ns and 19 of 20 at +4 ns.
+
+Lab mode, `builtin:lab-xdp-parse-drop`, 6 comparisons per build (5 for the first), 2026-12-21 and 2026-12-23. Base 23–24 ns
+for the program, about 1,000 ns for NAPI.
+
+| `prog_run_ns_per_packet` slowdown | `regression` | `dut_napi_ns_per_packet` slowdown | `regression` |
+|---|---|---|---|
+| +0.0 ns (+0.1 %) | 0 of 5 | −0.7 % | 0 of 5 |
+| +0.4 ns (+1.6 %) | 0 of 6 | +0.5 % | 0 of 6 |
+| +2.6 ns (+11 %) | 3 of 6 | −0.3 % | 0 of 6 |
+| +7.6 ns (+30 %) | 3 of 6 | −0.1 % | 0 of 6 |
+| +19 ns (+83 %) | 6 of 6 | +17 ns (+1.7 %) | 0 of 6 |
+| +41 ns (+181 %) | 6 of 6 | +41 ns (+4.3 %) | 1 of 6 |
+| +84 ns (+353 %) | 6 of 6 | +87 ns (+8.6 %) | 2 of 6 |
+| +167 ns (+701 %) | 6 of 6 | +168 ns (+16.5 %) | 4 of 6 |
+
+- **`prog_run_ns_per_packet` is found every time from +19 ns on**, and half the time from +2.6 ns (+11 %) on. Below that the
+  verdict was `inconclusive`, never a wrong `pass`: in those comparisons the CV within loads was 12–24 %, over the 5 % limit.
+- `dut_napi_ns_per_packet` adds the program's cost to about 1,000 ns of other work, so the same change is a few percent there,
+  under or near the 5 % threshold. It is found in at most 4 of 6. The overall verdict follows the program metric.
+- Few comparisons per build (6): the shares are rough.

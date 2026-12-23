@@ -89,6 +89,7 @@ netbench-ci/
 │   ├── LICENSE                   # (GPL-2.0-only OR BSD-2-Clause) for this directory, ADR-0008
 │   ├── GPL-2.0-only.txt          # full GPL text
 │   ├── xdp_parse.h               # parsing shared by the parse programs, also tested as host code
+│   ├── ladder/                   # slower builds of xdp_parse_drop, make -C bpf ladder → build-ladder/ (T6.5; not shipped)
 │   ├── xdp_pass.bpf.c
 │   ├── xdp_drop.bpf.c
 │   ├── xdp_parse_drop.bpf.c      # parses eth/ip/udp, drops UDP to a port

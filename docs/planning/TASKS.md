@@ -450,5 +450,7 @@ for the owner.
   sample was `inconclusive` (CV within loads 20–45 %) although the CI's lower bound was +594 % (release check,
   2026-12-13). Decide by ADR whether a CI far past the threshold should outweigh the noise gate (ADR-0012), then
   re-run METHODOLOGY § 10 (owner, 2026-12-13).
-- [ ] **T6.5** Finer sensitivity check: a sample a few percent slower than `xdp_parse_drop`, added to
+- [x] **T6.5** Finer sensitivity check: a sample a few percent slower than `xdp_parse_drop`, added to
   METHODOLOGY § 10, to show the smallest change found (T3.7's slow sample is ~12× slower; owner, 2026-12-05).
+  Done 2026-12-23 as a series of slower builds (owner, 2026-12-21: a few percent of a 5 ns program is under the clock's 1 ns
+  step): micro mode finds +2 ns every time, lab mode +19 ns; [COMPATIBILITY](../engineering/COMPATIBILITY.md#smallest-slowdown-found).

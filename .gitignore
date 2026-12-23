@@ -20,6 +20,7 @@ htmlcov/
 
 # BPF build output
 bpf/build/
+bpf/build-ladder/
 
 # Editors / OS
 .idea/

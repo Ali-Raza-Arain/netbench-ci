@@ -42,7 +42,7 @@ dev = [
   "markdown-it-py>=3",
   "ruff>=0.6",
   "mypy>=1.10",
-  "types-PyYAML",
+  "types-PyYAML>=6.0.12.20261223",  # compose_node returns Node (scenario.py)
   "build",
   "twine",
   "hatchling>=1.27",  # tests import hatch_build.py, the wheel build hook

@@ -666,13 +666,14 @@ def _doctor(args: argparse.Namespace) -> int:
 
     if args.backend is not None:
         registry.get_adapter(args.backend)  # InputError listing the names if unknown
-    report = doctor.run_checks(
-        doctor.CheckContext.from_host(), backend=args.backend, strict=args.strict
-    )
+    ctx = doctor.CheckContext.from_host()
+    report = doctor.run_checks(ctx, backend=args.backend, strict=args.strict)
     if args.json:
         _print_json(report.to_json())
     else:
-        _print_out(doctor.render_text(report, color=use_color(sys.stdout, disabled=args.no_color)))
+        color = use_color(sys.stdout, disabled=args.no_color)
+        install = doctor.install_command(report, ctx.root)
+        _print_out(doctor.render_text(report, color=color, install=install))
     return report.exit_code
 
 

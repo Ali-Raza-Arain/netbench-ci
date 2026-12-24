@@ -280,12 +280,7 @@ def _version_unknown(path: str) -> Finding:
 def _tools_bpftool(ctx: CheckContext) -> Finding:
     path = ctx.which("bpftool")
     if not path:
-        return Finding(
-            "fail",
-            "bpftool not found on PATH",
-            "sudo apt install linux-tools-common linux-tools-$(uname -r)  "
-            "(or: sudo apt install bpftool)",
-        )
+        return Finding("fail", "bpftool not found on PATH", install_hint(ctx, "tools.bpftool"))
     output = _probe(ctx, ["bpftool", "-j", "version"])
     parsed = toolversions.parse_bpftool_version(output) if output is not None else None
     if parsed is None:
@@ -301,7 +296,7 @@ def _tools_clang(ctx: CheckContext) -> Finding:
         return Finding(
             "fail",
             "clang not found on PATH (needed only to build BPF programs)",
-            "sudo apt install clang llvm libbpf-dev",
+            install_hint(ctx, "tools.clang"),
         )
     output = _probe(ctx, ["clang", "--version"])
     version = toolversions.parse_clang_version(output) if output is not None else None
@@ -311,7 +306,7 @@ def _tools_clang(ctx: CheckContext) -> Finding:
 def _tools_ip(ctx: CheckContext) -> Finding:
     path = ctx.which("ip")
     if not path:
-        return Finding("fail", "ip (iproute2) not found on PATH", "sudo apt install iproute2")
+        return Finding("fail", "ip (iproute2) not found on PATH", install_hint(ctx, "tools.ip"))
     output = _probe(ctx, ["ip", "-V"])
     parsed = toolversions.parse_iproute2_version(output) if output is not None else None
     if parsed is None:
@@ -327,7 +322,8 @@ _XDP_TOOLS = ("xdp-loader", "xdp-bench", "xdp-trafficgen")
 def _tools_xdp_tools(ctx: CheckContext) -> Finding:
     missing = [tool for tool in _XDP_TOOLS if not ctx.which(tool)]
     if missing:
-        return Finding("fail", f"missing: {', '.join(missing)}", "sudo apt install xdp-tools")
+        hint = install_hint(ctx, "tools.xdp_tools")
+        return Finding("fail", f"missing: {', '.join(missing)}", hint)
     output = _probe(ctx, ["xdp-loader", "--version"])
     version = toolversions.parse_xdp_tools_version(output) if output is not None else None
     if version is None:
@@ -339,7 +335,7 @@ def _tools_ethtool(ctx: CheckContext) -> Finding:
     path = ctx.which("ethtool")
     if path:
         return Finding("ok", path)
-    return Finding("fail", "ethtool not found on PATH", "sudo apt install ethtool")
+    return Finding("fail", "ethtool not found on PATH", install_hint(ctx, "tools.ethtool"))
 
 
 def _cpu_governor(ctx: CheckContext) -> Finding:
@@ -432,9 +428,114 @@ def _pktgen(ctx: CheckContext) -> Finding:
     return Finding(
         "fail",
         f"this kernel ({release.strip()}) has no pktgen module",
-        "install the kernel's full set of modules (on Ubuntu cloud kernels: "
-        "linux-modules-extra-$(uname -r))",
+        install_hint(ctx, "kernel.pktgen"),
     )
+
+
+# --- install hints (FR-DIAG-007) ------------------------------------------------------------------
+
+_TESTED_DISTROS = frozenset({"ubuntu"})
+"""os-release IDs whose install commands were run for real. Others say "untested"."""
+_INSTALLER = {
+    "ubuntu": "sudo apt install",
+    "debian": "sudo apt install",
+    "fedora": "sudo dnf install",
+}
+_PACKAGES: dict[str, dict[str, tuple[str, ...]]] = {
+    "tools.bpftool": {
+        "ubuntu": ("linux-tools-common", "linux-tools-$(uname -r)"),
+        "debian": ("bpftool",),
+        "fedora": ("bpftool",),
+    },
+    "tools.clang": {
+        "ubuntu": ("clang", "llvm", "libbpf-dev"),
+        "debian": ("clang", "llvm", "libbpf-dev"),
+        "fedora": ("clang", "llvm", "libbpf-devel"),
+    },
+    "tools.ip": {"ubuntu": ("iproute2",), "debian": ("iproute2",), "fedora": ("iproute",)},
+    "tools.xdp_tools": {
+        "ubuntu": ("xdp-tools",),
+        "debian": ("xdp-tools",),
+        "fedora": ("xdp-tools",),
+    },
+    "tools.ethtool": {"ubuntu": ("ethtool",), "debian": ("ethtool",), "fedora": ("ethtool",)},
+    "kernel.pktgen": {"ubuntu": ("linux-modules-extra-$(uname -r)",)},
+}
+"""Packages that provide what a check found missing, per distribution family."""
+_BY_PACKAGE_MANAGER = "with your distribution's package manager"
+_GENERIC = {
+    "tools.bpftool": f"install bpftool {_BY_PACKAGE_MANAGER}",
+    "tools.clang": f"install clang, llvm and the libbpf headers {_BY_PACKAGE_MANAGER}",
+    "tools.ip": f"install iproute2 {_BY_PACKAGE_MANAGER}",
+    "tools.xdp_tools": f"install xdp-tools {_BY_PACKAGE_MANAGER}",
+    "tools.ethtool": f"install ethtool {_BY_PACKAGE_MANAGER}",
+    "kernel.pktgen": "install the kernel's full set of modules (pktgen is often packaged apart)",
+}
+
+
+def distro_family(root: Path) -> str | None:
+    """``ubuntu``, ``debian`` or ``fedora`` from os-release (``ID``, then ``ID_LIKE``), or None."""
+    fields = _os_release(root)
+    for name in (fields.get("ID", ""), *fields.get("ID_LIKE", "").split()):
+        if name in _INSTALLER:
+            return name
+    return None
+
+
+def _os_release(root: Path) -> dict[str, str]:
+    text = fsread.read_text("etc/os-release", root)
+    if isinstance(text, Unavailable):
+        text = fsread.read_text("usr/lib/os-release", root)
+    if isinstance(text, Unavailable):
+        return {}
+    fields = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            fields[key.strip()] = value.strip().strip("\"'").lower()
+    return fields
+
+
+def install_hint(ctx: CheckContext, check_id: str) -> str:
+    """The remediation for a missing tool or module: an install command when the distro is known."""
+    family = distro_family(ctx.root)
+    command = _install(family, _PACKAGES[check_id].get(family or "", ()))
+    if family is None or command is None:
+        return _GENERIC[check_id]
+    distro = _os_release(ctx.root).get("ID", family)
+    return command if distro in _TESTED_DISTROS else f"{command}  (untested on {distro})"
+
+
+def install_command(
+    report: DoctorReport, root: Path, checks: Sequence["Check"] | None = None
+) -> str | None:
+    """One command that installs every missing package the report's backend needs, or None.
+
+    Only checks some backend needs count (with ``--backend``, only that backend's), and only when
+    their remediation is the install hint: a tool that is present but whose version is unknown
+    has nothing to install. Optional tools keep their own hint.
+    """
+    family = distro_family(root)
+    if family is None:
+        return None
+    by_id = {check.id: check for check in (CHECKS if checks is None else checks)}
+    packages: list[str] = []
+    for result in report.checks:
+        check = by_id.get(result.id)
+        needed = result.required if report.backend else bool(check and check.required_for)
+        own = _PACKAGES.get(result.id, {}).get(family, ())
+        hint = _install(family, own)
+        if result.status == "ok" or not needed or hint is None:
+            continue
+        if result.remediation is not None and result.remediation.startswith(hint):
+            packages += [package for package in own if package not in packages]
+    return _install(family, tuple(packages))
+
+
+def _install(family: str | None, packages: tuple[str, ...]) -> str | None:
+    if family is None or not packages:
+        return None
+    return f"{_INSTALLER[family]} {' '.join(packages)}"
 
 
 _BPF_BACKENDS = frozenset({"bpf_test_run", "lab_veth"})
@@ -467,8 +568,12 @@ _STATUS_COLORS = {"ok": "\033[32m", "warn": "\033[33m", "fail": "\033[31m", "ski
 _RESET = "\033[0m"
 
 
-def render_text(report: DoctorReport, *, color: bool) -> str:
-    """Human-readable report in the layout of CLI_SPEC § 3.1. Ends with a newline."""
+def render_text(report: DoctorReport, *, color: bool, install: str | None = None) -> str:
+    """Human-readable report in the layout of CLI_SPEC § 3.1. Ends with a newline.
+
+    ``install``: one command for everything missing (``install_command``), printed before the
+    summary. Text only: the JSON report has each check's remediation.
+    """
     title = f"NetBench CI {report.tool.version} — doctor"
     if report.backend:
         title += f" (backend: {report.backend})"
@@ -481,6 +586,8 @@ def render_text(report: DoctorReport, *, color: bool) -> str:
         lines.append(f"  {status} {check.id:<{width}}  {check.detail}")
         if check.remediation:
             lines.append(f"        → {check.remediation}")
+    if install:
+        lines.append(f"Install what is missing: {install}")
     summary = ", ".join(f"{getattr(report.summary, s)} {s}" for s in STATUSES)
     footer = f"Summary: {summary} → exit {report.exit_code}"
     if report.strict:

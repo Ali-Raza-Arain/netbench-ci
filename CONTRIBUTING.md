@@ -78,7 +78,10 @@ Privileged tests are skipped unless `NETBENCH_PRIVILEGED_TESTS=1` is set and the
 ## Things a pull request must never do
 
 - Use `shell=True` or build command strings from user input.
-- Report a missing measurement as `0`.
+- Report a missing measurement as `0`, or any number the host did not give: a missing value gets a status and a
+  reason.
+- Remove or change anything a run did not create itself. Cleanup runs in reverse order, can run twice, also runs on
+  errors and signals, and reports what it could not remove (exit 6).
 - Change host networking, sysctls or CPU settings without the documented opt-in and restore.
 - Commit secrets, tokens, host-specific paths, captured hostnames or private lab details.
 - Claim support for a kernel, NIC or distribution that has not been tested.

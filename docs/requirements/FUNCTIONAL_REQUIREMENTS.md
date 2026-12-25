@@ -30,6 +30,10 @@ Priority: unmarked = MVP (0.2.0). *(Should)* = after the MVP or if time allows.
   `warn` into `fail`.
 - **FR-DIAG-006** Tool versions (bpftool, libbpf, clang, xdp-tools, iproute2) SHOULD be reported
   when detectable.
+- **FR-DIAG-007** The remediation for a missing tool or kernel module SHOULD be the install command of
+  the host's distribution (from os-release), marked "untested" where it was not run for real, and a
+  general instruction where the distribution is unknown. The text report SHOULD end with one command
+  that installs everything missing that a backend needs. `doctor` never runs an installer.
 
 ## Scenario configuration
 

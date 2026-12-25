@@ -6,6 +6,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 
 ## [Unreleased]
 
+### Added
+- `doctor`: the remediation of a missing tool or of the pktgen module is the install command of the host's distribution
+  (Ubuntu and Debian `apt`, Fedora `dnf`; marked untested outside Ubuntu), and the text report ends with one command that
+  installs everything a backend needs. It was always `apt` before. `doctor` still installs nothing.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

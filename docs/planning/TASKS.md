@@ -454,3 +454,9 @@ for the owner.
   METHODOLOGY § 10, to show the smallest change found (T3.7's slow sample is ~12× slower; owner, 2026-12-05).
   Done 2026-12-23 as a series of slower builds (owner, 2026-12-21: a few percent of a 5 ns program is under the clock's 1 ns
   step): micro mode finds +2 ns every time, lab mode +19 ns; [COMPATIBILITY](../engineering/COMPATIBILITY.md#smallest-slowdown-found).
+
+## M7 — After 0.3.0
+
+- [x] **T7.1** `doctor` install hints for the host's distribution (F-38, FR-DIAG-007): Ubuntu and Debian `apt`, Fedora
+  `dnf`, "untested" where not run for real, a general hint otherwise; one install line in the text report. Never
+  installs anything. Done 2026-12-23 (owner: always on, no `--fix-hints` flag; Ubuntu, Debian and Fedora).

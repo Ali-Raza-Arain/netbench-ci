@@ -106,6 +106,13 @@ How a status is decided (T1.1):
 - `--backend` accepts the registered backends: `bpf_test_run` and `lab_veth`. An unknown
   name exits 2 with `error: unknown backend '…'` and the list of names (FR-EXT-003).
 
+- Install hints (FR-DIAG-007, T7.1): a missing tool or pktgen module gets the install command of the host's
+  distribution, read from `/etc/os-release` (else `/usr/lib/os-release`): `ID`, then `ID_LIKE`. Ubuntu and Debian
+  get `sudo apt install …`, Fedora and its relatives `sudo dnf install …`. Only Ubuntu's commands were run for real;
+  any other `ID` gets "(untested on ID)" after the command. An unknown distribution gets "install … with your
+  distribution's package manager". The text report then adds, before the summary, `Install what is missing: …`:
+  one command for every missing package that a backend needs (with `--backend`, that backend), not the optional
+  tools. The JSON report has no such line; each check's `remediation` holds its command. Nothing is installed.
 - Values that cannot be read (missing permission, I/O error) give `warn` with the reason. A
   feature the host does not expose (no cpufreq, no boost or SMT file) gives `skip`.
 - Tool versions come from `bpftool -j version`, `clang --version`, `ip -V` and

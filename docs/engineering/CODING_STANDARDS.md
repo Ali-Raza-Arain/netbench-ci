@@ -173,6 +173,7 @@ license compatibility with Apache-2.0, and wheel availability. Then update this 
 
 ## 4. Git and pull requests
 
-- Conventional Commits. One task per pull request. Reference the task and requirement IDs.
+- Commit messages: a short imperative summary with no type prefix (CONTRIBUTING § Commit messages). One task
+  per pull request. Reference the task and requirement IDs.
 - No generated files committed (`bpf/build/`, `dist/`, `.netbench/`).
 - Keep `CHANGELOG.md` → `[Unreleased]` current.

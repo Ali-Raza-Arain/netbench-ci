@@ -56,13 +56,14 @@ that needs root.
 
 ## Commit messages
 
-Use [Conventional Commits](https://www.conventionalcommits.org/):
+A short summary in the imperative mood, with no type prefix (no `feat:`, `fix:` and the like). Add a body when
+the reason for the change is not obvious from the summary.
 
 ```
-feat(doctor): detect CAP_BPF and CAP_NET_ADMIN from CapEff
-fix(compare): treat zero baseline median as inconclusive
-docs(adr): accept ADR-0003 first backend
-test(stats): add fixtures for high-CV samples
+Detect CAP_BPF and CAP_NET_ADMIN from CapEff
+Treat a zero baseline median as inconclusive
+Accept ADR-0003, the first backend
+Add fixtures for high-CV samples
 ```
 
 ## Tests

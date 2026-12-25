@@ -64,6 +64,18 @@ body:
         - Other
     validations:
       required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Which backend?
+      description: The scenario's `backend` key. Built-in `micro-*` scenarios use `bpf_test_run`, `lab-*` ones `lab_veth`.
+      options:
+        - bpf_test_run (micro benchmark)
+        - lab_veth (lab mode, real packets)
+        - None (doctor, validate, compare, report or schema)
+        - Not sure
+    validations:
+      required: true
   - type: textarea
     id: more
     attributes:

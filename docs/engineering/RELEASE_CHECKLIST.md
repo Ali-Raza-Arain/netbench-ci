@@ -54,7 +54,7 @@ and a **project-scoped** API token. Revoke the old account-wide token after the 
       only after the repo is public.
 - [ ] Announce only verified capabilities.
 
-## 5. Making the repository public (done 2026-12-25; an open box is still to check)
+## 5. Making the repository public (done 2026-12-25)
 
 - [x] History scanned for secrets (see above). If something was ever committed, rotate it.
       Rewriting history is not enough.
@@ -72,6 +72,6 @@ and a **project-scoped** API token. Revoke the old account-wide token after the 
       every outside contributor.
 - [x] Turn on Discussions (Settings → Features) and keep the categories Q&A, Ideas and Show and tell: the issue forms and
       CONTRIBUTING.md link to them. Private vulnerability reporting (above) is also the contact in CODE_OF_CONDUCT.md.
-- [ ] Open "New issue" once and check that both forms and both links show and work.
+- [x] Open "New issue" once and check that both forms and both links show and work.
 - [x] Add topics and a description. (Issue forms and CODE_OF_CONDUCT.md: done in T6.4.)
 - [x] The project links on the PyPI page open the public repository.

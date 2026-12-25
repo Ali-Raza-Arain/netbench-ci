@@ -58,6 +58,13 @@ and a **project-scoped** API token. Revoke the old account-wide token after the 
 
 - [ ] History scanned for secrets (see above). If something was ever committed, rotate it.
       Rewriting history is not enough.
+- [ ] Only files meant for the public are in the history, and every commit carries the public author
+      address.
+- [ ] Actions are off in the repository before the first push, so pushing the existing `v*` tags starts
+      no `release.yml` run. Turn them on after the push.
+- [ ] Environment `pypi` exists with the owner as a required reviewer, and the PyPI trusted publisher
+      still names `netbench-ci` / `release.yml` / `pypi`.
+- [ ] GitHub Releases for the earlier tags are created again, with their release notes.
 - [ ] Enable: private vulnerability reporting, Dependabot alerts, branch protection on `main`
       (required checks, no force-push).
 - [ ] Self-hosted runners: restrict to private use or require approval for outside contributors
@@ -66,4 +73,4 @@ and a **project-scoped** API token. Revoke the old account-wide token after the 
       CONTRIBUTING.md link to them. Private vulnerability reporting (above) is also the contact in CODE_OF_CONDUCT.md.
 - [ ] Open "New issue" once and check that both forms and both links show and work.
 - [ ] Add topics and a description. (Issue forms and CODE_OF_CONDUCT.md: done in T6.4.)
-- [ ] Flip visibility (owner).
+- [ ] The project links on the PyPI page open the public repository.

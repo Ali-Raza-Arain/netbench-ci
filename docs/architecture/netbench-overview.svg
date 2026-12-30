@@ -31,7 +31,7 @@
 
   <!-- Header -->
   <text x="40" y="52" class="h1">NetBench CI: how it works</text>
-  <text x="40" y="80" class="sub">Reproducible XDP/eBPF performance regression testing for Linux. Measures via the kernel's BPF_PROG_TEST_RUN (bpftool), records the environment, compares with a baseline, answers with JSON + exit code.</text>
+  <text x="40" y="80" class="sub">Reproducible XDP/eBPF performance regression testing for Linux. Measures via BPF_PROG_TEST_RUN (bpftool) or pktgen (lab mode), records the environment, compares with a baseline, answers with JSON + exit code.</text>
 
   <!-- ============ Section 1: user workflow ============ -->
   <rect x="20" y="100" width="1560" height="250" rx="14" class="panel"/>
@@ -200,9 +200,9 @@
   <rect x="40" y="958" width="275" height="56" rx="8" class="amber"/>
   <text x="54" y="980" class="c">adapters/bpf_test_run</text>
   <text x="54" y="1000" class="d">built: plan, probe, run, parse</text>
-  <rect x="325" y="958" width="275" height="56" rx="8" class="dash"/>
+  <rect x="325" y="958" width="275" height="56" rx="8" class="amber"/>
   <text x="339" y="980" class="c">adapters/lab_veth + lab/</text>
-  <text x="339" y="1000" class="d">M5, in progress: netns, veth, pktgen</text>
+  <text x="339" y="1000" class="d">built: netns, veth, pktgen, counters</text>
   <line x1="320" y1="1014" x2="320" y2="1030" class="ln" marker-end="url(#arr)"/>
 
   <rect x="40" y="1032" width="560" height="40" rx="8" class="slate"/>

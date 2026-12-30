@@ -17,26 +17,25 @@ generator of its own.
 
 ## What a verdict looks like
 
-This is what `netbench compare` prints for a test case from the repository ([`tests/fixtures/results/pairs/regression`](https://github.com/Ali-Raza-Arain/netbench-ci/tree/main/tests/fixtures/results/pairs/regression)), where one packet type got 20 % slower.
-It also warns, on stderr, that these small test files hold one program load each; a real run takes five.
+One packet type got 20 % slower. This is the table, the reasons and the verdict from `netbench report --format markdown`, for a
+test case [in the repository](https://github.com/Ali-Raza-Arain/netbench-ci/tree/main/tests/fixtures/results/pairs/regression).
+The `metric` column is left out here: it is `prog_ns_per_packet` in every row.
 
-```text
-Baseline       baseline.json (run 1a2b3c4d)
-Current        current.json (run 2b3c4d5e)
-Compatibility  OK
-Noise limits   CV within a load up to 5%, at least 5 samples
-case            metric              baseline  current  Δ       Δ%      95% CI            threshold  verdict
-udp-64          prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  REGRESSION
-udp-1500        prog_ns_per_packet  100 ns    100 ns   0 ns    0.0%    [-1.0%, +1.0%]    5% & 1 ns  pass
-udp-other-port  prog_ns_per_packet  100 ns    100 ns   0 ns    0.0%    [-1.0%, +1.0%]    5% & 1 ns  pass
-Why
-  udp-64 prog_ns_per_packet: worse by 20% (≥ 5%) and 20 ns (≥ 1 ns); CI excludes 0
-  udp-1500 prog_ns_per_packet: no change
-  udp-other-port prog_ns_per_packet: no change
-Overall REGRESSION → exit 1
-```
+| case | baseline | current | Δ | Δ% | 95% CI | threshold | verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| udp-64 | 100 ns | 120 ns | +20 ns | +20.0% | [+18.8%, +21.0%] | 5% & 1 ns | REGRESSION |
+| udp-1500 | 100 ns | 100 ns | 0 ns | 0.0% | [-1.0%, +1.0%] | 5% & 1 ns | pass |
+| udp-other-port | 100 ns | 100 ns | 0 ns | 0.0% | [-1.0%, +1.0%] | 5% & 1 ns | pass |
 
-`--json` prints the same comparison as JSON ([result format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/RESULT_SCHEMA.md)), and `netbench report` renders it as Markdown for a pull-request comment.
+- udp-64 prog\_ns\_per\_packet\: worse by 20\% \(≥ 5\%\) and 20 ns \(≥ 1 ns\)\; CI excludes 0
+- udp-1500 prog\_ns\_per\_packet\: no change
+- udp-other-port prog\_ns\_per\_packet\: no change
+
+**Overall REGRESSION → exit 1**
+
+The [full report](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/tests/fixtures/results/pairs/regression/report.md) also has the noise limits, the samples and the
+warnings (these small test files hold one program load each; a real run takes five). It is made to be posted as a pull-request
+comment. `netbench compare` prints the same verdict as text, or as JSON with `--json` ([result format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/RESULT_SCHEMA.md)).
 
 ## Status
 

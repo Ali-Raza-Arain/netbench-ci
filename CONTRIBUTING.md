@@ -54,6 +54,12 @@ that needs root.
    the `docs/planning/TASKS.md` checkbox and `CHANGELOG.md` (Unreleased).
 7. Open the pull request using the template checklist.
 
+**How a pull request is accepted.** The maintainer reviews it and adds an accepted change to `main` as
+a commit of their own, with a `Co-authored-by` line that credits you by the name and address in your
+commits. The pull request is then closed with a link to that commit. GitHub shows it as closed, not
+merged, but your change is in. If you do not want your address there, use your GitHub `noreply`
+address in your commits.
+
 ## Commit messages
 
 A short summary in the imperative mood, with no type prefix (no `feat:`, `fix:` and the like). Add a body when

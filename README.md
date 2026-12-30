@@ -13,7 +13,30 @@ CI-friendly output: canonical JSON and documented exit codes. It is an orchestra
 through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) or, in lab mode, the kernel's pktgen, and has no packet
 generator of its own.
 
-![How NetBench CI works: check the host, check the scenario, see the plan, measure, keep a baseline, compare and get a verdict as an exit code](https://raw.githubusercontent.com/Ali-Raza-Arain/netbench-ci/main/docs/architecture/netbench-overview.png)
+![A scenario goes into netbench run, which writes a result; netbench compare checks it against a baseline saved from an earlier result and exits 0 for pass or improvement, 1 for a regression, 5 for inconclusive](https://raw.githubusercontent.com/Ali-Raza-Arain/netbench-ci/main/docs/architecture/readme-flow.png)
+
+## What a verdict looks like
+
+This is what `netbench compare` prints for a test case from the repository ([`tests/fixtures/results/pairs/regression`](https://github.com/Ali-Raza-Arain/netbench-ci/tree/main/tests/fixtures/results/pairs/regression)), where one packet type got 20 % slower.
+It also warns, on stderr, that these small test files hold one program load each; a real run takes five.
+
+```text
+Baseline       baseline.json (run 1a2b3c4d)
+Current        current.json (run 2b3c4d5e)
+Compatibility  OK
+Noise limits   CV within a load up to 5%, at least 5 samples
+case            metric              baseline  current  Δ       Δ%      95% CI            threshold  verdict
+udp-64          prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  REGRESSION
+udp-1500        prog_ns_per_packet  100 ns    100 ns   0 ns    0.0%    [-1.0%, +1.0%]    5% & 1 ns  pass
+udp-other-port  prog_ns_per_packet  100 ns    100 ns   0 ns    0.0%    [-1.0%, +1.0%]    5% & 1 ns  pass
+Why
+  udp-64 prog_ns_per_packet: worse by 20% (≥ 5%) and 20 ns (≥ 1 ns); CI excludes 0
+  udp-1500 prog_ns_per_packet: no change
+  udp-other-port prog_ns_per_packet: no change
+Overall REGRESSION → exit 1
+```
+
+`--json` prints the same comparison as JSON ([result format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/RESULT_SCHEMA.md)), and `netbench report` renders it as Markdown for a pull-request comment.
 
 ## Status
 
@@ -64,7 +87,7 @@ netbench compare --baseline main --current current.json
 
 # 4. Or compare two builds of a program in one session (A/B, interleaved A B B A).
 #    The package's "slow" sample does extra work, so this should report a regression (exit 1); on a noisy
-#    VM it can say inconclusive (exit 5) instead: see "Known limits" below.
+#    VM it can say inconclusive (exit 5) instead: see "Reading the verdict" below.
 B=$(python -c 'import netbench_ci, pathlib; print(pathlib.Path(netbench_ci.__file__).parent / "_builtin/bpf/build")')
 sudo .venv/bin/netbench ab builtin:micro-xdp-parse-drop \
     --a "$B/xdp_parse_drop.bpf.o" --b "$B/xdp_parse_drop_slow.bpf.o" \
@@ -84,28 +107,6 @@ Results go to `.netbench/` unless `--output` says otherwise; `--workdir DIR` mov
 
 Built-in scenarios: `micro-xdp-pass`, `micro-xdp-drop`, `micro-xdp-parse-drop`. They do not pin
 a CPU, so pass `--cpu N` yourself. Lab mode has its own, below.
-
-## What a verdict looks like
-
-This is the real output of `netbench compare` on test data from the repository ([`tests/fixtures/results/pairs/regression`](https://github.com/Ali-Raza-Arain/netbench-ci/tree/main/tests/fixtures/results/pairs/regression)), where one case got 20 % slower:
-
-```text
-Baseline       baseline.json (run 1a2b3c4d)
-Current        current.json (run 2b3c4d5e)
-Compatibility  OK
-Noise limits   CV within a load up to 5%, at least 5 samples
-case            metric              baseline  current  Δ       Δ%      95% CI            threshold  verdict
-udp-64          prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  REGRESSION
-udp-1500        prog_ns_per_packet  100 ns    100 ns   0 ns    0.0%    [-1.0%, +1.0%]    5% & 1 ns  pass
-udp-other-port  prog_ns_per_packet  100 ns    100 ns   0 ns    0.0%    [-1.0%, +1.0%]    5% & 1 ns  pass
-Why
-  udp-64 prog_ns_per_packet: worse by 20% (≥ 5%) and 20 ns (≥ 1 ns); CI excludes 0
-  udp-1500 prog_ns_per_packet: no change
-  udp-other-port prog_ns_per_packet: no change
-Overall REGRESSION → exit 1
-```
-
-`--json` prints the same comparison as JSON ([result format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/RESULT_SCHEMA.md)), and `netbench report` renders it as Markdown for a pull-request comment.
 
 ## Benchmark your own program
 
@@ -185,7 +186,6 @@ above the threshold that the interval cannot separate from noise is **inconclusi
 side that is too noisy: CV above 5 %, unless its standard deviation is within the metric's resolution
 (1 ns for `prog_ns_per_packet`). A too-noisy side still gets `regression` or `improvement` when the whole interval
 lies past the threshold, since the interval already holds the noise; the reason then says "clear despite noise".
-NetBench never guesses.
 
 Programs that take only a few nanoseconds per packet are hard to measure in a VM: values are whole
 nanoseconds and the VM adds spikes, so two runs of the same program are often inconclusive. To get
@@ -206,12 +206,12 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](https:/
 - Support claims beyond the tested setups above ([compatibility](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md)).
 - Small changes to very short programs: in our VM, micro mode found a change of 2 ns on a 5 ns program every time, but not
   1 ns. Lab mode, or a longer program, shows smaller ones ([smallest slowdown found](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md#smallest-slowdown-found)).
-- Programs of a few nanoseconds in a VM are often too noisy to judge (CV over 5 %, verdict `inconclusive`): pin the
-  CPU with `--cpu`, use `ab`, and prefer a quiet host. [CI integration](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/CI_INTEGRATION.md) has a
-  pull-request workflow, run once on a VM-backed self-hosted runner.
+- The pull-request workflow in [CI integration](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/CI_INTEGRATION.md) has run once, on a
+  VM-backed self-hosted runner.
 
 ## Documentation
 
+- [How it works, in one diagram](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/architecture/netbench-overview.png)
 - [Project docs index](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/README.md) · [Features and status](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/FEATURES.md) · [Roadmap](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/ROADMAP.md)
 - [CLI](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/CLI_SPEC.md) · [Scenario format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/SCENARIO_SPEC.md) · [Result format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/RESULT_SCHEMA.md)
 - [Changelog](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/CHANGELOG.md)

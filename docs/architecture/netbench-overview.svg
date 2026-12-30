@@ -123,8 +123,8 @@
 
     <rect x="460" y="415" width="190" height="125" rx="10" class="slate"/>
     <text x="472" y="438" class="t">Safety check</text>
-    <text x="472" y="460" class="d">CAP_BPF, CAP_PERFMON,</text>
-    <text x="472" y="477" class="d">opt-in flags, plan sanity;</text>
+    <text x="472" y="460" class="d">CAP_BPF, CAP_NET_ADMIN,</text>
+    <text x="472" y="477" class="d">CAP_PERFMON, opt-in flags;</text>
     <text x="472" y="494" class="d">never calls sudo itself</text>
     <text x="472" y="528" class="s">safety.py</text>
 
@@ -136,7 +136,7 @@
     <text x="682" y="528" class="s">environment.py, fsread.py</text>
 
     <rect x="880" y="415" width="250" height="125" rx="10" class="amber"/>
-    <text x="892" y="438" class="t">× 5 fresh loads (ADR-0011)</text>
+    <text x="892" y="438" class="t">× 5 fresh loads</text>
     <text x="892" y="460" class="d">mkdir /sys/fs/bpf/netbench-&lt;id&gt;</text>
     <text x="892" y="477" class="d">bpftool prog loadall obj.o</text>
     <text x="892" y="494" class="d">warm-up, then samples:</text>
@@ -164,7 +164,7 @@
   <line x1="1130" y1="477" x2="1148" y2="477" class="ln" marker-end="url(#arr)"/>
   <line x1="1340" y1="477" x2="1358" y2="477" class="ln" marker-end="url(#arr)"/>
   <!-- loop arrow over loads box -->
-  <path d="M1110,415 C1110,402 900,402 900,413" fill="none" stroke="#b45309" stroke-width="1.6" marker-end="url(#arrR)"/>
+  <path d="M1110,415 V403 H1010 V413" fill="none" stroke="#b45309" stroke-width="1.6" marker-end="url(#arrR)"/>
 
   <rect x="40" y="560" width="1520" height="64" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.2"/>
   <text x="56" y="586" class="d"><tspan font-weight="700">If anything fails after setup:</tspan> cleanup still runs, and the result is still written with status failed or interrupted. A signal only interrupts inside an adapter call, so it can never skip cleanup.</text>
@@ -184,25 +184,25 @@
   <line x1="320" y1="810" x2="320" y2="826" class="ln" marker-end="url(#arr)"/>
 
   <rect x="40" y="828" width="560" height="112" rx="8" class="violet"/>
-  <text x="56" y="850" class="t">Services (pure Python, testable without root)</text>
+  <text x="56" y="847" class="t">Services (pure Python, testable without root)</text>
   <g class="d">
-    <text x="56" y="873"><tspan class="c" font-size="12.5">runner</tspan>  run / ab lifecycle</text>
-    <text x="56" y="893"><tspan class="c" font-size="12.5">scenario</tspan>  YAML models, hashes</text>
-    <text x="56" y="913"><tspan class="c" font-size="12.5">safety · resources</tspan>  opt-ins, LIFO</text>
-    <text x="56" y="933"><tspan class="c" font-size="12.5">doctor · environment</tspan>  host facts</text>
-    <text x="330" y="873"><tspan class="c" font-size="12.5">stats</tspan>  median, CV, bootstrap</text>
-    <text x="330" y="893"><tspan class="c" font-size="12.5">compare/</tspan>  compatibility, verdicts</text>
-    <text x="330" y="913"><tspan class="c" font-size="12.5">report/</tspan>  text, Markdown, CSV</text>
-    <text x="330" y="933"><tspan class="c" font-size="12.5">results/ · baselines</tspan>  JSON I/O</text>
+    <text x="56" y="867"><tspan class="c" font-size="12.5">runner</tspan>  run / ab lifecycle</text>
+    <text x="56" y="886"><tspan class="c" font-size="12.5">scenario</tspan>  YAML models, hashes</text>
+    <text x="56" y="905"><tspan class="c" font-size="12.5">safety · resources</tspan>  opt-ins, LIFO</text>
+    <text x="56" y="924"><tspan class="c" font-size="12.5">doctor · environment</tspan>  host facts</text>
+    <text x="330" y="867"><tspan class="c" font-size="12.5">stats</tspan>  median, CV, bootstrap</text>
+    <text x="330" y="886"><tspan class="c" font-size="12.5">compare/</tspan>  compatibility, verdicts</text>
+    <text x="330" y="905"><tspan class="c" font-size="12.5">report/</tspan>  text, Markdown, CSV</text>
+    <text x="330" y="924"><tspan class="c" font-size="12.5">results/ · baselines</tspan>  JSON I/O</text>
   </g>
   <line x1="320" y1="940" x2="320" y2="956" class="ln" marker-end="url(#arr)"/>
 
   <rect x="40" y="958" width="275" height="56" rx="8" class="amber"/>
   <text x="54" y="980" class="c">adapters/bpf_test_run</text>
-  <text x="54" y="1000" class="d">built: plan, probe, run, parse</text>
+  <text x="54" y="1000" class="d">plan, probe, run, parse</text>
   <rect x="325" y="958" width="275" height="56" rx="8" class="amber"/>
   <text x="339" y="980" class="c">adapters/lab_veth + lab/</text>
-  <text x="339" y="1000" class="d">built: netns, veth, pktgen, counters</text>
+  <text x="339" y="1000" class="d">netns, veth, pktgen, counters</text>
   <line x1="320" y1="1014" x2="320" y2="1030" class="ln" marker-end="url(#arr)"/>
 
   <rect x="40" y="1032" width="560" height="40" rx="8" class="slate"/>
@@ -210,7 +210,7 @@
   <line x1="320" y1="1072" x2="320" y2="1084" class="ln" marker-end="url(#arr)"/>
 
   <rect x="40" y="1086" width="560" height="30" rx="8" fill="#0f172a"/>
-  <text x="56" y="1106" class="w">bpftool · ip · xdp-tools  →  Linux kernel: bpf(), BPF_PROG_TEST_RUN, bpffs, netns</text>
+  <text x="56" y="1106" class="w">bpftool · ip · modprobe  →  Linux kernel: bpf(), BPF_PROG_TEST_RUN, bpffs, netns</text>
 
   <!-- data store -->
   <rect x="620" y="758" width="150" height="182" rx="8" class="green"/>
@@ -239,29 +239,29 @@
   <line x1="1005" y1="744" x2="1005" y2="760" class="ln" marker-end="url(#arr)"/>
 
   <rect x="830" y="762" width="350" height="62" rx="8" class="slate"/>
-  <text x="846" y="784" class="t">a. Compatibility first</text>
-  <text x="846" y="803" class="d">same scenario hash? kernel, CPU, tools,</text>
-  <text x="846" y="818" class="d">backend version; severity per field</text>
+  <text x="846" y="782" class="t">a. Compatibility first</text>
+  <text x="846" y="799" class="d">same scenario hash? kernel, CPU, tools,</text>
+  <text x="846" y="814" class="d">backend version; severity per field</text>
   <line x1="1005" y1="824" x2="1005" y2="840" class="ln" marker-end="url(#arr)"/>
 
   <rect x="830" y="842" width="350" height="62" rx="8" class="amber"/>
-  <text x="846" y="864" class="t">b. Noise gate (ADR-0012)</text>
-  <text x="846" y="883" class="d">spread inside the loads (CV) too high?</text>
-  <text x="846" y="898" class="d">→ inconclusive, unless clearly beyond (4b)</text>
+  <text x="846" y="862" class="t">b. Noise gate</text>
+  <text x="846" y="879" class="d">spread inside the loads (CV) too high?</text>
+  <text x="846" y="894" class="d">→ inconclusive, unless whole CI is past threshold</text>
   <line x1="1005" y1="904" x2="1005" y2="920" class="ln" marker-end="url(#arr)"/>
 
   <rect x="830" y="922" width="350" height="62" rx="8" class="violet"/>
-  <text x="846" y="944" class="t">c. Delta vs threshold</text>
-  <text x="846" y="963" class="d">seeded bootstrap CI of the median delta;</text>
-  <text x="846" y="978" class="d">whole CI past threshold → regression</text>
+  <text x="846" y="942" class="t">c. Delta vs threshold</text>
+  <text x="846" y="959" class="d">median worse by the threshold or more,</text>
+  <text x="846" y="974" class="d">and its bootstrap CI excludes 0 → regression</text>
   <line x1="1005" y1="984" x2="1005" y2="1000" class="ln" marker-end="url(#arr)"/>
 
   <rect x="830" y="1002" width="350" height="54" rx="8" class="box"/>
   <text x="846" y="1024" class="t">d. Overall verdict</text>
-  <text x="846" y="1043" class="d">error &gt; regression &gt; inconclusive &gt; pass</text>
+  <text x="846" y="1043" class="s">error &gt; regression &gt; inconclusive &gt; improvement &gt; pass</text>
 
   <text x="830" y="1085" class="s">Same inputs always give the same verdict (seeded resampling).</text>
-  <text x="830" y="1103" class="s">Verdicts are pinned byte for byte by tests (T3.6).</text>
+  <text x="830" y="1103" class="s">Verdicts are pinned byte for byte by tests.</text>
 
   <!-- exit code table -->
   <text x="1210" y="722" class="t">Exit codes (the CI gate)</text>

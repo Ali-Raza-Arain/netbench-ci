@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="216" viewBox="0 0 880 216" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1f2328">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+    <style>.m{font-family:'DejaVu Sans Mono',Menlo,Consolas,monospace;font-size:13.5px}.n{font-size:13px;fill:#57606a}.f{fill:#fff;stroke:#8c959f}.c{fill:#eaeef2;stroke:#57606a}.l{fill:none;stroke:#57606a;stroke-width:1.3}</style>
+  </defs>
+  <rect width="880" height="216" fill="#fff"/>
+
+  <rect x="12" y="50" width="124" height="40" class="f"/>
+  <text x="74" y="75" class="m" text-anchor="middle">scenario.yaml</text>
+  <rect x="176" y="50" width="124" height="40" class="c"/>
+  <text x="238" y="75" class="m" text-anchor="middle">netbench run</text>
+  <text x="238" y="112" class="n" text-anchor="middle">measures the program</text>
+  <text x="238" y="129" class="n" text-anchor="middle">over 5 fresh loads</text>
+  <rect x="340" y="50" width="106" height="40" class="f"/>
+  <text x="393" y="75" class="m" text-anchor="middle">result.json</text>
+  <rect x="486" y="50" width="152" height="40" class="c"/>
+  <text x="562" y="75" class="m" text-anchor="middle">netbench compare</text>
+  <rect x="514" y="150" width="96" height="40" class="f"/>
+  <text x="562" y="175" class="m" text-anchor="middle">baseline</text>
+
+  <path d="M136,70 H174" class="l" marker-end="url(#a)"/>
+  <path d="M300,70 H338" class="l" marker-end="url(#a)"/>
+  <path d="M446,70 H484" class="l" marker-end="url(#a)"/>
+  <path d="M393,90 V170 H512" class="l" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <text x="383" y="167" class="n" text-anchor="end">an earlier result, kept with</text>
+  <text x="383" y="185" class="m" text-anchor="end" font-size="13">netbench baseline save</text>
+  <path d="M562,150 V92" class="l" marker-end="url(#a)"/>
+
+  <path d="M638,70 H684" class="l" marker-end="url(#a)"/>
+  <path d="M660,70 V30 H684" class="l" marker-end="url(#a)"/>
+  <path d="M660,70 V110 H684" class="l" marker-end="url(#a)"/>
+  <text x="692" y="35"><tspan class="m" font-weight="700" fill="#1a7f37">exit 0</tspan><tspan x="750">pass, improvement</tspan></text>
+  <text x="692" y="75"><tspan class="m" font-weight="700" fill="#cf222e">exit 1</tspan><tspan x="750">regression</tspan></text>
+  <text x="692" y="115"><tspan class="m" font-weight="700" fill="#9a6700">exit 5</tspan><tspan x="750">inconclusive</tspan></text>
+</svg>

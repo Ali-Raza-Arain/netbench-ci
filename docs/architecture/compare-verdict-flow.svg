@@ -89,7 +89,7 @@
   <!-- r4 noise gate, bigger -->
   <rect x="40" y="724" width="720" height="112" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4"/>
   <text x="56" y="746" class="t">4 · Too noisy? CV &gt; max_cv_pct on a side</text>
-  <text x="56" y="766" class="d">CV is pooled <tspan font-weight="700">within loads</tspan> (ADR-0012); spread between loads is left to the CI.</text>
+  <text x="56" y="766" class="d">CV is pooled <tspan font-weight="700">within loads</tspan>; spread between loads is left to the CI.</text>
   <text x="56" y="784" class="d"><tspan font-weight="700">Resolution floor</tspan>: not noisy if stdev ≤ the source's step (whole ns from the kernel).</text>
   <text x="56" y="802" class="d">A side whose values differ but whose CV is null also counts as noisy.</text>
   <text x="56" y="824" class="s">an all-zero side is not noise: it goes on, so a collapse to 0 is still a regression</text>
@@ -171,5 +171,5 @@
     <rect x="1104" y="1206" width="256" height="44" rx="10" fill="#dcfce7"/><text x="1120" y="1233" fill="#166534">pass → exit 0</text>
   </g>
   <text x="40" y="1276" font-size="12.5" fill="#cbd5e1"><tspan font-family="JetBrains Mono, DejaVu Sans Mono, monospace" fill="#93c5fd">--allow-inconclusive</tspan> turns a noisy 5 into 0, but not "nothing compared" (incompatible, or no numbers on both sides): that stays 5.</text>
-  <text x="40" y="1298" font-size="12.5" fill="#cbd5e1">Same inputs always give the same verdict: the bootstrap is seeded, and every verdict is pinned byte for byte by tests (T3.6).</text>
+  <text x="40" y="1298" font-size="12.5" fill="#cbd5e1">Same inputs always give the same verdict: the bootstrap is seeded, and every verdict is pinned byte for byte by tests.</text>
 </svg>

@@ -15,6 +15,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 
 ### Changed
 - The overview diagram shows lab mode as built, and its regression rule, capabilities and tools match the code.
+- The lab mode diagram describes lab mode as released; the cleanup diagram lists the pktgen module. Internal task numbers are
+  gone from the diagrams.
 
 ## [0.3.0] - 2026-12-23
 

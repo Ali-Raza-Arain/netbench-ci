@@ -22,7 +22,7 @@
   </defs>
   <rect width="1400" height="1060" fill="#f1f5f9"/>
   <text x="40" y="50" class="h1">NetBench CI in a pull-request pipeline</text>
-  <text x="40" y="76" class="sub">Recommended gate: same-job A/B on a trusted, quiet runner (CI_INTEGRATION § B.2). Ran end to end on a VM-backed self-hosted runner (T4.5).</text>
+  <text x="40" y="76" class="sub">Recommended gate: same-job A/B on a trusted, quiet runner. Ran end to end once, on a VM-backed self-hosted runner.</text>
 
   <!-- main flow -->
   <rect x="20" y="92" width="1360" height="440" rx="12" class="panel"/>
@@ -158,7 +158,7 @@
     <text x="40" y="922"><tspan font-weight="700" fill="#93c5fd">ci.yml</tspan> · every push and PR, GitHub-hosted, unprivileged: ruff, mypy, pytest matrix, build, wheel check, compare timing</text>
     <text x="40" y="948"><tspan font-weight="700" fill="#93c5fd">bpf.yml</tspan> · builds the sample XDP programs with clang + libbpf</text>
     <text x="40" y="974"><tspan font-weight="700" fill="#93c5fd">privileged-smoke.yml</tspan> · sudo functional smoke: doctor, run builtin:micro-xdp-pass, report; then checks no netbench-* left in /sys/fs/bpf</text>
-    <text x="40" y="1000"><tspan font-weight="700" fill="#93c5fd">release.yml</tspan> · on a v* tag: build, check the wheel, publish to PyPI with Trusted Publishing (0.2.0, 0.2.1)</text>
+    <text x="40" y="1000"><tspan font-weight="700" fill="#93c5fd">release.yml</tspan> · on a v* tag: build, check the wheel, publish to PyPI with Trusted Publishing</text>
     <text x="40" y="1026" fill="#94a3b8" font-size="12">CI-agnostic: GitLab and others use the same exit codes and JSON; write Markdown with --output instead of --github-summary.</text>
   </g>
 </svg>

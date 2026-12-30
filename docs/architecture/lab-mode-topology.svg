@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1060" viewBox="0 0 1400 1060" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="972" viewBox="0 0 1400 972" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
@@ -23,17 +23,14 @@
       .slate{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.2}
     </style>
   </defs>
-  <rect width="1400" height="1060" fill="#f1f5f9"/>
-  <text x="40" y="50" class="h1">Lab mode (M5): an XDP program under real packet flow</text>
-  <text x="40" y="76" class="sub">Design from ADR-0013 (accepted 2026-12-14), based on the T5.0 spike. Planned for 0.3.0; not in a release yet.</text>
+  <rect width="1400" height="972" fill="#f1f5f9"/>
+  <text x="40" y="50" class="h1">Lab mode: an XDP program under real packet flow</text>
+  <text x="40" y="76" class="sub">Backend lab_veth, since 0.3.0. Tested in VMs on Ubuntu 22.04 (kernel 5.15) and 24.04 (kernel 6.8). Not tested on bare metal.</text>
 
-  <!-- status banner -->
-  <rect x="20" y="92" width="1360" height="48" rx="10" fill="#fef3c7" stroke="#f59e0b"/>
-  <text x="40" y="121" class="d"><tspan font-weight="700">Status:</tspan>  ✓ T5.0 spike + ADR   ·   ✓ T5.1 topology manager (lab/topology.py, internal)   ·   ☐ T5.2 counters   ·   ☐ T5.3 pktgen driver + lab_veth adapter   ·   ☐ T5.4</text>
-
+  <g transform="translate(0,-64)">
   <!-- host diagram -->
   <rect x="20" y="156" width="1360" height="430" rx="12" class="panel"/>
-  <text x="40" y="184" class="sec">Topology one run creates (names carry the run id, so cleanup knows they are its own)</text>
+  <text x="40" y="184" class="sec">What each load of the program creates, and removes again (names carry the run id)</text>
 
   <!-- generator ns -->
   <rect x="50" y="204" width="560" height="300" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" stroke-dasharray="7 4"/>
@@ -78,19 +75,19 @@
   <text x="1104" y="348" class="d">affinity + last CPU checked</text>
   <text x="1104" y="362" class="s">after each sample</text>
   <line x1="1060" y1="310" x2="1088" y2="310" class="ln" marker-end="url(#arr)"/>
-  <text x="810" y="404" class="d"><tspan class="c">dut_cpus</tspan> and <tspan class="c">generator_cpus</tspan> are disjoint (FR-LAB-003).</text>
-  <text x="810" y="422" class="d">Needs ≥ 2 CPUs; 3+ recommended (one for the system).</text>
+  <text x="810" y="404" class="d"><tspan class="c">dut_cpus</tspan> and <tspan class="c">generator_cpus</tspan> must not overlap.</text>
+  <text x="810" y="422" class="d">Needs ≥ 2 CPUs; the built-in scenarios need 3.</text>
   <text x="810" y="446" class="d">Order matters: attach XDP first (veth has no NAPI</text>
   <text x="810" y="464" class="d">without it), then threaded NAPI, then pin the kthread.</text>
   <text x="810" y="490" class="s">CPU #2 (example)</text>
 
-  <text x="50" y="530" class="d"><tspan font-weight="700">Host changes in the plan:</tspan> load the pktgen module (unloaded at cleanup only if this run loaded it), 2 namespaces + veth, threaded NAPI,</text>
+  <text x="50" y="530" class="d"><tspan font-weight="700">Host changes, all in the plan:</tspan> load the pktgen module (unloaded at cleanup only if this run loaded it), 2 namespaces + veth, threaded NAPI,</text>
   <text x="50" y="550" class="d">and <tspan class="c">kernel.bpf_stats_enabled</tspan> only with <tspan class="c">--allow-sysctl</tspan> (restored). Cleanup deletes the namespaces: veth, XDP attachment,</text>
-  <text x="50" y="570" class="d">NAPI kthread and pktgen devices go with them. Live interfaces are never used without <tspan class="c">--allow-live-interface</tspan>.</text>
+  <text x="50" y="570" class="d">NAPI kthread and pktgen devices go with them. Your own interfaces are never touched.</text>
 
   <!-- why threaded napi -->
   <rect x="20" y="602" width="660" height="230" rx="12" class="panel"/>
-  <text x="40" y="630" class="sec">Why threaded NAPI (finding of the T5.0 spike)</text>
+  <text x="40" y="630" class="sec">Why threaded NAPI (measured on kernel 6.8)</text>
   <rect x="40" y="646" width="300" height="170" rx="10" class="red"/>
   <text x="54" y="670" class="t">Plain veth ✗</text>
   <text x="54" y="692" class="d">veth runs the receiving NAPI on</text>
@@ -110,10 +107,10 @@
 
   <!-- metrics -->
   <rect x="700" y="602" width="680" height="230" rx="12" class="panel"/>
-  <text x="720" y="630" class="sec">Metrics (METRICS § 4) and what gates</text>
+  <text x="720" y="630" class="sec">Metrics and what gates</text>
   <g class="d">
     <text x="720" y="656"><tspan class="c">dut_napi_ns_per_packet</tspan>  Δ NAPI thread runtime ÷ Δ rx_packets</text>
-    <text x="720" y="676"><tspan class="c">prog_run_ns_per_packet</tspan>  bpf stats (needs --allow-sysctl)</text>
+    <text x="720" y="676"><tspan class="c">prog_run_ns_per_packet</tspan>  the program alone, if the scenario names it (needs --allow-sysctl)</text>
     <text x="720" y="696"><tspan class="c">dut_rx_pps</tspan>, <tspan class="c">dut_rx_dropped_pps</tspan>  from <tspan class="c">ip -n &lt;ns&gt; -j -s link</tspan></text>
     <text x="720" y="716"><tspan class="c">gen_tx_pps</tspan>, <tspan class="c">gen_tx_errors_pps</tspan>, <tspan class="c">offered_vs_received_pct</tspan></text>
   </g>
@@ -129,14 +126,14 @@
   <text x="1064" y="809" class="s">noisy on a laptop VM (one run 22 % low)</text>
 
   <!-- footer -->
-  <rect x="20" y="848" width="1360" height="196" rx="12" fill="#0f172a"/>
-  <text x="40" y="876" font-size="17" font-weight="700" fill="#ffffff">Decisions and what was ruled out (ADR-0013)</text>
+  <rect x="20" y="848" width="1360" height="172" rx="12" fill="#0f172a"/>
+  <text x="40" y="876" font-size="17" font-weight="700" fill="#ffffff">Why it is built this way</text>
   <g font-size="13" fill="#cbd5e1">
     <text x="40" y="904">• <tspan font-weight="700" fill="#ffffff">pktgen only.</tspan> xdp-trafficgen (xdp-tools 1.4.2 on Ubuntu 24.04) has no rate option and fails its probe on that kernel (EINVAL).</text>
     <text x="40" y="928">• <tspan font-weight="700" fill="#ffffff">Native XDP only.</tspan> Generic XDP gives veth no NAPI, so no CPU separation; with pktgen at max rate it hung the VM.</text>
     <text x="40" y="952">• <tspan font-weight="700" fill="#ffffff">CPU cost = NAPI thread runtime.</tspan> Softirq counters see nothing under threaded NAPI; RPS would add a hop real NICs do not have.</text>
-    <text x="40" y="976">• Spike measured: pktgen 2.5–5.0 Mpps at 64 B on veth; ratep exact at 200 k and 1 M pps; xdp_drop 19.0–20.2 ns/packet via bpf stats.</text>
-    <text x="40" y="1000">• Run it in a disposable VM or on a dedicated host: a kernel-level hang was seen during the spike.</text>
-    <text x="40" y="1026" fill="#94a3b8" font-size="12">Revisit if threaded NAPI behaves differently on other kernels (T6.2 matrix), or a packaged xdp-trafficgen gains a rate option.</text>
+    <text x="40" y="976">• In that VM: pktgen sent 2.5–5.0 Mpps at 64 B and held 200 k and 1 M pps exactly; xdp_drop took 19.0–20.2 ns/packet (bpf stats).</text>
+    <text x="40" y="1000">• Run it in a disposable VM or on a dedicated host: generic XDP with pktgen hung a test VM, and a run loads a kernel module.</text>
+  </g>
   </g>
 </svg>

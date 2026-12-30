@@ -99,7 +99,8 @@ netbench report cmp.json --format markdown
 What a run does to the host, and nothing else: for each of its loads (`--loads`, default 5) it creates
 `/sys/fs/bpf/netbench-<id>` (mode 0700), loads the object there with `bpftool prog loadall`, runs each
 packet with `bpftool prog run`, and removes the directory again, also on errors, Ctrl-C and SIGTERM. `--dry-run` prints exactly this plan.
-`netbench cleanup --stale` lists what a crashed run left behind; with `--yes` (as root) it removes it.
+`sudo .venv/bin/netbench cleanup --stale` lists what a crashed run left behind; with `--yes` it removes it. Without root it
+cannot see everything and exits 3.
 
 Under `sudo`, the files NetBench writes in your own directories are given back to you.
 Results go to `.netbench/` unless `--output` says otherwise; `--workdir DIR` moves that directory.
@@ -134,7 +135,8 @@ sudo .venv/bin/netbench run my-filter.yaml --cpu 1
 ## Lab mode: real packet flow
 
 `BPF_PROG_TEST_RUN` measures the program alone. Lab mode (backend `lab_veth`) runs it where packets arrive: the kernel's
-pktgen sends from one network namespace over a veth pair to the program in another, each on its own CPU.
+pktgen sends from one network namespace over a veth pair to the program in another, each on its own CPU
+([diagram](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/architecture/lab-mode-topology.png)).
 
 ```bash
 netbench doctor --backend lab_veth                       # read-only: is this host ready?
@@ -150,7 +152,8 @@ sudo .venv/bin/netbench run builtin:lab-xdp-parse-drop --allow-sysctl
 | `lab-xdp-parse-drop-max` | as fast as pktgen can send | packets received per second (`dut_rx_pps`) |
 
 - **Use a disposable VM or a dedicated host.** A run loads the `pktgen` module and creates two namespaces and a veth pair;
-  with `--allow-sysctl` it also turns `kernel.bpf_stats_enabled` on. It undoes all of it after each load. It never
+  with `--allow-sysctl` it also turns `kernel.bpf_stats_enabled` on, and asks you to confirm first (without a terminal, as in
+  CI, pass `--yes`). It undoes all of it after each load. It never
   touches your own interfaces.
 - The built-ins send from CPU 1 and run the program on CPU 2, so they need at least 3 CPUs. For other CPUs, copy the file and change
   `lab.generator_cpus` and `lab.dut_cpus`; `--cpu` is not for lab mode.
@@ -189,7 +192,8 @@ lies past the threshold, since the interval already holds the noise; the reason 
 Programs that take only a few nanoseconds per packet are hard to measure in a VM: values are whole
 nanoseconds and the VM adds spikes, so two runs of the same program are often inconclusive. To get
 firm verdicts: pin with `--cpu N`, prefer `ab` (both builds measured in one session), and use a
-quiet, dedicated host. How verdicts are decided: [benchmark methodology](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/BENCHMARK_METHODOLOGY.md).
+quiet, dedicated host. How verdicts are decided: [benchmark methodology](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/BENCHMARK_METHODOLOGY.md),
+or the same rules [as a flowchart](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/architecture/compare-verdict-flow.png).
 
 ## Safety
 
@@ -198,6 +202,7 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](https:/
 - Treat `sudo netbench` as root: it writes where its options point and loads the program it is given.
 - Never benchmark BPF code from untrusted pull requests on a persistent self-hosted runner.
   See [SECURITY.md](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/SECURITY.md) and the [security model](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/security/SECURITY_MODEL.md).
+- What a run creates, and how it is removed after an error or Ctrl-C: [cleanup diagram](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/architecture/safety-cleanup-lifecycle.png).
 
 ## Not yet, and known limits
 
@@ -205,8 +210,8 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](https:/
 - Support claims beyond the tested setups above ([compatibility](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md)).
 - Small changes to very short programs: in our VM, micro mode found a change of 2 ns on a 5 ns program every time, but not
   1 ns. Lab mode, or a longer program, shows smaller ones ([smallest slowdown found](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md#smallest-slowdown-found)).
-- The pull-request workflow in [CI integration](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/CI_INTEGRATION.md) has run once, on a
-  VM-backed self-hosted runner.
+- The pull-request workflow in [CI integration](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/CI_INTEGRATION.md)
+  ([diagram](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/architecture/ci-integration-flow.png)) has run once, on a VM-backed self-hosted runner.
 
 ## Documentation
 

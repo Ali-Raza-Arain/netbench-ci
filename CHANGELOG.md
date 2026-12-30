@@ -10,6 +10,11 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - `doctor`: the remediation of a missing tool or of the pktgen module is the install command of the host's distribution
   (Ubuntu and Debian `apt`, Fedora `dnf`; marked untested outside Ubuntu), and the text report ends with one command that
   installs everything a backend needs. It was always `apt` before. `doctor` still installs nothing.
+- README: badges, the overview diagram, a sample `compare` output and a Community section. Its links are absolute, so
+  they also work on PyPI.
+
+### Changed
+- The overview diagram shows lab mode as built.
 
 ## [0.3.0] - 2026-12-23
 

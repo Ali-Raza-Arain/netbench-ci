@@ -1,5 +1,10 @@
 # NetBench CI
 
+[![CI](https://github.com/Ali-Raza-Arain/netbench-ci/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ali-Raza-Arain/netbench-ci/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/netbench-ci)](https://pypi.org/project/netbench-ci/)
+[![Python](https://img.shields.io/pypi/pyversions/netbench-ci)](https://pypi.org/project/netbench-ci/)
+[![License](https://img.shields.io/github/license/Ali-Raza-Arain/netbench-ci)](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/LICENSE)
+
 **Reproducible XDP/eBPF performance regression testing for Linux.**
 
 NetBench CI runs repeatable benchmarks of XDP programs, records how and where each run happened,
@@ -8,12 +13,14 @@ CI-friendly output: canonical JSON and documented exit codes. It is an orchestra
 through the kernel's `BPF_PROG_TEST_RUN` (driven by `bpftool`) or, in lab mode, the kernel's pktgen, and has no packet
 generator of its own.
 
+![How NetBench CI works: check the host, check the scenario, see the plan, measure, keep a baseline, compare and get a verdict as an exit code](https://raw.githubusercontent.com/Ali-Raza-Arain/netbench-ci/main/docs/architecture/netbench-overview.png)
+
 ## Status
 
 **0.3.0, public beta.** `run`, `baseline`, `compare`, `ab` and `report`, measured with the kernel's `BPF_PROG_TEST_RUN`
-or, in [lab mode](#lab-mode-real-packet-flow), with real packet flow over a veth pair. Tested on Ubuntu 22.04 (kernel 5.15)
+or, in [lab mode](https://github.com/Ali-Raza-Arain/netbench-ci#lab-mode-real-packet-flow), with real packet flow over a veth pair. Tested on Ubuntu 22.04 (kernel 5.15)
 and 24.04 (kernels 6.8 and 7.0), in VMs, on GitHub-hosted runners and on one bare-metal laptop; lab mode in VMs only. The
-method validation (A/A and sensitivity runs) passed on each ([compatibility](docs/engineering/COMPATIBILITY.md)). Other
+method validation (A/A and sensitivity runs) passed on each ([compatibility](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md)). Other
 setups are untested. Versions up to 0.2.1 do not work on Ubuntu 22.04.
 
 ## Requirements
@@ -78,9 +85,31 @@ Results go to `.netbench/` unless `--output` says otherwise; `--workdir DIR` mov
 Built-in scenarios: `micro-xdp-pass`, `micro-xdp-drop`, `micro-xdp-parse-drop`. They do not pin
 a CPU, so pass `--cpu N` yourself. Lab mode has its own, below.
 
+## What a verdict looks like
+
+This is the real output of `netbench compare` on test data from the repository ([`tests/fixtures/results/pairs/regression`](https://github.com/Ali-Raza-Arain/netbench-ci/tree/main/tests/fixtures/results/pairs/regression)), where one case got 20 % slower:
+
+```text
+Baseline       baseline.json (run 1a2b3c4d)
+Current        current.json (run 2b3c4d5e)
+Compatibility  OK
+Noise limits   CV within a load up to 5%, at least 5 samples
+case            metric              baseline  current  Δ       Δ%      95% CI            threshold  verdict
+udp-64          prog_ns_per_packet  100 ns    120 ns   +20 ns  +20.0%  [+18.8%, +21.0%]  5% & 1 ns  REGRESSION
+udp-1500        prog_ns_per_packet  100 ns    100 ns   0 ns    0.0%    [-1.0%, +1.0%]    5% & 1 ns  pass
+udp-other-port  prog_ns_per_packet  100 ns    100 ns   0 ns    0.0%    [-1.0%, +1.0%]    5% & 1 ns  pass
+Why
+  udp-64 prog_ns_per_packet: worse by 20% (≥ 5%) and 20 ns (≥ 1 ns); CI excludes 0
+  udp-1500 prog_ns_per_packet: no change
+  udp-other-port prog_ns_per_packet: no change
+Overall REGRESSION → exit 1
+```
+
+`--json` prints the same comparison as JSON ([result format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/RESULT_SCHEMA.md)), and `netbench report` renders it as Markdown for a pull-request comment.
+
 ## Benchmark your own program
 
-A scenario is a small YAML file ([format](docs/design/SCENARIO_SPEC.md)). Paths are relative to it.
+A scenario is a small YAML file ([format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/SCENARIO_SPEC.md)). Paths are relative to it.
 
 ```yaml
 schema_version: 1
@@ -129,7 +158,7 @@ sudo .venv/bin/netbench run builtin:lab-xdp-parse-drop --allow-sysctl
   sample program 23 ns of it, so a program twice as slow moves the first number by only a few percent. To judge a change in your program, use
   `prog_run_ns_per_packet`.
 - `run`, `baseline`, `compare`, `ab` and `report` work as above. Your own lab scenario:
-  [scenario format § 5](docs/design/SCENARIO_SPEC.md).
+  [scenario format § 5](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/SCENARIO_SPEC.md).
 
 ## Exit codes
 
@@ -145,7 +174,7 @@ sudo .venv/bin/netbench run builtin:lab-xdp-parse-drop --allow-sysctl
 | 70 | Bug in NetBench: a crash log path is printed, please report it |
 | 130 | Interrupted (Ctrl-C or SIGTERM); cleanup still ran |
 
-`compare --allow-inconclusive` turns 5 into 0 with a warning. Full details: [CLI spec](docs/design/CLI_SPEC.md).
+`compare --allow-inconclusive` turns 5 into 0 with a warning. Full details: [CLI spec](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/CLI_SPEC.md).
 
 ## Reading the verdict
 
@@ -161,7 +190,7 @@ NetBench never guesses.
 Programs that take only a few nanoseconds per packet are hard to measure in a VM: values are whole
 nanoseconds and the VM adds spikes, so two runs of the same program are often inconclusive. To get
 firm verdicts: pin with `--cpu N`, prefer `ab` (both builds measured in one session), and use a
-quiet, dedicated host. How verdicts are decided: [benchmark methodology](docs/engineering/BENCHMARK_METHODOLOGY.md).
+quiet, dedicated host. How verdicts are decided: [benchmark methodology](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/BENCHMARK_METHODOLOGY.md).
 
 ## Safety
 
@@ -169,23 +198,32 @@ quiet, dedicated host. How verdicts are decided: [benchmark methodology](docs/en
   change the host. NetBench never calls `sudo` itself.
 - Treat `sudo netbench` as root: it writes where its options point and loads the program it is given.
 - Never benchmark BPF code from untrusted pull requests on a persistent self-hosted runner.
-  See [SECURITY.md](SECURITY.md) and the [security model](docs/security/SECURITY_MODEL.md).
+  See [SECURITY.md](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/SECURITY.md) and the [security model](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/security/SECURITY_MODEL.md).
 
 ## Not yet, and known limits
 
 - Lab mode measures a veth pair, not a network card: native XDP, one IPv4 UDP flow.
-- Support claims beyond the tested setups above ([compatibility](docs/engineering/COMPATIBILITY.md)).
+- Support claims beyond the tested setups above ([compatibility](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md)).
 - Small changes to very short programs: in our VM, micro mode found a change of 2 ns on a 5 ns program every time, but not
-  1 ns. Lab mode, or a longer program, shows smaller ones ([smallest slowdown found](docs/engineering/COMPATIBILITY.md#smallest-slowdown-found)).
+  1 ns. Lab mode, or a longer program, shows smaller ones ([smallest slowdown found](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md#smallest-slowdown-found)).
 - Programs of a few nanoseconds in a VM are often too noisy to judge (CV over 5 %, verdict `inconclusive`): pin the
-  CPU with `--cpu`, use `ab`, and prefer a quiet host. [CI integration](docs/engineering/CI_INTEGRATION.md) has a
+  CPU with `--cpu`, use `ab`, and prefer a quiet host. [CI integration](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/CI_INTEGRATION.md) has a
   pull-request workflow, run once on a VM-backed self-hosted runner.
 
 ## Documentation
 
-- [Project docs index](docs/README.md) · [Features and status](docs/FEATURES.md) · [Roadmap](docs/ROADMAP.md)
-- [CLI](docs/design/CLI_SPEC.md) · [Scenario format](docs/design/SCENARIO_SPEC.md) · [Result format](docs/design/RESULT_SCHEMA.md)
-- [Contributing](CONTRIBUTING.md)
+- [Project docs index](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/README.md) · [Features and status](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/FEATURES.md) · [Roadmap](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/ROADMAP.md)
+- [CLI](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/CLI_SPEC.md) · [Scenario format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/SCENARIO_SPEC.md) · [Result format](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/design/RESULT_SCHEMA.md)
+- [Changelog](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/CHANGELOG.md)
+
+## Community
+
+- **Questions, ideas, results to share:** [Discussions](https://github.com/Ali-Raza-Arain/netbench-ci/discussions). Please ask there first.
+- **Bugs and feature requests:** [Issues](https://github.com/Ali-Raza-Arain/netbench-ci/issues/new/choose), through the forms. For a bug, the output of
+  `netbench doctor` helps the most.
+- **Security problems:** report them privately ([how](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/SECURITY.md)), never in a public issue.
+- **Contributing:** see [CONTRIBUTING.md](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/CONTRIBUTING.md). Everyone taking part follows the
+  [code of conduct](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/CODE_OF_CONDUCT.md).
 
 ## Development
 
@@ -199,6 +237,6 @@ make lint type test build     # what CI runs; tests need no root
 
 ## License
 
-[Apache License 2.0](LICENSE), except the sample XDP programs in `bpf/`, which are dual-licensed
+[Apache License 2.0](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/LICENSE), except the sample XDP programs in `bpf/`, which are dual-licensed
 `GPL-2.0-only OR BSD-2-Clause` so they can use GPL-only kernel helpers (see
-[bpf/LICENSE](bpf/LICENSE)). Your own programs under test keep their own licenses.
+[bpf/LICENSE](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/bpf/LICENSE)). Your own programs under test keep their own licenses.

@@ -6,6 +6,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-30
+
+Measurements, verdicts, file formats and exit codes are the same as in 0.3.0.
+
 ### Added
 - `doctor`: the remediation of a missing tool or of the pktgen module is the install command of the host's distribution
   (Ubuntu and Debian `apt`, Fedora `dnf`; marked untested outside Ubuntu), and the text report ends with one command that
@@ -17,6 +21,8 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - The overview diagram shows lab mode as built, and its regression rule, capabilities and tools match the code.
 - The lab mode diagram describes lab mode as released; the cleanup diagram lists the pktgen module. Internal task numbers are
   gone from the diagrams.
+- README: says that `run --allow-sysctl` asks to confirm (`--yes` without a terminal), and that `cleanup --stale` needs root to
+  see everything.
 
 ## [0.3.0] - 2026-12-23
 

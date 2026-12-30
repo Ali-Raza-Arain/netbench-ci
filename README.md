@@ -7,6 +7,8 @@
 
 **Reproducible XDP/eBPF performance regression testing for Linux.**
 
+Find out in the pull request, not in production, that a change made your XDP program slower.
+
 NetBench CI runs repeatable benchmarks of XDP programs, records how and where each run happened,
 compares a result with a baseline using explicit thresholds and noise checks, and returns
 CI-friendly output: canonical JSON and documented exit codes. It is an orchestrator: it measures
@@ -39,7 +41,7 @@ comment. `netbench compare` prints the same verdict as text, or as JSON with `--
 
 ## Status
 
-**0.3.0, public beta.** `run`, `baseline`, `compare`, `ab` and `report`, measured with the kernel's `BPF_PROG_TEST_RUN`
+**0.3.1, public beta.** `run`, `baseline`, `compare`, `ab` and `report`, measured with the kernel's `BPF_PROG_TEST_RUN`
 or, in [lab mode](https://github.com/Ali-Raza-Arain/netbench-ci#lab-mode-real-packet-flow), with real packet flow over a veth pair. Tested on Ubuntu 22.04 (kernel 5.15)
 and 24.04 (kernels 6.8 and 7.0), in VMs, on GitHub-hosted runners and on one bare-metal laptop; lab mode in VMs only. The
 method validation (A/A and sensitivity runs) passed on each ([compatibility](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md)). Other
@@ -51,7 +53,8 @@ setups are untested. Versions up to 0.2.1 do not work on Ubuntu 22.04.
   big-endian host the built-in scenarios exit 3, so build your own objects there
 - `bpftool`, and bpffs mounted at `/sys/fs/bpf` (the usual default). On Ubuntu:
   `sudo apt install linux-tools-common "linux-tools-$(uname -r)"`
-- Root for `run` and `ab` (they load a BPF program). Everything else runs as a normal user
+- Root for `run` and `ab` (they load a BPF program) and for `cleanup --stale`. Everything else, `--dry-run` included, runs
+  as a normal user
 - To build your own programs: `clang` and the libbpf headers (`sudo apt install clang libbpf-dev`)
 
 `netbench doctor --backend bpf_test_run` checks all of this and says how to fix what is missing.
@@ -85,9 +88,9 @@ sudo .venv/bin/netbench run builtin:micro-xdp-parse-drop --cpu 1 --output curren
 netbench compare --baseline main --current current.json
 
 # 4. Or compare two builds of a program in one session (A/B, interleaved A B B A).
-#    The package's "slow" sample does extra work, so this should report a regression (exit 1); on a noisy
-#    VM it can say inconclusive (exit 5) instead: see "Reading the verdict" below.
-B=$(python -c 'import netbench_ci, pathlib; print(pathlib.Path(netbench_ci.__file__).parent / "_builtin/bpf/build")')
+#    The package's "slow" sample does extra work, so this should report a regression (exit 1).
+#    On a noisy VM it can say inconclusive (exit 5): see "Reading the verdict" below.
+B=$(python -c 'import netbench_ci as n; print(n.__path__[0])')/_builtin/bpf/build
 sudo .venv/bin/netbench ab builtin:micro-xdp-parse-drop \
     --a "$B/xdp_parse_drop.bpf.o" --b "$B/xdp_parse_drop_slow.bpf.o" \
     --cpu 1 --pairs 10 --output cmp.json
@@ -181,13 +184,15 @@ sudo .venv/bin/netbench run builtin:lab-xdp-parse-drop --allow-sysctl
 
 ## Reading the verdict
 
-A metric is a **regression** only when its median got worse by at least the threshold (default 5 %)
-and the 95 % bootstrap confidence interval of the change lies entirely on the worse side. Each fresh
-load of a program has its own steady speed, so the interval resamples the loads, not only the samples. A change
-above the threshold that the interval cannot separate from noise is **inconclusive**, and so is a
-side that is too noisy: CV above 5 %, unless its standard deviation is within the metric's resolution
-(1 ns for `prog_ns_per_packet`). A too-noisy side still gets `regression` or `improvement` when the whole interval
-lies past the threshold, since the interval already holds the noise; the reason then says "clear despite noise".
+Each metric is judged by its median and by the 95 % bootstrap confidence interval of the change. Each fresh load of a program
+has its own steady speed, so the interval resamples the loads, not only the samples.
+
+- **Regression:** the median got worse by at least the threshold (default 5 %), and the whole interval is on the worse side
+  of zero.
+- **Inconclusive:** the change is above the threshold, but the interval cannot separate it from noise. Also when a side is too
+  noisy: CV above 5 %, unless its standard deviation is within the metric's resolution (1 ns for `prog_ns_per_packet`).
+- **Clear despite noise:** a too-noisy side still gets `regression` or `improvement` when the whole interval lies past the
+  threshold, since the interval already holds the noise.
 
 Programs that take only a few nanoseconds per packet are hard to measure in a VM: values are whole
 nanoseconds and the VM adds spikes, so two runs of the same program are often inconclusive. To get
@@ -207,9 +212,10 @@ or the same rules [as a flowchart](https://github.com/Ali-Raza-Arain/netbench-ci
 ## Not yet, and known limits
 
 - Lab mode measures a veth pair, not a network card: native XDP, one IPv4 UDP flow.
-- Support claims beyond the tested setups above ([compatibility](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md)).
-- Small changes to very short programs: in our VM, micro mode found a change of 2 ns on a 5 ns program every time, but not
-  1 ns. Lab mode, or a longer program, shows smaller ones ([smallest slowdown found](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md#smallest-slowdown-found)).
+- Only the setups under [Status](https://github.com/Ali-Raza-Arain/netbench-ci#status) are tested; others may work, but nobody has checked ([compatibility](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md)).
+- Small changes to very short programs are hard to see. In our VM, micro mode found +2 ns on a 5 ns program every time, and
+  +1 ns never. Lab mode found +19 ns on a 23 ns program every time, and +2.6 ns in 3 of 6 comparisons
+  ([smallest slowdown found](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/COMPATIBILITY.md#smallest-slowdown-found)).
 - The pull-request workflow in [CI integration](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/engineering/CI_INTEGRATION.md)
   ([diagram](https://github.com/Ali-Raza-Arain/netbench-ci/blob/main/docs/architecture/ci-integration-flow.png)) has run once, on a VM-backed self-hosted runner.
 

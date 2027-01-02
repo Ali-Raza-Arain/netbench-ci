@@ -462,7 +462,8 @@ that could not be read · 6 a removal failed, with the command to do it by hand;
 
 ## Exit codes
 
-Proposed. Frozen once 0.2.0 ships; any later change needs an ADR.
+Unchanged since 0.2.0. Before 1.0 a change needs an ADR; from 1.0 they are frozen within a major version
+([ADR-0014](../adr/0014-stability-from-1-0.md)).
 
 | Code | Name | Meaning |
 |---:|---|---|

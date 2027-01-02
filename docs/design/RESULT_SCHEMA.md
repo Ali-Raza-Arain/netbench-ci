@@ -452,7 +452,9 @@ When `valid` is `true`, `errors` is empty and `normalized` holds the full normal
 - **Minor** bump: new optional fields only. Readers of the same major ignore unknown fields from
   a newer minor and log a warning (models use `extra="ignore"` on load and `extra="forbid"` for
   documents this version writes).
-- **Major** bump: removed or renamed fields, changed meaning or units, new required fields.
+- **Major** bump: removed or renamed fields, changed meaning or units, new required fields, and a new value in a closed
+  list (an `enum` in `netbench schema`, such as `run.status`): an older reader refuses a value it does not know, also in a
+  newer minor ([ADR-0014](../adr/0014-stability-from-1-0.md)). `warnings[].code` is not a closed list.
   Readers reject unknown majors with exit 2 and a clear message.
 - Keep at least one fixture per supported version. When v2 arrives, add an explicit `migrate_v1`
   path; never guess.

@@ -35,7 +35,12 @@ loads (newer minor with a warning); unknown major is rejected.
 
 - Pre-1.0: breaking CLI changes are allowed in minor versions, with a CHANGELOG entry. Exit-code
   changes need an ADR.
-- From 1.0: commands, flags, exit codes and schema 1.x are stable within the major version.
+- From 1.0 ([ADR-0014](../adr/0014-stability-from-1-0.md)), within a major version:
+  - **Stable:** commands, flags, exit codes, result schema 1.x, scenario schema 1 with its defaults and hashes, warning
+    codes, `doctor` check ids.
+  - **Verdict rules** change only in a minor version, with an ADR and a CHANGELOG entry, never in a patch.
+  - **Not stable:** text and Markdown output, logs, the layout of run directories, the Python modules. Scripts should use
+    `--json` and the exit code.
 
 ## Tested matrix
 

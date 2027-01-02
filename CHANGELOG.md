@@ -6,6 +6,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 
 ## [Unreleased]
 
+### Added
+- ADR-0014: what stays stable from 1.0. Commands, flags, exit codes, result and scenario schemas, hashes, warning codes and
+  `doctor` check ids are; text output, logs and the Python modules are not. Verdict rules change only in a minor version.
+
 ## [0.3.1] - 2026-12-30
 
 Measurements, verdicts, file formats and exit codes are the same as in 0.3.0.

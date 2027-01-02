@@ -20,6 +20,7 @@ M0 Foundation ──► M1 Diagnostics & models ──► M2 Micro benchmark sli
 | 0.2.1 | Fix: a clear regression or improvement is judged even when a side is noisy (T6.6, ADR-0012 amendment) | Public on PyPI (2026-12-14) |
 | 0.3.0 | M5–M6: lab mode, system counters, compatibility matrix | Public on PyPI (2026-12-23) |
 | 0.3.1 | `doctor` install hints for the host's distribution (T7.1); README and diagrams for the public repository | Public on PyPI (2026-12-30) |
+| 0.4.0 | M8: stability policy, newer Python and Ubuntu versions tested, documents brought up to date | Planned |
 | 1.0.0 | Stable result schema v1 and exit codes, tested matrix, ≥ 2 backends | Public |
 
 No PyPI uploads between 0.1.0 and 0.2.0. Development happens in the private repository.
@@ -104,6 +105,12 @@ pinned to separate CPUs. Cleanup is verified.
 - Interruption, fault-injection and timeout tests for every phase.
 - Performance of NetBench itself (NFR-PERF-001 to 006 verified).
 - Docs pass, issue templates, code of conduct.
+
+## M8 — Towards 1.0 → 0.4.0
+**Goal:** nothing left that must change after 1.0 freezes it. 1.0.0 follows after feedback from users.
+- What stays stable from 1.0 (ADR-0014).
+- Python 3.14 and 3.15, Ubuntu 26.04.
+- Every claim in the README matches the tested matrix. Specs and PRD describe the current release.
 
 ## Post-0.3 candidates
 Hardware mode (`--allow-live-interface`), TRex adapter, HTML report, local history/trends,

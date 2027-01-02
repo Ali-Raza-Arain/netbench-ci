@@ -22,5 +22,6 @@ Agents may build against a Proposed ADR but must not change its decision without
 | [0011](0011-repeated-loads.md) | Repeated loads: per-load variation in the run and in the confidence interval | Accepted |
 | [0012](0012-noise-gate-within-loads.md) | The noise gate judges the spread inside the loads | Accepted |
 | [0013](0013-lab-mode-pktgen-threaded-napi.md) | Lab mode: pktgen, native XDP on veth, threaded NAPI for CPU separation | Accepted |
+| [0014](0014-stability-from-1-0.md) | What stays stable from 1.0 | Accepted |
 
 New ADR: copy [0000-template.md](0000-template.md) to `NNNN-short-title.md` and add a row here.

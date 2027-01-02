@@ -460,3 +460,17 @@ for the owner.
 - [x] **T7.1** `doctor` install hints for the host's distribution (F-38, FR-DIAG-007): Ubuntu and Debian `apt`, Fedora
   `dnf`, "untested" where not run for real, a general hint otherwise; one install line in the text report. Never
   installs anything. Done 2026-12-23 (owner: always on, no `--fix-hints` flag; Ubuntu, Debian and Fedora).
+
+## M8 — Towards 1.0 → 0.4.0
+
+- [x] **T8.1** Stability policy: what 1.0 freezes, new values in closed lists, when verdict rules may change. Done 2027-01-02:
+  [ADR-0014](../adr/0014-stability-from-1-0.md), COMPATIBILITY § 4, RESULT_SCHEMA § 5.
+- [ ] **T8.2** Python 3.14 and 3.15: in the `ci.yml` matrix, the classifiers and COMPATIBILITY § 2.
+  **Acceptance:** lint, types and tests green on 3.11–3.15 on GitHub.
+- [ ] **T8.3** 🔒 Ubuntu 26.04: captured `bpftool` output, `run`, `ab` and lab mode in a VM or on a GitHub runner, A/A and
+  sensitivity (METHODOLOGY § 10). **Acceptance:** a row in the tested matrix, or the reason it is not supported.
+- [ ] **T8.4** 🔒 The README says the method validation passed on every setup; the row of 2026-12-06 (Ubuntu 24.04, kernel 6.8,
+  laptop VM) did not meet sensitivity. Repeat it with the current rules. **Acceptance:** README and matrix agree.
+- [ ] **T8.5** Bring stale documents up to date: PRD release fields, `docs/README.md` status, the status lines of ARCHITECTURE,
+  CLI_SPEC and SCENARIO_SPEC, "Draft v1" on implemented specs, FEATURES § 5.
+  **Acceptance:** no document names 0.1.0 or 0.2.0 as the current or target release.

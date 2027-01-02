@@ -108,7 +108,8 @@ How a status is decided (T1.1):
 
 - Install hints (FR-DIAG-007, T7.1): a missing tool or pktgen module gets the install command of the host's
   distribution, read from `/etc/os-release` (else `/usr/lib/os-release`): `ID`, then `ID_LIKE`. Ubuntu and Debian
-  get `sudo apt install …`, Fedora and its relatives `sudo dnf install …`. Only Ubuntu's commands were run for real;
+  get `sudo apt install …`, Fedora and its relatives `sudo dnf install …`. On Ubuntu, `bpftool` is its own package
+  from `VERSION_ID` 26.04 and part of linux-tools before. Only Ubuntu's commands were run for real;
   any other `ID` gets "(untested on ID)" after the command. An unknown distribution gets "install … with your
   distribution's package manager". The text report then adds, before the summary, `Install what is missing: …`:
   one command for every missing package that a backend needs (with `--backend`, that backend), not the optional

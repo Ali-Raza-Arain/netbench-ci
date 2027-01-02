@@ -462,6 +462,8 @@ _PACKAGES: dict[str, dict[str, tuple[str, ...]]] = {
     "kernel.pktgen": {"ubuntu": ("linux-modules-extra-$(uname -r)",)},
 }
 """Packages that provide what a check found missing, per distribution family."""
+_UBUNTU_BPFTOOL_PACKAGE = (26, 4)
+"""The first Ubuntu LTS with ``bpftool`` in a package of its own. Before it, linux-tools has it."""
 _BY_PACKAGE_MANAGER = "with your distribution's package manager"
 _GENERIC = {
     "tools.bpftool": f"install bpftool {_BY_PACKAGE_MANAGER}",
@@ -496,10 +498,20 @@ def _os_release(root: Path) -> dict[str, str]:
     return fields
 
 
+def _packages(root: Path, check_id: str) -> tuple[str, ...]:
+    """The packages for ``check_id`` on this host's distribution, or none when it is unknown."""
+    fields = _os_release(root)
+    if check_id == "tools.bpftool" and fields.get("ID") == "ubuntu":
+        version = re.fullmatch(r"(\d{1,4})\.(\d{1,4})", fields.get("VERSION_ID", ""), re.ASCII)
+        if version and (int(version[1]), int(version[2])) >= _UBUNTU_BPFTOOL_PACKAGE:
+            return ("bpftool",)
+    return _PACKAGES.get(check_id, {}).get(distro_family(root) or "", ())
+
+
 def install_hint(ctx: CheckContext, check_id: str) -> str:
     """The remediation for a missing tool or module: an install command when the distro is known."""
     family = distro_family(ctx.root)
-    command = _install(family, _PACKAGES[check_id].get(family or "", ()))
+    command = _install(family, _packages(ctx.root, check_id))
     if family is None or command is None:
         return _GENERIC[check_id]
     distro = _os_release(ctx.root).get("ID", family)
@@ -523,7 +535,7 @@ def install_command(
     for result in report.checks:
         check = by_id.get(result.id)
         needed = result.required if report.backend else bool(check and check.required_for)
-        own = _PACKAGES.get(result.id, {}).get(family, ())
+        own = _packages(root, result.id)
         hint = _install(family, own)
         if result.status == "ok" or not needed or hint is None:
             continue

@@ -1,7 +1,7 @@
 # Method validation on a GitHub-hosted runner (BENCHMARK_METHODOLOGY § 10): the reference host for its acceptance
 # (owner, 2026-12-06), n 20 by default. It does not gate other workflows.
-# It runs scripts/method_validation.py as root and uploads the summary. Started by hand, or by a push
-# that changes the script or this file. Exit 1 (a criterion not met) fails the job. It also gathered the
+# It runs scripts/method_validation.py as root and uploads the summary. Started by hand for one Ubuntu
+# version and mode, or by a push that changes the script or this file, for all of them. Exit 1 (a criterion not met) fails the job. It also gathered the
 # A/A data of the T4.4 finding. Actions are pinned.
 name: method-validation
 
@@ -11,6 +11,14 @@ on:
       n:
         description: comparisons per test
         default: "20"
+      os:
+        description: runner
+        type: choice
+        options: [ubuntu-24.04, ubuntu-26.04]
+      mode:
+        description: micro (bpf_test_run) or lab (lab_veth)
+        type: choice
+        options: [micro, lab]
   push:
     branches: ["**"] # not on tags: GitHub ignores `paths` for a tag push (it ran on v0.2.0)
     paths:
@@ -26,18 +34,31 @@ defaults:
 
 jobs:
   validate:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    name: ${{ matrix.mode }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90 # micro mode takes about 20 minutes; lab mode sends traffic for 2 s per sample
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os && format('["{0}"]', inputs.os) || '["ubuntu-24.04", "ubuntu-26.04"]') }}
+        mode: ${{ fromJSON(inputs.mode && format('["{0}"]', inputs.mode) || '["micro", "lab"]') }}
     env:
       N: ${{ inputs.n || '20' }}
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y clang llvm libbpf-dev linux-tools-common "linux-tools-$(uname -r)"
+          python-version: ${{ matrix.os == 'ubuntu-26.04' && '3.14' || '3.12' }}
+      # bpftool is a package of its own from Ubuntu 26.04; before, the running kernel's linux-tools has it.
+      - name: install the tools
+        run: |
+          . /etc/os-release
+          if [ "$VERSION_ID" = "24.04" ]; then bpftool=(linux-tools-common "linux-tools-$(uname -r)"); else bpftool=(bpftool); fi
+          sudo apt-get update
+          sudo apt-get install -y clang llvm libbpf-dev "${bpftool[@]}"
       - run: make -C bpf
       - run: python -m venv .venv
       - run: make install PYTHON=.venv/bin/python
@@ -45,16 +66,28 @@ jobs:
         run: |
           nproc
           lscpu | head -20
+          sudo bpftool -j version
+          ip -V
           sudo .venv/bin/netbench doctor --backend bpf_test_run || true
+      # The built-in lab scenarios use CPUs 1 and 2. pktgen can be in a package of its own.
+      - name: lab mode, its requirements and tests
+        if: matrix.mode == 'lab'
+        run: |
+          modinfo pktgen > /dev/null || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          sudo .venv/bin/netbench doctor --backend lab_veth
+          if [ "$(nproc)" -lt 3 ]; then echo "this runner has $(nproc) CPUs, lab mode needs 3"; exit 1; fi
+          sudo -E env NETBENCH_PRIVILEGED_TESTS=1 PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest -m privileged -p no:cacheprovider tests/integration -k lab
       - name: method validation (exit 1 = a criterion not met; the summary is what matters)
-        run: sudo PYTHONDONTWRITEBYTECODE=1 .venv/bin/python scripts/method_validation.py --cpu 1 --n "$N" --out validation
+        run: |
+          if [ "$MODE" = lab ]; then where=(--lab); else where=(--cpu 1); fi
+          sudo PYTHONDONTWRITEBYTECODE=1 .venv/bin/python scripts/method_validation.py "${where[@]}" --n "$N" --out validation
       - name: summary on the run page
         if: always()
         run: if [ -f validation/summary.md ]; then cat validation/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: method-validation
+          name: method-validation-${{ matrix.mode }}-${{ matrix.os }}
           path: |
             validation/summary.json
             validation/summary.md

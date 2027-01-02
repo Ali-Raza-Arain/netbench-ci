@@ -465,8 +465,8 @@ for the owner.
 
 - [x] **T8.1** Stability policy: what 1.0 freezes, new values in closed lists, when verdict rules may change. Done 2027-01-02:
   [ADR-0014](../adr/0014-stability-from-1-0.md), COMPATIBILITY § 4, RESULT_SCHEMA § 5.
-- [ ] **T8.2** Python 3.14 and 3.15: in the `ci.yml` matrix, the classifiers and COMPATIBILITY § 2.
-  **Acceptance:** lint, types and tests green on 3.11–3.15 on GitHub.
+- [x] **T8.2** Python 3.14 and 3.15: in the `ci.yml` matrix, the classifiers and COMPATIBILITY § 2. Done 2027-01-02:
+  lint, types and tests green on 3.11–3.15 on GitHub.
 - [ ] **T8.3** 🔒 Ubuntu 26.04: captured `bpftool` output, `run`, `ab` and lab mode in a VM or on a GitHub runner, A/A and
   sensitivity (METHODOLOGY § 10). **Acceptance:** a row in the tested matrix, or the reason it is not supported.
 - [ ] **T8.4** 🔒 The README says the method validation passed on every setup; the row of 2026-12-06 (Ubuntu 24.04, kernel 6.8,

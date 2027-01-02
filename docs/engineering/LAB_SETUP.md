@@ -28,8 +28,8 @@ sudo apt install -y python3-pip && python3 -m pip install --user uv
 sudo apt update
 sudo apt install -y clang llvm libbpf-dev libelf-dev zlib1g-dev pkg-config make \
                     iproute2 ethtool
-# bpftool (Ubuntu ships it in linux-tools; some releases also have a standalone package)
-sudo apt install -y linux-tools-common linux-tools-$(uname -r) || sudo apt install -y bpftool
+# bpftool: in linux-tools up to Ubuntu 24.04, a package of its own from 26.04 (sudo apt install -y bpftool)
+sudo apt install -y linux-tools-common linux-tools-$(uname -r)
 # xdp-tools (optional: only for the manual walkthrough below)
 sudo apt install -y xdp-tools
 ```

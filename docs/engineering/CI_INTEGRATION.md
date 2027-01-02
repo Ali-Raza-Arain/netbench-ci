@@ -40,10 +40,10 @@ The rules of § A.1 apply: read-only token, no persisted credentials, pinned act
 The file is [`.github/workflows/privileged-smoke.yml`](../../.github/workflows/privileged-smoke.yml) (T4.4).
 GitHub-hosted Ubuntu runners are VMs with passwordless sudo, so they can usually load BPF
 programs. Use them to check that the pipeline works end to end. **Never** use them to judge
-performance, because neighbors make them noisy. The job, on `ubuntu-24.04`:
+performance, because neighbors make them noisy. The job, on `ubuntu-24.04` and `ubuntu-26.04`:
 
-1. Installs `clang llvm libbpf-dev` and `linux-tools-$(uname -r)` (Ubuntu's `bpftool` comes from the
-   running kernel's linux-tools package), builds `bpf/`, and installs NetBench in `.venv`.
+1. Installs `clang llvm libbpf-dev` and `bpftool` (a package of its own from Ubuntu 26.04; before that, in the
+   running kernel's `linux-tools-$(uname -r)`), builds `bpf/`, and installs NetBench in `.venv`.
 2. Prints `sudo netbench doctor --backend bpf_test_run`, for the log.
 3. Runs every privileged test as root: `sudo -E env NETBENCH_PRIVILEGED_TESTS=1 .venv/bin/pytest -m privileged tests/integration`.
 4. CLI smoke: `sudo netbench run builtin:micro-xdp-pass --samples 3 --warmup 1 --cpu 0`, then `netbench report` on it
@@ -62,8 +62,8 @@ B steadily 6.5 % slower, CV under 2 %): each load of a program has its own stead
 so the A/A test asserts no regression and no improvement there too (no `xfail`; green on GitHub, 2026-12-06).
 
 `method-validation.yml` runs `scripts/method_validation.py` (BENCHMARK_METHODOLOGY § 10) on a GitHub-hosted runner
-and uploads its summary as an artifact. It gathers evidence and gates nothing. It starts by hand, or on a push that
-changes the script or the workflow.
+and uploads its summary as an artifact. It gathers evidence and gates nothing. It starts by hand for one Ubuntu version
+and mode (micro or lab), or on a push that changes the script or the workflow, for 24.04 and 26.04 in both modes.
 
 ### A.4 Release (`release.yml`, M4)
 On a `v*` tag: lint, types and unit tests on Python 3.11–3.15 (as `ci.yml`'s test job: a tag does not wait for

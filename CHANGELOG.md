@@ -12,6 +12,7 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 - Python 3.14 and 3.15 in the CI matrix.
 
 ### Changed
+- `doctor`: on Ubuntu 26.04 a missing `bpftool` is `sudo apt install bpftool`, its own package there.
 - Help and usage errors have no colors on any Python. From Python 3.14 argparse colors them by itself, also with `--no-color`.
 
 ## [0.3.1] - 2026-12-30

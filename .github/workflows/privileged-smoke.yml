@@ -24,7 +24,14 @@ defaults:
 
 jobs:
   smoke:
-    runs-on: ubuntu-24.04
+    name: smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, python: "3.12" }
+          - { os: ubuntu-26.04, python: "3.14" }
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,14 +39,23 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
-      # bpftool on Ubuntu comes from the linux-tools package of the running kernel.
-      - run: sudo apt-get update && sudo apt-get install -y clang llvm libbpf-dev linux-tools-common "linux-tools-$(uname -r)"
+          python-version: ${{ matrix.python }}
+      # bpftool is a package of its own from Ubuntu 26.04; before, the running kernel's linux-tools has it.
+      - name: install the tools
+        run: |
+          . /etc/os-release
+          if [ "$VERSION_ID" = "24.04" ]; then bpftool=(linux-tools-common "linux-tools-$(uname -r)"); else bpftool=(bpftool); fi
+          sudo apt-get update
+          sudo apt-get install -y clang llvm libbpf-dev "${bpftool[@]}"
       - run: make -C bpf
       - run: python -m venv .venv
       - run: make install PYTHON=.venv/bin/python
       - name: doctor (as root, for the log)
-        run: sudo .venv/bin/netbench doctor --backend bpf_test_run
+        run: |
+          nproc
+          sudo bpftool -j version
+          ip -V
+          sudo .venv/bin/netbench doctor --backend bpf_test_run
       - name: privileged tests
         run: sudo -E env NETBENCH_PRIVILEGED_TESTS=1 PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest -m privileged -p no:cacheprovider tests/integration
       - name: CLI smoke

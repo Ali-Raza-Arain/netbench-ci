@@ -19,6 +19,8 @@ from netbench_ci.doctor import (
 FS = Path(__file__).parents[1] / "fixtures" / "fs"
 OS_RELEASE = {
     "ubuntu": 'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\n',
+    "ubuntu2604": 'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="26.04"\n',
+    "ubuntu-odd": "ID=ubuntu\nVERSION_ID=rolling\n",
     "debian": "ID=debian\nVERSION_ID=12\n",
     "fedora": "ID=fedora\nVERSION_ID=41\n",
     "mint": 'ID=linuxmint\nID_LIKE="ubuntu debian"\n',
@@ -91,6 +93,13 @@ def test_os_release_under_usr_lib_counts_too(tmp_path: Path) -> None:
             "bpftool",
             "sudo apt install linux-tools-common linux-tools-$(uname -r)",
         ),
+        ("ubuntu2604", "tools.bpftool", "bpftool", "sudo apt install bpftool"),
+        (
+            "ubuntu-odd",
+            "tools.bpftool",
+            "bpftool",
+            "sudo apt install linux-tools-common linux-tools-$(uname -r)",
+        ),
         ("debian", "tools.bpftool", "bpftool", "sudo apt install bpftool  (untested on debian)"),
         ("fedora", "tools.bpftool", "bpftool", "sudo dnf install bpftool  (untested on fedora)"),
         ("fedora", "tools.ip", "ip", "sudo dnf install iproute  (untested on fedora)"),
@@ -151,6 +160,13 @@ def test_one_line_installs_what_some_backend_needs(tmp_path: Path) -> None:
     assert install_command(report, root) == (
         "sudo apt install linux-tools-common linux-tools-$(uname -r) iproute2"
     )
+
+
+def test_the_line_uses_the_bpftool_package_of_ubuntu_26_04(tmp_path: Path) -> None:
+    root = host(tmp_path, "ubuntu2604")
+    report = run_checks(ctx(root, without("bpftool", "ip")))
+
+    assert install_command(report, root) == "sudo apt install bpftool iproute2"
 
 
 def test_with_a_backend_only_its_needs_count(tmp_path: Path) -> None:

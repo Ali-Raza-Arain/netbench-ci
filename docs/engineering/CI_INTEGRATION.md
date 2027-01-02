@@ -15,7 +15,7 @@ these properties:
   Actions minutes on the private repository. A tag push runs them all (GitHub ignores path filters there).
   `permissions: contents: read`. Checkout uses
   `persist-credentials: false`.
-- `test` job on `ubuntu-24.04` for Python 3.11, 3.12 and 3.13 (`fail-fast: false`):
+- `test` job on `ubuntu-24.04` for Python 3.11 to 3.15 (`fail-fast: false`):
   `make install`, `make lint`, `make type`, `make cov`. `make lint` runs `ruff format --check`,
   `ruff check` and a grep that fails on `shell=True` or `os.system(` in `src/` (NFR-SEC-005).
 - `build` job on Python 3.12: `make wheel-check` (`make build`, that is `python -m build` and `twine check`, then
@@ -66,8 +66,8 @@ and uploads its summary as an artifact. It gathers evidence and gates nothing. I
 changes the script or the workflow.
 
 ### A.4 Release (`release.yml`, M4)
-On a `v*` tag: lint, types and unit tests on Python 3.11–3.13 (as `ci.yml`'s test job: a tag does not wait for
-`ci.yml`), build, `twine check`, then publish only if all of them passed, with with PyPI **Trusted Publishing** (OIDC,
+On a `v*` tag: lint, types and unit tests on Python 3.11–3.15 (as `ci.yml`'s test job: a tag does not wait for
+`ci.yml`), build, `twine check`, then publish only if all of them passed, with PyPI **Trusted Publishing** (OIDC,
 `pypa/gh-action-pypi-publish`, environment `pypi` with required reviewer). No API tokens are
 stored in the repository. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 

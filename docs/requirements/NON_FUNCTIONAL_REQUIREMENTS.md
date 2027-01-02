@@ -43,7 +43,7 @@ x86_64 machine or VM with an SSD.
 
 | ID | Requirement | Verification |
 |---|---|---|
-| NFR-COMP-001 | Linux; Python 3.11, 3.12, 3.13 | CI matrix |
+| NFR-COMP-001 | Linux; Python 3.11, 3.12, 3.13, 3.14, 3.15 | CI matrix |
 | NFR-COMP-002 | Kernel target ≥ 5.15. Only tested kernels are claimed | [COMPATIBILITY.md](../engineering/COMPATIBILITY.md) matrix |
 | NFR-COMP-003 | An unsupported OS, kernel or tool gives a clear error with exit 3 | Unit tests |
 | NFR-COMP-004 | Result schema follows the versioning policy in RESULT_SCHEMA | Fixture per schema version |

@@ -24,7 +24,7 @@ plans such an action yet.
   ignored, as is a stderr that cannot be written. Characters a text stream's encoding cannot show are escaped. Any
   other failure to write stdout is exit 3, or the verdict's code if that goes first (§ Exit codes).
 - Colors only when the stream written to is a terminal (stdout for results, stderr for logs).
-  `--no-color`, a non-empty `NO_COLOR` or `TERM=dumb` disables them.
+  `--no-color`, a non-empty `NO_COLOR` or `TERM=dumb` disables them. Help and usage errors never have colors.
 - No interactive prompts when stdin is not a TTY or `CI` is set (FR-CLI-006).
 - NetBench never calls `sudo`. Users run `sudo netbench run …` themselves.
 - A `SCENARIO` argument is a path to a YAML file, or `builtin:<name>` for a scenario shipped in

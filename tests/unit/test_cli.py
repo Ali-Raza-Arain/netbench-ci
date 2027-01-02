@@ -80,6 +80,18 @@ def test_every_help_returns_0_and_shows_an_example(
     assert "example" in out.lower()
 
 
+@pytest.mark.parametrize("argv", [["--help"], ["run", "--help"], ["baseline", "save", "--help"]])
+def test_help_has_no_colors_on_any_python(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # argparse colors help by itself from Python 3.14, and with FORCE_COLOR also in a pipe.
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm")
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    assert cli.main(argv) == 0
+    assert "\x1b" not in capsys.readouterr().out
+
+
 def test_python_dash_m_behaves_like_netbench(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

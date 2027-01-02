@@ -160,7 +160,7 @@ for incompatible results, and for gating metrics none of which has numbers on bo
   The comparison then carries a `one_load` warning for that side (RESULT_SCHEMA § 4), when both runs
   succeeded and something was compared. The verdict is not changed, so older baselines keep working. `random()` is the one method whose sequence Python guarantees across versions;
   `choices` and `randrange` have no such guarantee. The whole calculation is pinned by a test on Python
-  3.11 to 3.13, so a change on a Python added to CI gets caught, not silently taken over.
+  3.11 to 3.15, so a change on a Python added to CI gets caught, not silently taken over.
 - CI = 2.5th and 97.5th percentiles of `Δ%*`: `statistics.quantiles(deltas, n=40, method="exclusive")`,
   indices 0 and 38.
 - The CI is `null`, so rule 6 cannot produce `regression` → `inconclusive`, when:

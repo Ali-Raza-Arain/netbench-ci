@@ -9,6 +9,10 @@ Versioning: [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions 
 ### Added
 - ADR-0014: what stays stable from 1.0. Commands, flags, exit codes, result and scenario schemas, hashes, warning codes and
   `doctor` check ids are; text output, logs and the Python modules are not. Verdict rules change only in a minor version.
+- Python 3.14 and 3.15 in the CI matrix.
+
+### Changed
+- Help and usage errors have no colors on any Python. From Python 3.14 argparse colors them by itself, also with `--no-color`.
 
 ## [0.3.1] - 2026-12-30
 

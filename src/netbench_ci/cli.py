@@ -12,7 +12,7 @@ import tempfile
 import traceback
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, TextIO, cast
+from typing import TYPE_CHECKING, Any, TextIO, cast
 
 from netbench_ci import __version__
 from netbench_ci.errors import HostEnvironmentError, InputError, NetbenchError
@@ -130,9 +130,21 @@ SCHEMA_KINDS = (
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 
+class _Parser(argparse.ArgumentParser):
+    """A parser whose help and usage errors look the same on every Python.
+
+    Since 3.14 argparse colors them by itself and cannot know ``--no-color``. Subcommands use
+    this class too.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.color = False
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ``netbench`` parser with one subparser per command."""
-    parser = argparse.ArgumentParser(
+    parser: argparse.ArgumentParser = _Parser(
         prog="netbench",
         description="Reproducible XDP/eBPF performance regression testing for Linux.",
         epilog=MAIN_EPILOG,

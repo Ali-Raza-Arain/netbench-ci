@@ -15,7 +15,7 @@ Status: Draft v1.
 | Dimension | Target for 0.3.0 | Notes |
 |---|---|---|
 | OS | Linux only | Other OSes: `doctor` exits 3 with a clear message |
-| Python | 3.11, 3.12, 3.13 | CI matrix. `requires-python = ">=3.11"` |
+| Python | 3.11, 3.12, 3.13, 3.14, 3.15 | CI matrix. `requires-python = ">=3.11"` |
 | Architecture | x86_64 | aarch64 best-effort until tested |
 | Kernel | ≥ 5.15 target | CAP_BPF since 5.8. Older kernels need root/CAP_SYS_ADMIN and are untested |
 | Distros | Ubuntu 22.04, Ubuntu 24.04 | Debian 12 and Fedora are candidates |

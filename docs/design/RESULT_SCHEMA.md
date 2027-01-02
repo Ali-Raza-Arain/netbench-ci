@@ -249,7 +249,7 @@ encoded as UTF-8, then SHA-256 in hex.
   omitted when a scenario has none. A template packet and a file with the same bytes and name are
   comparable.
 - Both hashes are pinned by golden files (`tests/fixtures/scenarios/valid/*.hashes.json`) and are
-  identical on Python 3.11–3.13.
+  identical on Python 3.11–3.15.
 
 ## 3. Baseline envelope (`kind: netbench.baseline`)
 

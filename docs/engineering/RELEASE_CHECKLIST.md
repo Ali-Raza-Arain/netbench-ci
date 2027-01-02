@@ -14,7 +14,7 @@ Agents prepare them, the human approves and executes.
 ## 2. Pre-release checks
 
 - [ ] All milestone exit criteria met ([ROADMAP.md](../ROADMAP.md)).
-- [ ] CI green on `main`: lint, types, tests (3.11–3.13), build, BPF build, privileged smoke.
+- [ ] CI green on `main`: lint, types, tests (3.11–3.15), build, BPF build, privileged smoke.
 - [ ] Method validation (A/A and sensitivity) run on the reference VM. Results added to
       COMPATIBILITY.md.
 - [ ] README describes only implemented behavior. Run every README command on a fresh VM.
@@ -39,7 +39,7 @@ Preferred: **Trusted Publishing** from GitHub Actions. No long-lived token.
 2. Optional dry run on TestPyPI with a separate trusted publisher.
 3. Bump the version, commit, then `git tag -a vX.Y.Z -m "vX.Y.Z"` on `main` and push the tag (owner only).
    `release.yml` refuses a tag that differs from the version in `pyproject.toml`.
-4. `release.yml` runs lint, types and unit tests (3.11–3.13), builds, and publishes only if all passed, after the
+4. `release.yml` runs lint, types and unit tests (3.11–3.15), builds, and publishes only if all passed, after the
    environment reviewer approves. Before the tag, check that `ci` is green on `main` too (`gh run list --branch main`):
    `ci` also builds the wheel and times it, and a tag does not wait for it.
 5. Create a GitHub Release from the CHANGELOG section.
